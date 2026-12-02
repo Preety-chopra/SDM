@@ -102,7 +102,7 @@
                                     @forelse ($queue['memos'] as $memo)
                                         <p class="truncate text-sm text-gray-600 dark:text-gray-300">{{ $memo->serial_number }}</p>
                                     @empty
-                                        <p class="text-sm text-gray-500 dark:text-gray-400">No pending memos</p>
+                                        <p class="text-sm text-gray-500 dark:text-gray-400">{{ request()->filled('serial_number') ? 'No SDM found in this list' : 'No pending memos' }}</p>
                                     @endforelse
                                 </div>
                             </a>
@@ -186,7 +186,7 @@
                                             <span aria-hidden="true" class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-base font-black text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">✓</span>
                                             <span>
                                                 <strong class="block text-sm text-gray-700 dark:text-gray-200">Queue clear</strong>
-                                                <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">No memos are waiting at this stage.</span>
+                                                <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">{{ request()->filled('serial_number') ? 'No SDM found in this list' : 'No memos are waiting at this stage.' }}</span>
                                             </span>
                                         </div>
                                     @endforelse

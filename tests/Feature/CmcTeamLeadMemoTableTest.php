@@ -7,8 +7,10 @@ use App\Enums\SdmType;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
+use App\Models\Contractor;
 use App\Models\Line;
 use App\Models\MemoWorkflowStep;
+use App\Models\ServiceContract;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
@@ -415,6 +417,142 @@ class CmcTeamLeadMemoTableTest extends TestCase
             ->assertSee('Recheck the attendance evidence before reassessment.');
     }
 
+    public function test_assigned_cmc_staff_can_revert_an_sdm_to_the_cmc_sm_who_sent_it(): void
+    {
+        $cmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-SENDER');
+        $cmcStaff = $this->user(UserRole::CmcStaff, 'CMC-STAFF-RETURNING');
+        $contract = ServiceContract::query()->create([
+            'contract_group' => str()->ulid()->toString(),
+            'contractor_id' => Contractor::factory()->create()->id,
+            'service_type' => SdmType::Cfs->value,
+            'contract_number' => 'CFA/CMC-RETURN',
+            'title' => 'CMC return test contract',
+            'effective_from' => '2026-01-01',
+            'effective_to' => '2026-12-31',
+        ]);
+        $contract->seedPenaltyClauses();
+        $memo = $this->memoAtStage('CMC-STAFF-RETURN', $cmcSm, WorkflowStepType::CmcAssignment);
+        $memo->update(['service_contract_id' => $contract->id]);
+        $workflowUrl = route('sdm-memos.workflow.store', $memo);
+        $pendingUrl = route('sdm-memos.index', ['category' => 'pending']);
+        $remarks = 'Please confirm the applicable contract clause.';
+
+        $this->actingAs($cmcSm)->post($workflowUrl, [
+            'action' => 'assign', 'cmc_staff_id' => $cmcStaff->id,
+        ])->assertSessionHasNoErrors();
+        $assessmentStep = $memo->fresh()->currentWorkflowStep;
+
+        $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
+            ->assertOk()->assertSee('Revert to CMC SM')->assertSee('Revert remark (mandatory)');
+        $this->post($workflowUrl, ['action' => 'return_to_cmc_sm', 'remarks' => $remarks])
+            ->assertRedirect($pendingUrl)->assertSessionHas('status', 'SDM reverted to CMC SM.');
+        $this->get($pendingUrl)->assertOk()->assertDontSee($memo->serial_number);
+
+        $memo->refresh();
+        $this->assertSame(MemoStatus::CmcAssignment, $memo->status);
+        $this->assertSame(WorkflowStepType::CmcAssignment, $memo->currentWorkflowStep->stage);
+        $this->assertSame($cmcSm->id, $memo->currentWorkflowStep->assigned_to);
+        $this->assertNull($memo->cmc_staff_id);
+        $this->assertDatabaseHas('memo_workflow_steps', [
+            'id' => $assessmentStep->id, 'decision' => 'returned', 'acted_by' => $cmcStaff->id, 'remarks' => $remarks,
+        ]);
+        $this->assertSame($cmcSm->id, $memo->auditLogs()->where('event', 'memo.workflow.return')->sole()->after_values['returned_to']);
+
+        $this->actingAs($cmcSm)->get(route('sdm-memos.index', ['category' => 'pending_cmc_staff_assignment']))
+            ->assertOk()->assertSee($memo->serial_number);
+        $this->get(route('sdm-memos.show', $memo))->assertOk()->assertSee($remarks);
+        $this->post($workflowUrl, ['action' => 'assign', 'cmc_staff_id' => $cmcStaff->id])->assertSessionHasNoErrors();
+
+        $this->actingAs($cmcStaff)->post($workflowUrl, [
+            'action' => 'forward',
+            'items' => [['contract_penalty_clause_id' => $contract->penaltyClauses()->firstOrFail()->id, 'proposed_amount' => 100]],
+            'proposed_total' => 100,
+            'negative_points' => 1,
+            'staff_action' => 'warning',
+        ])->assertSessionHasNoErrors();
+
+        $memo->refresh();
+        $this->assertSame(WorkflowStepType::CmcVerification, $memo->currentWorkflowStep->stage);
+        $this->assertSame($cmcSm->id, $memo->currentWorkflowStep->assigned_to);
+    }
+
+    public function test_cmc_staff_reverts_to_the_cmc_sm_who_reassigned_the_sdm(): void
+    {
+        $originalCmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-ORIGINAL');
+        $reassigningCmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-REASSIGNING');
+        $originalStaff = $this->user(UserRole::CmcStaff, 'CMC-STAFF-ORIGINAL');
+        $currentStaff = $this->user(UserRole::CmcStaff, 'CMC-STAFF-CURRENT');
+        $memo = $this->memoAtStage('CMC-RETURN-REASSIGNED', $originalCmcSm, WorkflowStepType::CmcAssessment, $originalStaff);
+        $workflowUrl = route('sdm-memos.workflow.store', $memo);
+
+        $this->actingAs($reassigningCmcSm)->patch(route('sdm-memos.cmc-assignment.update', $memo), [
+            'cmc_staff_id' => $currentStaff->id,
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($currentStaff)->post($workflowUrl, [
+            'action' => 'return_to_cmc_sm', 'remarks' => 'Please review the reassigned case.',
+        ])->assertSessionHasNoErrors();
+
+        $memo->refresh();
+        $this->assertSame($reassigningCmcSm->id, $memo->currentWorkflowStep->assigned_to);
+        $this->actingAs($originalCmcSm)->post($workflowUrl, ['action' => 'assign', 'cmc_staff_id' => $originalStaff->id])
+            ->assertForbidden();
+    }
+
+    public function test_cmc_staff_can_revert_an_sdm_sent_back_for_rechecking(): void
+    {
+        $originalCmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-ASSIGNER');
+        $verifyingCmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-VERIFYING');
+        $cmcStaff = $this->user(UserRole::CmcStaff, 'CMC-STAFF-RECHECKING');
+        $memo = $this->memoAtStage('CMC-RETURN-RECHECK', $verifyingCmcSm, WorkflowStepType::CmcVerification, $cmcStaff);
+        $memo->workflowSteps()->where('stage', WorkflowStepType::CmcAssignment->value)->firstOrFail()
+            ->update(['acted_by' => $originalCmcSm->id]);
+        $workflowUrl = route('sdm-memos.workflow.store', $memo);
+
+        $this->actingAs($verifyingCmcSm)->post($workflowUrl, [
+            'action' => 'return', 'remarks' => 'Recheck the report.',
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($cmcStaff)->post($workflowUrl, [
+            'action' => 'return_to_cmc_sm', 'remarks' => 'Please clarify the requested changes.',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame($verifyingCmcSm->id, $memo->fresh()->currentWorkflowStep->assigned_to);
+    }
+
+    public function test_only_the_assigned_cmc_staff_can_revert_and_must_provide_a_remark(): void
+    {
+        $cmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-RESTRICTED');
+        $cmcStaff = $this->user(UserRole::CmcStaff, 'CMC-STAFF-ASSIGNEE');
+        $otherStaff = $this->user(UserRole::CmcStaff, 'CMC-STAFF-OTHER');
+        $memo = $this->memoAtStage('CMC-RETURN-RESTRICTED', $cmcSm, WorkflowStepType::CmcAssessment, $cmcStaff);
+        $workflowUrl = route('sdm-memos.workflow.store', $memo);
+        $payload = ['action' => 'return_to_cmc_sm', 'remarks' => 'Please review the evidence.'];
+
+        $this->actingAs($otherStaff)->get(route('sdm-memos.show', $memo))->assertOk()->assertDontSee('Revert to CMC SM');
+        $this->post($workflowUrl, $payload)->assertForbidden();
+        $this->actingAs($cmcSm)->post($workflowUrl, $payload)->assertForbidden();
+        $this->actingAs($cmcStaff)->post($workflowUrl, ['action' => 'return_to_cmc_sm', 'remarks' => '   '])
+            ->assertSessionHasErrors(['remarks' => 'The remarks field is required.']);
+
+        $this->assertSame($memo->current_workflow_step_id, $memo->fresh()->current_workflow_step_id);
+        $this->assertSame('pending', $memo->currentWorkflowStep->fresh()->decision);
+    }
+
+    public function test_cmc_staff_cannot_revert_to_a_disabled_cmc_sm(): void
+    {
+        $cmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-DISABLED');
+        $cmcStaff = $this->user(UserRole::CmcStaff, 'CMC-STAFF-NO-RETURN');
+        $memo = $this->memoAtStage('CMC-RETURN-DISABLED', $cmcSm, WorkflowStepType::CmcAssessment, $cmcStaff);
+        $cmcSm->update(['is_enabled' => false]);
+
+        $this->actingAs($cmcStaff)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'return_to_cmc_sm', 'remarks' => 'Please confirm the applicable clause.',
+        ])->assertSessionHasErrors(['action' => 'The CMC SM who sent this SDM must be enabled before it can be reverted.']);
+
+        $this->assertSame($memo->current_workflow_step_id, $memo->fresh()->current_workflow_step_id);
+    }
+
     public function test_workflow_upgrade_backfills_verification_for_an_existing_pending_cmc_assessment(): void
     {
         $cmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-04');
@@ -491,6 +629,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
         $memo = ServiceDeficiencyMemo::query()->create([
             'service_type' => SdmType::Cfs->value,
             'serial_number' => $serialNumber,
+            'created_by' => $amCmc->id,
             'station_id' => $this->station->id,
             'station_name' => $this->station->name,
             'line_code' => 'YL',

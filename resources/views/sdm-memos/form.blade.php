@@ -10,6 +10,8 @@
     $cashAmountType = old('cash_check.amount_type', $memo?->cashCheck?->amount_type);
     $inputClass = 'mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100';
     $isDraft = ! $memo || $memo->status === \App\Enums\MemoStatus::Draft;
+    $useDeficiencyRemarks = request()->user()->hasRole(\App\Enums\UserRole::StationManager->value)
+        && (! $memo || $memo->created_by === request()->user()->id);
     $showUrgentOption = ! request()->user()->isStationController();
     $requiresForwarding = $forwardingRole !== null && $isDraft;
     $forwardingField = $forwardingRole === \App\Enums\UserRole::StationManager
@@ -263,32 +265,35 @@
                             class="{{ $inputClass }}">
                         <x-input-error id="shortfall_count_error" :messages="$errors->get('shortfall_count')"/>
                     </div>
-                    <div class="mt-5">
-                        <x-input-label for="station_record_brief_remarks">
-                            Remarks <span x-text="has('{{ \App\Enums\DeficiencyType::Other->value }}') ? '(required for Other Discrepancy)' : '(optional)'">(optional)</span>
-                        </x-input-label>
-                        <textarea id="station_record_brief_remarks" name="station_record_brief_remarks" rows="4" :required="has('{{ \App\Enums\DeficiencyType::Other->value }}')" @error('station_record_brief_remarks') aria-invalid="true" aria-describedby="station_record_brief_remarks_error" @enderror class="{{ $inputClass }}">{{ old('station_record_brief_remarks', $memo?->station_record_brief_remarks) }}</textarea>
-                        <x-input-error id="station_record_brief_remarks_error" :messages="$errors->get('station_record_brief_remarks')"/>
-                    </div>
-
-                    <div class="mt-6 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
-                        <label for="outsourced_staff_acknowledged" class="flex cursor-pointer items-start gap-3">
-                            <input
-                                id="outsourced_staff_acknowledged"
-                                name="outsourced_staff_acknowledged"
-                                type="checkbox"
-                                value="1"
-                                required
-                                aria-required="true"
-                                @checked(old('outsourced_staff_acknowledged'))
-                                class="mt-0.5 rounded border-gray-300 text-emerald-700 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-800"
-                            >
-                            <span class="text-sm font-medium text-gray-800 dark:text-gray-100">
-                                I have received acknowledgement from outsourced staff/supervisor.
-                                <span class="text-red-600" aria-hidden="true">*</span>
-                            </span>
-                        </label>
-                    </div>
+                    @if($useDeficiencyRemarks)
+                        @foreach(collect($deficiencyOptionsByType)->collapse()->pluck('value')->unique() as $type)
+                            @php
+                                $field = 'deficiency_remarks.'.$type;
+                                $fieldId = 'deficiency_remarks_'.$type;
+                                $isOther = $type === \App\Enums\DeficiencyType::Other->value;
+                                $value = old($field, $memo?->deficiencies->first(fn ($deficiency) => $deficiency->type->value === $type)?->remarks);
+                                $messages = $isOther ? array_merge($errors->get($field), $errors->get('station_record_brief_remarks')) : $errors->get($field);
+                            @endphp
+                            <div x-cloak x-show="has('{{ $type }}')" class="mt-5">
+                                <x-input-label :for="$fieldId" :required="$isOther">
+                                    <span x-text="labelFor('{{ $type }}') + ' remarks'"></span>
+                                </x-input-label>
+                                <textarea id="{{ $fieldId }}" name="deficiency_remarks[{{ $type }}]" rows="3" maxlength="5000"
+                                    :disabled="!has('{{ $type }}')" @if($isOther) :required="has('{{ $type }}')" @endif
+                                    @if($messages) aria-invalid="true" aria-describedby="{{ $fieldId }}_error" @endif
+                                    class="{{ $inputClass }}">{{ is_string($value) ? $value : '' }}</textarea>
+                                <x-input-error :id="$fieldId.'_error'" :messages="$messages" />
+                            </div>
+                        @endforeach
+                    @else
+                        <div class="mt-5">
+                            <x-input-label for="station_record_brief_remarks">
+                                Remarks <span x-text="has('{{ \App\Enums\DeficiencyType::Other->value }}') ? '(required for Other Discrepancy)' : '(optional)'">(optional)</span>
+                            </x-input-label>
+                            <textarea id="station_record_brief_remarks" name="station_record_brief_remarks" rows="4" :required="has('{{ \App\Enums\DeficiencyType::Other->value }}')" @error('station_record_brief_remarks') aria-invalid="true" aria-describedby="station_record_brief_remarks_error" @enderror class="{{ $inputClass }}">{{ old('station_record_brief_remarks', $memo?->station_record_brief_remarks) }}</textarea>
+                            <x-input-error id="station_record_brief_remarks_error" :messages="$errors->get('station_record_brief_remarks')"/>
+                        </div>
+                    @endif
                 </section>
 
                 <section x-cloak x-show="serviceType === '{{ \App\Enums\SdmType::Ticketing->value }}' && has('cash_check')" class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
@@ -377,6 +382,25 @@
                         </div>
                     @endif
                 </section>
+
+                <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
+                    <label for="outsourced_staff_acknowledged" class="flex cursor-pointer items-start gap-3">
+                        <input
+                            id="outsourced_staff_acknowledged"
+                            name="outsourced_staff_acknowledged"
+                            type="checkbox"
+                            value="1"
+                            required
+                            aria-required="true"
+                            @checked(old('outsourced_staff_acknowledged'))
+                            class="mt-0.5 rounded border-gray-300 text-emerald-700 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-800"
+                        >
+                        <span class="text-sm font-medium text-gray-800 dark:text-gray-100">
+                            I have received acknowledgement from outsourced staff/supervisor.
+                            <span class="text-red-600" aria-hidden="true">*</span>
+                        </span>
+                    </label>
+                </div>
 
                 @if($requiresForwarding)
                     <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm dark:border-emerald-900 dark:bg-emerald-950/40">

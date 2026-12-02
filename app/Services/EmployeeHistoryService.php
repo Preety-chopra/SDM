@@ -40,12 +40,12 @@ final class EmployeeHistoryService
 
         return [
             'filters' => $filters,
-            'memos' => $hasIdentity ? $this->history->memos((int) $filters['contractor_id'], $filters['employee_number'], $excludeMemoId, $highlightStaffProposal) : null,
-            'historicalRecords' => $hasIdentity ? $this->history->historicalRecords((int) $filters['contractor_id'], $filters['employee_number']) : null,
+            'memos' => $hasIdentity ? $this->history->memos((int) $filters['contractor_id'], $filters['employee_number'], $excludeMemoId, $highlightStaffProposal, $filters['serial_number'] ?? null) : null,
+            'historicalRecords' => $hasIdentity ? $this->history->historicalRecords((int) $filters['contractor_id'], $filters['employee_number'], $filters['serial_number'] ?? null) : null,
         ];
     }
 
-    public function workingRecord(int $contractorId, string $employeeNumber): EmployeeHistoryReport
+    public function workingRecord(int $contractorId, string $employeeNumber, ?string $serialNumber = null): EmployeeHistoryReport
     {
         $agency = $this->history->agencyWithEmployee($contractorId, $employeeNumber);
         $employee = $agency->outsourcedStaff->first();
@@ -78,7 +78,10 @@ final class EmployeeHistoryService
         $agencyName = $agency->code && str_starts_with($agency->name, $agency->code.' (') ? $agency->code : $agency->name;
         $agencyName = preg_replace('~^M/s\.?\s+~i', '', $agencyName);
 
-        return new EmployeeHistoryReport("Previous working record of Sh. {$name}, Emp No. {$employeeNumber} of M/s {$agencyName}", $rows);
+        return new EmployeeHistoryReport(
+            "Previous working record of Sh. {$name}, Emp No. {$employeeNumber} of M/s {$agencyName}",
+            filled($serialNumber) ? $rows->whereStrict('memo', $serialNumber)->values() : $rows,
+        );
     }
 
     public function reportForExport(int $contractorId, string $employeeNumber, User $actor): ?EmployeeHistoryReport
@@ -119,7 +122,7 @@ final class EmployeeHistoryService
         $award = $cancelled ? null : $memo->latestApprovedAssessment;
         $cash = $memo->cashCheck;
         $description = $memo->deficiencyLabels()->values()->concat($memo->deficiencies->pluck('remarks'))
-            ->push($cash?->amount !== null ? "Rs. {$cash->amount} {$cash->amount_type}" : null, $cash?->remarks, $memo->station_record_brief_remarks)
+            ->push($cash?->amount !== null ? "Rs. {$cash->amount} {$cash->amount_type}" : null, $cash?->remarks, $memo->station_record_brief_remarks, $memo->sm_remarks)
             ->filter(fn ($value) => filled($value))->unique()->implode("\n");
 
         return [
@@ -136,9 +139,10 @@ final class EmployeeHistoryService
         ];
     }
 
-    public function forMemo(ServiceDeficiencyMemo $memo, bool $highlightStaffProposal = false): array
+    public function forMemo(ServiceDeficiencyMemo $memo, bool $highlightStaffProposal = false, ?string $serialNumber = null): array
     {
         return $this->search([
+            'serial_number' => $serialNumber,
             'contractor_id' => $memo->contractor_id,
             'employee_number' => $memo->employee_number,
         ], $memo->id, $highlightStaffProposal);

@@ -14,11 +14,13 @@ import { createSdmActionFeedback } from './sdm-action-feedback';
 import { createFeedbackForm } from './feedback-form';
 import { createRecallLetterEmployee, createRecallLetterNumber } from './recall-letter-form';
 import { preventInputWheelChanges } from './input-wheel-guard';
+import { createLoginStationSelect } from './login-station-select';
 
 preventInputWheelChanges();
 
 window.Alpine = Alpine;
 
+Alpine.data('loginStationSelect', () => createLoginStationSelect());
 Alpine.data('feedbackForm', () => createFeedbackForm());
 Alpine.data('recallLetterNumber', createRecallLetterNumber);
 Alpine.data('recallLetterEmployee', createRecallLetterEmployee);

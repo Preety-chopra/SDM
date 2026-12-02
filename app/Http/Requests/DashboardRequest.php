@@ -20,6 +20,7 @@ class DashboardRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'serial_number' => ['nullable', 'string', 'max:100'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
             'service_type' => ['nullable', Rule::enum(SdmType::class)],

@@ -148,7 +148,7 @@
                     </div>
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
-                            <thead class="bg-gray-50 text-left text-xs uppercase text-gray-500 dark:bg-gray-900"><tr><th class="px-4 py-3">S/N <span aria-hidden="true" class="font-bold !text-red-600">*</span></th><th class="px-4 py-3">Description <span aria-hidden="true" class="font-bold !text-red-600">*</span></th><th class="px-4 py-3">Calculation <span aria-hidden="true" class="font-bold !text-red-600">*</span></th><th class="px-4 py-3">Base</th><th class="px-4 py-3">Maximum</th><th class="px-4 py-3">10% cap <span aria-hidden="true" class="font-bold !text-red-600">*</span></th></tr></thead>
+                            <thead class="text-left text-xs uppercase"><tr><th class="px-4 py-3">S/N <span aria-hidden="true" class="font-bold text-red-200">*</span></th><th class="px-4 py-3">Description <span aria-hidden="true" class="font-bold text-red-200">*</span></th><th class="px-4 py-3">Calculation <span aria-hidden="true" class="font-bold text-red-200">*</span></th><th class="px-4 py-3">Base</th><th class="px-4 py-3">Maximum</th><th class="px-4 py-3">10% cap <span aria-hidden="true" class="font-bold text-red-200">*</span></th></tr></thead>
                             <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                                 @foreach($clauses as $index => $clause)
                                     <tr>

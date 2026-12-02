@@ -17,7 +17,7 @@ final class WorkflowRoleDashboardService
     public function __construct(private WorkflowRoleDashboardRepositoryInterface $dashboard) {}
 
     /** @return array<string, mixed> */
-    public function for(User $user, UserRole $role, CarbonInterface $dateFrom, CarbonInterface $dateTo, ?SdmType $serviceType = null, ?MemoStatus $status = null): array
+    public function for(User $user, UserRole $role, CarbonInterface $dateFrom, CarbonInterface $dateTo, ?SdmType $serviceType = null, ?MemoStatus $status = null, ?string $serialNumber = null): array
     {
         $summary = $this->dashboard->summary($user, $role, $dateFrom, $dateTo, $serviceType, $status);
         $serviceRows = $this->dashboard->serviceCounts($user, $role, $dateFrom, $dateTo, $serviceType, $status);
@@ -44,8 +44,9 @@ final class WorkflowRoleDashboardService
                 'counts' => $statusRows->map(fn (object $row): int => (int) $row->aggregate)->all(),
             ],
             'monthly_trend' => $this->monthlyTrend($trendRows, $trendFrom, $serviceType),
-            'recent_sdms' => $this->dashboard->recentMemos($user, $role, $dateFrom, $dateTo, $serviceType, $status),
+            'recent_sdms' => $this->dashboard->recentMemos($user, $role, $dateFrom, $dateTo, $serviceType, $status, serialNumber: $serialNumber),
             'filters' => [
+                'serial_number' => $serialNumber ?? '',
                 'date_from' => $dateFrom->toDateString(),
                 'date_to' => $dateTo->toDateString(),
                 'service_type' => $serviceType?->value ?? '',
@@ -68,6 +69,7 @@ final class WorkflowRoleDashboardService
         ?SdmType $serviceType,
         ?MemoStatus $status,
         int $limit,
+        ?string $serialNumber = null,
     ): Collection {
         return $this->dashboard->recentMemos(
             $user,
@@ -77,6 +79,7 @@ final class WorkflowRoleDashboardService
             $serviceType,
             $status,
             $limit,
+            $serialNumber,
         );
     }
 

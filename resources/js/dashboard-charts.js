@@ -23,18 +23,28 @@ function chartMemoModal(config) {
         chartMemosTruncated: false,
         chartModalTitle: '',
         chartModalTrigger: null,
+        chartSerialNumber: '',
+        chartSelectedFilters: {},
+        chartRequestId: 0,
         async openChartModal(title, selectedFilters) {
             this.chartModalTrigger = document.activeElement;
             this.chartModalTitle = title;
             this.chartModalOpen = true;
+            this.chartSelectedFilters = selectedFilters;
+            this.chartSerialNumber = config.filters.serial_number || '';
+            this.$nextTick(() => this.$refs.chartModalClose?.focus());
+            await this.loadChartMemos();
+        },
+        async loadChartMemos() {
+            const requestId = ++this.chartRequestId;
             this.chartModalLoading = true;
             this.chartModalError = '';
             this.chartMemos = [];
             this.chartMemosTruncated = false;
 
-            this.$nextTick(() => this.$refs.chartModalClose?.focus());
-
-            const url = buildChartMemosUrl(config.chartMemosUrl, config.filters, selectedFilters);
+            const url = buildChartMemosUrl(config.chartMemosUrl, config.filters, {
+                ...this.chartSelectedFilters, serial_number: this.chartSerialNumber.trim(),
+            });
 
             try {
                 const response = await fetch(url, {
@@ -45,12 +55,13 @@ function chartMemoModal(config) {
                 if (!response.ok) throw new Error('Unable to load the SDMs for this chart bar.');
 
                 const payload = await response.json();
+                if (requestId !== this.chartRequestId) return;
                 this.chartMemos = payload.memos;
                 this.chartMemosTruncated = payload.has_more;
             } catch (error) {
-                this.chartModalError = error.message || 'Unable to load the SDMs for this chart bar.';
+                if (requestId === this.chartRequestId) this.chartModalError = error.message || 'Unable to load the SDMs for this chart bar.';
             } finally {
-                this.chartModalLoading = false;
+                if (requestId === this.chartRequestId) this.chartModalLoading = false;
             }
         },
         closeChartModal() {
@@ -440,6 +451,8 @@ export function createLineManagerDashboardCharts(config) {
         lineMemosTruncated: false,
         selectedLineCode: '',
         lineModalTrigger: null,
+        lineSerialNumber: '',
+        lineRequestId: 0,
         init() {
             this.$nextTick(() => {
                 this.charts.push(new Chart(this.$refs.lineManagerTrend, {
@@ -544,18 +557,19 @@ export function createLineManagerDashboardCharts(config) {
             this.lineModalTrigger = document.activeElement;
             this.selectedLineCode = lineCode;
             this.lineModalOpen = true;
+            this.lineSerialNumber = config.filters.serial_number || '';
+            this.$nextTick(() => this.$refs.lineModalClose?.focus());
+            await this.loadLineMemos();
+        },
+        async loadLineMemos() {
+            const requestId = ++this.lineRequestId;
             this.lineModalLoading = true;
             this.lineModalError = '';
             this.lineMemos = [];
             this.lineMemosTruncated = false;
 
-            this.$nextTick(() => this.$refs.lineModalClose?.focus());
-
-            const url = new URL(config.lineMemosUrl, window.location.origin);
-            url.searchParams.set('line_code', lineCode);
-
-            Object.entries(config.filters).forEach(([key, value]) => {
-                if (value) url.searchParams.set(key, value);
+            const url = buildChartMemosUrl(config.lineMemosUrl, config.filters, {
+                line_code: this.selectedLineCode, serial_number: this.lineSerialNumber.trim(),
             });
 
             try {
@@ -567,12 +581,13 @@ export function createLineManagerDashboardCharts(config) {
                 if (!response.ok) throw new Error('Unable to load the SDMs for this line.');
 
                 const payload = await response.json();
+                if (requestId !== this.lineRequestId) return;
                 this.lineMemos = payload.memos;
                 this.lineMemosTruncated = payload.has_more;
             } catch (error) {
-                this.lineModalError = error.message || 'Unable to load the SDMs for this line.';
+                if (requestId === this.lineRequestId) this.lineModalError = error.message || 'Unable to load the SDMs for this line.';
             } finally {
-                this.lineModalLoading = false;
+                if (requestId === this.lineRequestId) this.lineModalLoading = false;
             }
         },
         closeLineModal() {

@@ -41,7 +41,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
         $memos = $this->employeeMemos($contractorId, $employeeNumber)
             ->with(['latestApprovedAssessment', 'deficiencies:id,memo_id,type,remarks', 'cashCheck:id,memo_id,difference_amount,remarks', 'station:id,code'])
             ->get(['id', 'incident_date', 'serial_number', 'line_code', 'line_name', 'station_id', 'station_name',
-                'staff_name', 'employee_number', 'service_type', 'status', 'station_record_brief_remarks']);
+                'staff_name', 'employee_number', 'service_type', 'status', 'station_record_brief_remarks', 'sm_remarks']);
 
         return $imported->concat($memos)->sortBy(fn (HistoricalSdm|ServiceDeficiencyMemo $record) => [
             $record->incident_date?->toDateString() ?? '9999-12-31',
@@ -50,9 +50,10 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
         ])->values();
     }
 
-    public function memos(int $contractorId, string $employeeNumber, ?int $excludeMemoId = null, bool $highlightStaffProposal = false): LengthAwarePaginator
+    public function memos(int $contractorId, string $employeeNumber, ?int $excludeMemoId = null, bool $highlightStaffProposal = false, ?string $serialNumber = null): LengthAwarePaginator
     {
         return $this->employeeMemos($contractorId, $employeeNumber)->select('service_deficiency_memos.*')
+            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
             ->when($excludeMemoId, fn (Builder $query) => $query->whereKeyNot($excludeMemoId))
             ->tap(CmcSdmTableQuery::forLiveMemos(...))
             ->when($highlightStaffProposal, CmcSdmTableQuery::withStaffProposal(...))
@@ -60,7 +61,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
             ->paginate(20, ['*'], 'memos_page')->withQueryString();
     }
 
-    public function historicalRecords(int $contractorId, string $employeeNumber): LengthAwarePaginator
+    public function historicalRecords(int $contractorId, string $employeeNumber, ?string $serialNumber = null): LengthAwarePaginator
     {
         return $this->employeeImports($contractorId, $employeeNumber)->select([
             'id', 'memo_number', 'employee_name', 'employee_number', 'aadhaar_number', 'incident_date', 'source_date',
@@ -68,6 +69,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
             'contractor_penalty', 'negative_points', 'cp_number',
         ])
             ->tap(CmcSdmTableQuery::forImportedMemos(...))
+            ->when(filled($serialNumber), fn (Builder $query) => $query->where('memo_number', $serialNumber))
             ->orderByDesc('incident_date')->orderByDesc('id')
             ->paginate(20, ['*'], 'historical_page')->withQueryString();
     }

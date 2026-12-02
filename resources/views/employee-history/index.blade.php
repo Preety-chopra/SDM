@@ -14,6 +14,7 @@
             </section>
         @else
             <form method="GET" action="{{ route('employee-history.index') }}" class="grid gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm md:grid-cols-[1fr_1fr_auto] md:items-start dark:border-gray-700 dark:bg-gray-800">
+                @if(filled($filters['serial_number'] ?? null))<input type="hidden" name="serial_number" value="{{ $filters['serial_number'] }}">@endif
                 <div>
                     <x-input-label for="contractor_id" value="Contractor" required />
                     <select id="contractor_id" name="contractor_id" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
@@ -89,7 +90,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="13" class="px-3 py-6 text-gray-500 dark:text-gray-400">No SDM records found.</td></tr>
+                                <tr><td colspan="13" class="px-3 py-6 text-gray-500 dark:text-gray-400">{{ filled($filters['serial_number'] ?? null) ? 'No SDM found in this list' : 'No SDM records found.' }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -133,7 +134,7 @@
                                     <td class="px-3 py-4 align-top">{{ $record->cp_number ?? '—' }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="15" class="px-3 py-6 text-gray-500 dark:text-gray-400">No imported records found.</td></tr>
+                                <tr><td colspan="15" class="px-3 py-6 text-gray-500 dark:text-gray-400">{{ filled($filters['serial_number'] ?? null) ? 'No SDM found in this list' : 'No imported records found.' }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>

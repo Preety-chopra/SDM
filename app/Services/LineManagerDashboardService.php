@@ -17,7 +17,7 @@ final class LineManagerDashboardService
     public function __construct(private LineManagerDashboardRepositoryInterface $dashboard) {}
 
     /** @return array<string, mixed> */
-    public function for(User $manager, CarbonInterface $dateFrom, CarbonInterface $dateTo, ?SdmType $serviceType = null, ?MemoStatus $status = null): array
+    public function for(User $manager, CarbonInterface $dateFrom, CarbonInterface $dateTo, ?SdmType $serviceType = null, ?MemoStatus $status = null, ?string $serialNumber = null): array
     {
         $summary = $this->dashboard->summary($manager, $dateFrom, $dateTo, $serviceType, $status);
         $lineRows = $this->dashboard->lineCounts($manager, $dateFrom, $dateTo, $serviceType, $status)
@@ -44,8 +44,9 @@ final class LineManagerDashboardService
                 'counts' => collect(SdmType::cases())->map(fn (SdmType $service): int => $serviceCounts[$service->value] ?? 0)->all(),
             ],
             'monthly_trend' => $this->monthlyTrend($trendRows, $trendFrom, $serviceType),
-            'recent_sdms' => $this->dashboard->recentMemos($manager, $dateFrom, $dateTo, $serviceType, $status),
+            'recent_sdms' => $this->dashboard->recentMemos($manager, $dateFrom, $dateTo, $serviceType, $status, serialNumber: $serialNumber),
             'filters' => [
+                'serial_number' => $serialNumber ?? '',
                 'date_from' => $dateFrom->toDateString(),
                 'date_to' => $dateTo->toDateString(),
                 'service_type' => $serviceType?->value ?? '',
@@ -60,9 +61,9 @@ final class LineManagerDashboardService
     }
 
     /** @return Collection<int, ServiceDeficiencyMemo> */
-    public function memosForLine(User $manager, string $lineCode, CarbonInterface $dateFrom, CarbonInterface $dateTo, ?SdmType $serviceType = null, ?MemoStatus $status = null, int $limit = 100): Collection
+    public function memosForLine(User $manager, string $lineCode, CarbonInterface $dateFrom, CarbonInterface $dateTo, ?SdmType $serviceType = null, ?MemoStatus $status = null, int $limit = 100, ?string $serialNumber = null): Collection
     {
-        return $this->dashboard->memosForLine($manager, $lineCode, $dateFrom, $dateTo, $serviceType, $status, $limit);
+        return $this->dashboard->memosForLine($manager, $lineCode, $dateFrom, $dateTo, $serviceType, $status, $limit, $serialNumber);
     }
 
     /** @return Collection<int, ServiceDeficiencyMemo> */

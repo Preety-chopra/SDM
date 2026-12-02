@@ -104,6 +104,33 @@ final class MemoWorkflowService
         });
     }
 
+    /** @param list<int> $memoIds */
+    public function bulkVerify(User $actor, array $memoIds): int
+    {
+        abort_unless($actor->can('bulkVerify', ServiceDeficiencyMemo::class), 403);
+
+        return DB::transaction(function () use ($actor, $memoIds): int {
+            $memos = $this->memos->bulkCmcAssessmentMemos($actor, $memoIds);
+            if ($memos->isEmpty() || $memos->count() !== count($memoIds)) {
+                throw ValidationException::withMessages(['memo_ids' => 'Select only SDMs that are pending verification and assigned to you.']);
+            }
+
+            $storedPaths = [];
+            foreach ($memos as $memo) {
+                try {
+                    $data = $this->assessments->bulkVerificationData($memo);
+                    $this->actVersionTwo($memo, $memo->currentWorkflowStep, $actor, [...$data, 'action' => 'forward'], $storedPaths);
+                } catch (ValidationException $exception) {
+                    throw ValidationException::withMessages([
+                        'memo_ids' => $memo->serial_number.': '.collect($exception->errors())->flatten()->join(' '),
+                    ]);
+                }
+            }
+
+            return $memos->count();
+        });
+    }
+
     public function act(ServiceDeficiencyMemo $memo, User $actor, array $data): ServiceDeficiencyMemo
     {
         $storedPaths = [];
@@ -114,6 +141,9 @@ final class MemoWorkflowService
                 if ($data['action'] === 'return_to_line') {
                     return $this->returnToLineManager($memo, $actor, $data['remarks'] ?? null);
                 }
+                if ($data['action'] === 'return_to_cmc_sm') {
+                    return $this->returnToCmcTeamLead($memo, $actor, $data['remarks'] ?? null);
+                }
 
                 $isLineReview = $memo->workflow_version >= 2
                     ? $memo->currentWorkflowStep?->stage === WorkflowStepType::LineReview
@@ -122,7 +152,10 @@ final class MemoWorkflowService
                     return $this->returnToStationManager($memo, $actor, $data['remarks'] ?? null);
                 }
                 if ($memo->workflow_version >= 2) {
-                    return $this->actVersionTwo($memo, $actor, $data, $storedPaths);
+                    $step = $memo->currentWorkflowStep()->lockForUpdate()->firstOrFail();
+                    $this->actVersionTwo($memo, $step, $actor, $data, $storedPaths);
+
+                    return $memo->refresh()->load(['currentWorkflowStep', 'workflowSteps', 'assessments.items', 'attachments']);
                 }
 
                 $stage = $memo->current_stage;
@@ -270,9 +303,35 @@ final class MemoWorkflowService
         return $memo->refresh();
     }
 
-    private function actVersionTwo(ServiceDeficiencyMemo $memo, User $actor, array $data, array &$storedPaths): ServiceDeficiencyMemo
+    private function returnToCmcTeamLead(ServiceDeficiencyMemo $memo, User $actor, ?string $remarks): ServiceDeficiencyMemo
     {
-        $step = MemoWorkflowStep::query()->lockForUpdate()->findOrFail($memo->current_workflow_step_id);
+        abort_unless($actor->can('returnToCmcTeamLead', $memo), 403);
+        if (blank($remarks)) {
+            throw ValidationException::withMessages(['remarks' => 'The remarks field is required.']);
+        }
+
+        $sender = $this->memos->findForwardingCmcTeamLead($memo);
+        if ($sender === null) {
+            throw ValidationException::withMessages(['action' => 'The CMC SM who sent this SDM must be enabled before it can be reverted.']);
+        }
+
+        $step = $memo->currentWorkflowStep;
+        $before = ['status' => $memo->status->value, 'cmc_staff_id' => $memo->cmc_staff_id];
+        $this->memos->returnToCmcTeamLead($memo, $actor, $sender, $remarks);
+        $this->audit->record($memo, $actor, 'memo.workflow.return', $before, [
+            'step_id' => $step->id,
+            'stage' => $step->stage->value,
+            'round' => $step->round,
+            'returned_to' => $sender->id,
+            'remarks' => $remarks,
+            'status' => $memo->status->value,
+        ]);
+
+        return $memo->refresh();
+    }
+
+    private function actVersionTwo(ServiceDeficiencyMemo $memo, MemoWorkflowStep $step, User $actor, array $data, array &$storedPaths): void
+    {
         $action = $data['action'];
         $isCancellationRequest = $action === 'request_cancellation';
         $isCancellation = in_array($action, ['cancel', 'cancel_after_counselling'], true);
@@ -416,7 +475,6 @@ final class MemoWorkflowService
             'cmc_staff_id' => $assignedCmcStaff?->id,
         ]);
 
-        return $memo->refresh()->load(['currentWorkflowStep', 'workflowSteps', 'assessments.items', 'attachments']);
     }
 
     public function createReviewRound(

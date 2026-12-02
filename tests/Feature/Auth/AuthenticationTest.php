@@ -43,6 +43,17 @@ class AuthenticationTest extends TestCase
             ->assertSee('placeholder="Enter your username or employee number"', false);
     }
 
+    public function test_login_screen_offers_station_name_suggestions(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('id="station_search"', false)
+            ->assertSee('role="combobox"', false)
+            ->assertSee('placeholder="Type a station name"', false)
+            ->assertSee('aria-controls="station-suggestions"', false)
+            ->assertSee('No stations found.');
+    }
+
     #[TestWith(['name', 'sm02'])]
     #[TestWith(['employee_number', '001234'])]
     #[TestWith(['employee_number', 'EMP-001'])]

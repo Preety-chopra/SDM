@@ -13,7 +13,7 @@
                     <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50 dark:bg-gray-900">
                             <tr>
-                                @foreach (['S. No.', 'SDM serial number', 'SDM type', 'Deficiency', 'Line', 'Station', 'Submitted on', 'Submitted to', 'Status', 'Actions'] as $heading)
+                                @foreach (['S. No.', 'SDM serial number', 'SDM type', 'Deficiency', 'Line', 'Station', 'Submitted on', 'Submitted to', 'Status'] as $heading)
                                     <th scope="col" class="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $heading }}</th>
                                 @endforeach
                             </tr>
@@ -32,7 +32,7 @@
                                 <tr>
                                     <td class="px-4 py-4 text-sm font-semibold text-gray-900 dark:text-white">{{ $loop->iteration }}</td>
                                     <td class="min-w-64 px-4 py-4 text-sm text-gray-700 dark:text-gray-200">
-                                        <span class="inline-flex items-center gap-2"><span>{{ $memo->serial_number ?: '—' }}</span><x-urgent-flag :memo="$memo" /></span>
+                                        <span class="inline-flex items-center gap-2"><a href="{{ route('sdm-memos.show', $memo) }}" class="rounded font-semibold text-emerald-700 hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-400">{{ $memo->serial_number ?: '—' }}</a><x-urgent-flag :memo="$memo" /></span>
                                         <x-memo-revert-remarks :memo="$memo" />
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $typeLabel }}</td>
@@ -55,18 +55,10 @@
                                             'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' => ! $isPending,
                                         ])>{{ $memo->stationControllerStatusLabel() }}</span>
                                     </td>
-                                    <td class="px-4 py-4 text-right">
-                                        <div class="flex items-center justify-end gap-4">
-                                            <a href="{{ route('sdm-memos.show', $memo) }}" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Open</a>
-                                            @can('update', $memo)
-                                                <a href="{{ route('sdm-memos.edit', $memo) }}" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Edit</a>
-                                            @endcan
-                                        </div>
-                                    </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="10" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">You have not submitted any SDMs yet.</td>
+                                    <td colspan="9" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">You have not submitted any SDMs yet.</td>
                                 </tr>
                             @endforelse
                         </tbody>

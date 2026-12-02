@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
+use App\Http\Requests\Concerns\ValidatesMemoAssessment;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
@@ -13,9 +14,15 @@ use Illuminate\Validation\Validator;
 
 class StoreMemoWorkflowActionRequest extends FormRequest
 {
+    use ValidatesMemoAssessment;
+
     public function authorize(): bool
     {
-        $ability = $this->input('action') === 'return_to_line' ? 'returnToLineManager' : 'act';
+        $ability = match ($this->input('action')) {
+            'return_to_line' => 'returnToLineManager',
+            'return_to_cmc_sm' => 'returnToCmcTeamLead',
+            default => 'act',
+        };
 
         return $this->user()->can($ability, $this->route('sdm_memo'));
     }
@@ -72,13 +79,14 @@ class StoreMemoWorkflowActionRequest extends FormRequest
         $requiresAssessment = in_array($stage, [WorkflowStepType::LineReview, WorkflowStepType::CmcAssessment], true)
             && $action === 'forward';
         $requiresCmcAssessment = $stage === WorkflowStepType::CmcAssessment && $action === 'forward';
-        $requiresRemarks = in_array($action, ['return', 'return_to_line', 'cancel', 'cancel_after_counselling'], true)
+        $requiresRemarks = in_array($action, ['return', 'return_to_line', 'return_to_cmc_sm', 'cancel', 'cancel_after_counselling'], true)
             || ($stage === WorkflowStepType::StationManager && $action === 'request_cancellation');
         $allowedActions = match ($stage) {
             WorkflowStepType::DgmAftReview, WorkflowStepType::DgmCmcToReview => ['forward'],
             WorkflowStepType::StationManager => ['forward', 'request_cancellation'],
             WorkflowStepType::LineReview => ['forward', 'return', 'cancel', 'cancel_after_counselling'],
             WorkflowStepType::AmCmcToScrutiny => ['forward', 'return_to_line'],
+            WorkflowStepType::CmcAssessment => ['forward', 'return_to_cmc_sm'],
             WorkflowStepType::AmCmcToDgm => ['forward', 'return', 'return_to_line'],
             default => ['forward', 'approve', 'return', 'cancel', 'request_cancellation'],
         };
@@ -92,38 +100,14 @@ class StoreMemoWorkflowActionRequest extends FormRequest
                 'max:100',
             ],
             'remarks' => [Rule::requiredIf($requiresRemarks), 'nullable', 'string', 'max:5000'],
-            'items' => [Rule::requiredIf($requiresAssessment), 'nullable', 'array', 'min:1'],
-            'items.*.contract_penalty_clause_id' => ['required', 'integer', 'distinct', 'exists:contract_penalty_clauses,id'],
-            'items.*.proposed_amount' => ['required', 'numeric', 'min:0', 'multiple_of:1'],
-            'items.*.justification' => ['nullable', 'string', 'max:5000'],
-            'items.*.calculation_inputs' => ['nullable', 'array'],
-            'items.*.calculation_inputs.days' => ['nullable', 'integer', 'min:0'],
-            'items.*.calculation_inputs.workers' => ['nullable', 'integer', 'min:0'],
-            'items.*.calculation_inputs.additional_cost' => ['nullable', 'numeric', 'min:0', 'multiple_of:1'],
-            'proposed_total' => [Rule::requiredIf($requiresCmcAssessment), 'nullable', 'numeric', 'min:0', 'multiple_of:1'],
-            'negative_points' => [Rule::requiredIf($requiresCmcAssessment), 'nullable', 'integer', 'min:0'],
-            'staff_action' => [Rule::requiredIf($requiresCmcAssessment), 'nullable', Rule::in(['warning', 'final_warning', 'recall'])],
-            'bill_month' => ['nullable', 'date_format:Y-m'],
-            'monthly_bill_value' => ['nullable', 'numeric', 'gt:0'],
-            'assessment_pdf' => [
-                Rule::prohibitedIf(! $requiresCmcAssessment),
-                'nullable',
-                'file',
-                'mimes:pdf',
-                'mimetypes:application/pdf',
-                'max:10240',
-            ],
+            ...$this->assessmentRules($requiresAssessment, $requiresCmcAssessment),
             'cap_acknowledged' => ['nullable', 'boolean'],
         ];
     }
 
     public function messages(): array
     {
-        return [
-            'items.*.proposed_amount.multiple_of' => 'Enter the proposed amount in whole rupees.',
-            'items.*.calculation_inputs.additional_cost.multiple_of' => 'Enter the loss or damage cost in whole rupees.',
-            'proposed_total.multiple_of' => 'Enter the total proposed amount in whole rupees.',
-        ];
+        return $this->assessmentMessages();
     }
 
     public function after(): array

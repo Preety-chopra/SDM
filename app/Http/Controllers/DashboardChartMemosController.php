@@ -38,6 +38,7 @@ class DashboardChartMemosController extends Controller
                 $request->serviceType(),
                 $request->status(),
                 101,
+                $request->validated('serial_number'),
             )
             : $this->stationDashboard->memosForBar(
                 $user,

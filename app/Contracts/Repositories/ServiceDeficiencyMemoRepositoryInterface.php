@@ -29,16 +29,22 @@ interface ServiceDeficiencyMemoRepositoryInterface
      */
     public function bulkCmcActionableFor(User $user, WorkflowStepType $stage, array $memoIds): Collection;
 
+    /**
+     * @param  list<int>  $memoIds
+     * @return Collection<int, ServiceDeficiencyMemo>
+     */
+    public function bulkCmcAssessmentMemos(User $user, array $memoIds): Collection;
+
     /** @return Collection<int, ServiceDeficiencyMemo> */
     public function recentSubmittedBy(User $user, int $limit = 10): Collection;
 
     public function paginateDraftsBy(User $user): LengthAwarePaginator;
 
     /** @return array<string, array{memos: Collection, total: int}> */
-    public function pendingByStage(int $limit = 5): array;
+    public function pendingByStage(int $limit = 5, ?string $serialNumber = null): array;
 
     /** @return array<string, array{memos: Collection, total: int}> */
-    public function pendingByWorkflowStep(int $limit = 5): array;
+    public function pendingByWorkflowStep(int $limit = 5, ?string $serialNumber = null): array;
 
     public function pendingActionCount(User $user): int;
 
@@ -63,6 +69,10 @@ interface ServiceDeficiencyMemoRepositoryInterface
     public function findForwardingLineManager(ServiceDeficiencyMemo $memo): ?User;
 
     public function returnToLineManager(ServiceDeficiencyMemo $memo, User $actor, User $lineManager, string $remarks): void;
+
+    public function findForwardingCmcTeamLead(ServiceDeficiencyMemo $memo): ?User;
+
+    public function returnToCmcTeamLead(ServiceDeficiencyMemo $memo, User $actor, User $cmcTeamLead, string $remarks): void;
 
     public function markOpenedByStationManager(ServiceDeficiencyMemo $memo): ServiceDeficiencyMemo;
 

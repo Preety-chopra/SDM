@@ -61,9 +61,10 @@ final class WorkflowRoleDashboardRepository implements WorkflowRoleDashboardRepo
             ->get();
     }
 
-    public function recentMemos(User $user, UserRole $role, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, int $limit = 10): Collection
+    public function recentMemos(User $user, UserRole $role, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, int $limit = 10, ?string $serialNumber = null): Collection
     {
         $query = $this->filteredQuery($user, $role, $from, $to, $serviceType, $status)
+            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
             ->select(['id', 'service_type', 'station_name', 'line_code', 'status', 'submitted_at', 'created_at']);
 
         if (in_array($role, UserRole::cmcRoles(), true)) {

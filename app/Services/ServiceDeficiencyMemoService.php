@@ -56,15 +56,15 @@ final class ServiceDeficiencyMemoService
     }
 
     /** @return array<string, array{memos: Collection, total: int}> */
-    public function pendingByStage(int $limit = 5): array
+    public function pendingByStage(int $limit = 5, ?string $serialNumber = null): array
     {
-        return $this->memos->pendingByStage($limit);
+        return $this->memos->pendingByStage($limit, $serialNumber);
     }
 
     /** @return array<string, array{memos: Collection, total: int}> */
-    public function pendingByWorkflowStep(int $limit = 5): array
+    public function pendingByWorkflowStep(int $limit = 5, ?string $serialNumber = null): array
     {
-        return $this->memos->pendingByWorkflowStep($limit);
+        return $this->memos->pendingByWorkflowStep($limit, $serialNumber);
     }
 
     public function pendingActionCount(User $user): int
@@ -115,20 +115,16 @@ final class ServiceDeficiencyMemoService
             $memo = $this->memos->findForUpdate($memo->id);
             Gate::forUser($user)->authorize('updateRemarks', $memo);
 
-            if (blank($remarks) && $memo->requiresStationRecordRemarks()) {
-                throw ValidationException::withMessages(['station_record_brief_remarks' => 'Enter remarks for Other Discrepancy.']);
-            }
-
             $this->markStationManagerOpenedIfPending($memo, $user);
-            $previousRemarks = $memo->station_record_brief_remarks;
+            $previousRemarks = $memo->sm_remarks;
             if ($previousRemarks === $remarks) {
                 return;
             }
 
-            $this->memos->update($memo, ['station_record_brief_remarks' => $remarks, 'updated_by' => $user->id]);
+            $this->memos->update($memo, ['sm_remarks' => $remarks, 'updated_by' => $user->id]);
             $this->audit->record($memo, $user, 'memo.station_manager.edited',
-                ['station_record_brief_remarks' => $previousRemarks],
-                ['station_record_brief_remarks' => $remarks],
+                ['sm_remarks' => $previousRemarks],
+                ['sm_remarks' => $remarks],
             );
         });
     }
@@ -274,7 +270,7 @@ final class ServiceDeficiencyMemoService
                     'employee_number' => $data['employee_number'] ?? null,
                     'incident_date' => filled($data['incident_date'] ?? null) ? CarbonImmutable::createFromFormat('Y-m-d', $data['incident_date'])->toDateString() : null,
                     'incident_time' => $data['incident_time'] ?? null,
-                    'station_record_brief_remarks' => $data['station_record_brief_remarks'] ?? null,
+                    'station_record_brief_remarks' => Arr::get($data, 'station_record_brief_remarks', $memo?->station_record_brief_remarks),
                     'updated_by' => $user->id,
                 ];
 
@@ -287,6 +283,7 @@ final class ServiceDeficiencyMemoService
 
                 if ($memo === null) {
                     $attributes['created_by'] = $user->id;
+                    $attributes['created_by_station_controller'] = $user->isStationController();
                     $memo = $this->memos->create($attributes);
                 } else {
                     $memo = $this->memos->update($memo, $attributes);
@@ -813,11 +810,12 @@ final class ServiceDeficiencyMemoService
     {
         $existingDeficiencies = $memo->deficiencies()->get()
             ->keyBy(fn ($deficiency): string => $deficiency->type->value);
+        $remarks = $data['deficiency_remarks'] ?? [];
         $memo->deficiencies()->delete();
         foreach ($data['deficiencies'] ?? [] as $type) {
             $deficiency = $memo->deficiencies()->create([
                 'type' => $type,
-                'remarks' => $data['deficiency_remarks'][$type] ?? $existingDeficiencies->get($type)?->remarks,
+                'remarks' => Arr::get($remarks, $type, $existingDeficiencies->get($type)?->remarks),
                 'overcharge_amount' => $type === DeficiencyType::Overcharging->value
                     ? (array_key_exists('overcharge_amount', $data) ? $data['overcharge_amount'] : $existingDeficiencies->get($type)?->overcharge_amount)
                     : null,

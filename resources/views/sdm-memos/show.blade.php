@@ -210,28 +210,32 @@
                         </div>
                     @endforeach
                 </dl>
+                @if(filled($memo->sm_remarks) && $memo->wasCreatedByStationController())
+                    <dl class="mt-5">
+                        <dt id="sm-remarks-heading" class="text-xs font-semibold text-gray-600 dark:text-gray-300">SM remarks</dt>
+                        <dd class="mt-1 whitespace-pre-wrap break-words text-gray-900 dark:text-white">{{ $memo->sm_remarks }}</dd>
+                    </dl>
+                @endif
                 @can('updateRemarks', $memo)
                     @php
-                        $remarks = old('station_record_brief_remarks', $memo->station_record_brief_remarks);
-                        $remarksRequired = $memo->requiresStationRecordRemarks();
+                        $remarks = old('sm_remarks', $memo->sm_remarks);
                     @endphp
-                    <form method="POST" action="{{ route('sdm-memos.remarks.update', $memo) }}" class="mt-5 flex flex-col items-start gap-2">
-                        @csrf
-                        @method('PATCH')
-                        <x-input-label for="station_record_brief_remarks" value="Station record remarks" :required="$remarksRequired" />
-                        <textarea id="station_record_brief_remarks" name="station_record_brief_remarks" rows="3" maxlength="5000"
-                            @required($remarksRequired)
-                            @error('station_record_brief_remarks') aria-invalid="true" aria-describedby="station_record_remarks_error" @enderror
-                            class="block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-                        >{{ is_array($remarks) ? $memo->station_record_brief_remarks : $remarks }}</textarea>
-                        <x-input-error id="station_record_remarks_error" :messages="$errors->get('station_record_brief_remarks')" />
-                        <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">Save remarks</button>
-                    </form>
-                @else
-                    <dl class="mt-5">
-                        <dt class="text-xs font-semibold uppercase text-gray-500">Remarks</dt>
-                        <dd class="mt-1 whitespace-pre-wrap break-words text-gray-900 dark:text-white">{{ filled($memo->station_record_brief_remarks) ? $memo->station_record_brief_remarks : '—' }}</dd>
-                    </dl>
+                    <details class="mt-4" @if($errors->has('sm_remarks')) open @endif>
+                        <summary class="w-fit cursor-pointer rounded text-sm font-semibold text-emerald-700 hover:underline focus-visible:outline-emerald-600 dark:text-emerald-300">
+                            {{ filled($memo->sm_remarks) ? 'Edit SM remarks' : 'Add SM remarks' }}
+                        </summary>
+                        <form method="POST" action="{{ route('sdm-memos.remarks.update', $memo) }}" class="mt-3 flex flex-col items-start gap-2">
+                            @csrf
+                            @method('PATCH')
+                            <x-input-label for="sm_remarks" value="SM remarks" />
+                            <textarea id="sm_remarks" name="sm_remarks" rows="3" maxlength="5000"
+                                @error('sm_remarks') aria-invalid="true" aria-describedby="sm_remarks_error" @enderror
+                                class="block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                            >{{ is_string($remarks) ? $remarks : $memo->sm_remarks }}</textarea>
+                            <x-input-error id="sm_remarks_error" :messages="$errors->get('sm_remarks')" />
+                            <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">Save remarks</button>
+                        </form>
+                    </details>
                 @endcan
             </section>
             @if($memo->staffAcknowledgement?->proof_path)
@@ -258,6 +262,12 @@
                             @endif
                         </div>
                     @endforeach
+                    @if(filled($memo->station_record_brief_remarks))
+                        <div class="rounded-lg bg-gray-50 p-4 dark:bg-gray-900">
+                            <strong>Remarks</strong>
+                            <p class="mt-2 whitespace-pre-wrap break-words text-sm text-gray-600 dark:text-gray-300">{{ $memo->station_record_brief_remarks }}</p>
+                        </div>
+                    @endif
                 </div>
             </section>
             @if($memo->publicComplaint)
@@ -406,6 +416,12 @@
                             <x-input-error :messages="$errors->get('evidence')" class="mt-2"/>
                         </div>
                         <div class="flex flex-wrap justify-end gap-3">
+                            @if($memo->current_stage === \App\Enums\WorkflowStage::LineManager)
+                                <x-memo-revert-button :memo="$memo" />
+                            @endif
+                            @can('returnToLineManager', $memo)
+                                <x-memo-revert-button :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" />
+                            @endcan
                             @if($memo->current_stage === \App\Enums\WorkflowStage::DeputyGeneralManager)
                                 <button name="action" value="approve" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Approve SDM</button>
                             @else

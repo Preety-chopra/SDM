@@ -17,6 +17,7 @@ class EmployeeHistoryRequest extends FormRequest
         $identity = $this->routeIs('employee-history.download') ? 'required' : 'nullable';
 
         return [
+            'serial_number' => ['nullable', 'string', 'max:100'],
             'contractor_id' => [$identity, 'required_with:employee_number', 'integer', 'exists:contractors,id'],
             'employee_number' => [$identity, 'required_with:contractor_id', 'string', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],

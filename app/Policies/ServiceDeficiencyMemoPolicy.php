@@ -53,6 +53,13 @@ class ServiceDeficiencyMemoPolicy
             && $user->can(UserPermission::ActOnRoutedMemos->value);
     }
 
+    public function bulkVerify(User $user): bool
+    {
+        return $user->is_enabled
+            && $user->hasRole(UserRole::CmcStaff->value)
+            && $user->can(UserPermission::ActOnRoutedMemos->value);
+    }
+
     public function view(User $user, ServiceDeficiencyMemo $memo): bool
     {
         if ($memo->status === MemoStatus::Draft) {
@@ -103,6 +110,18 @@ class ServiceDeficiencyMemoPolicy
                 && ! $memo->isAftInspection();
     }
 
+    public function returnToCmcTeamLead(User $user, ServiceDeficiencyMemo $memo): bool
+    {
+        $step = $memo->currentWorkflowStep;
+
+        return $memo->workflow_version >= 2
+            && $step?->stage === WorkflowStepType::CmcAssessment
+            && $step->role === UserRole::CmcStaff->value
+            && $step->assigned_to === $user->id
+            && $user->hasRole(UserRole::CmcStaff->value)
+            && $this->act($user, $memo);
+    }
+
     public function update(User $user, ServiceDeficiencyMemo $memo): bool
     {
         if ($user->is_enabled
@@ -124,6 +143,7 @@ class ServiceDeficiencyMemoPolicy
     {
         return $user->is_enabled
             && $user->hasRole(UserRole::StationManager->value)
+            && $memo->wasCreatedByStationController()
             && $this->update($user, $memo)
             && $this->view($user, $memo);
     }

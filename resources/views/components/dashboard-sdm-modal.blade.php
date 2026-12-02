@@ -27,13 +27,17 @@
             <button x-ref="chartModalClose" type="button" class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 text-xl font-bold text-gray-600 transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700" aria-label="Close SDM list" @click="closeChartModal()">&times;</button>
         </div>
 
+        @unless(auth()->user()->isStationController())
+            <x-sdm-popup-search model="chartSerialNumber" load="loadChartMemos()" back="closeChartModal()" />
+        @endunless
+
         <div class="min-h-48 overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500"
             @if ($cmcSdmTable) role="region" aria-label="SDMs for the selected chart bar" tabindex="0" @endif>
             <div x-show="chartModalLoading" class="flex min-h-48 items-center justify-center px-6 py-12 text-sm font-semibold text-gray-500 dark:text-gray-400" role="status">Loading SDMs…</div>
 
             <div x-show="!chartModalLoading && chartModalError" class="m-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200" role="alert" x-text="chartModalError"></div>
 
-            <div x-show="!chartModalLoading && !chartModalError && chartMemos.length === 0" class="flex min-h-48 items-center justify-center px-6 py-12 text-sm text-gray-500 dark:text-gray-400">No SDMs match the selected chart bar.</div>
+            <div x-show="!chartModalLoading && !chartModalError && chartMemos.length === 0" class="flex min-h-48 items-center justify-center px-6 py-12 text-sm text-gray-500 dark:text-gray-400" x-text="chartSerialNumber.trim() ? 'No SDM found in this list' : 'No SDMs match the selected chart bar.'">No SDMs match the selected chart bar.</div>
 
             <table x-show="!chartModalLoading && !chartModalError && chartMemos.length > 0" class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
                 <thead class="sticky top-0 bg-gray-50 dark:bg-gray-900">

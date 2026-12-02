@@ -13,6 +13,7 @@ use App\Enums\UserPermission;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
+use App\Http\Requests\BulkVerifyMemosRequest;
 use App\Http\Requests\ListMemosRequest;
 use App\Http\Requests\StoreAndSubmitMemoRequest;
 use App\Http\Requests\StoreMemoRequest;
@@ -142,12 +143,17 @@ class ServiceDeficiencyMemoController extends Controller
             : collect();
         $bulkCmcSmActions = ($cmcStaffAssignmentTab || $verificationTab === CmcVerificationSdmTab::Pending)
             && $request->user()->can('bulkCmcAction', ServiceDeficiencyMemo::class);
-        $bulkCmcActionsEnabled = $bulkCmcSmActions || $bulkAmCmcReview;
+        $bulkCmcStaffVerification = in_array($category, BulkVerifyMemosRequest::PENDING_CATEGORIES, true)
+            && $request->user()->can('bulkVerify', ServiceDeficiencyMemo::class);
+        $bulkCmcActionsEnabled = $bulkCmcSmActions || $bulkAmCmcReview || $bulkCmcStaffVerification;
         $bulkCmcActions = $bulkCmcActionsEnabled
-            ? $memos->getCollection()->mapWithKeys(function (ServiceDeficiencyMemo $memo) use ($request, $bulkAmCmcReview): array {
+            ? $memos->getCollection()->mapWithKeys(function (ServiceDeficiencyMemo $memo) use ($request, $bulkAmCmcReview, $bulkCmcStaffVerification): array {
                 $step = $memo->currentWorkflowStep;
                 $actions = match (true) {
                     $step?->assigned_to !== $request->user()->id || $step?->decision !== 'pending' => [],
+                    $bulkCmcStaffVerification => $memo->workflow_version >= 2
+                        && $step->stage === WorkflowStepType::CmcAssessment
+                        && $step->role === UserRole::CmcStaff->value ? ['verify'] : [],
                     $bulkAmCmcReview => ['forward', 'return'],
                     $step->stage === WorkflowStepType::CmcAssignment => ['assign'],
                     $step->stage === WorkflowStepType::CmcVerification => ['forward', 'return'],
@@ -190,6 +196,7 @@ class ServiceDeficiencyMemoController extends Controller
             'lines' => $this->lineTopology->filterOptions($this->masterData->lines()),
             'bulkCmcActionsEnabled' => $bulkCmcActionsEnabled,
             'bulkCmcActions' => $bulkCmcActions,
+            'bulkCmcStaffVerification' => $bulkCmcStaffVerification,
             'showActionColumn' => $showActionColumn,
             'cmcStaffUsers' => $bulkCmcSmActions && $cmcStaffAssignmentTab
                 ? $this->users->enabledForRole(UserRole::CmcStaff)
@@ -377,9 +384,9 @@ class ServiceDeficiencyMemoController extends Controller
 
     public function updateRemarks(UpdateMemoRemarksRequest $request, ServiceDeficiencyMemo $sdmMemo): RedirectResponse
     {
-        $this->memos->updateRemarks($sdmMemo, $request->user(), $request->validated('station_record_brief_remarks'));
+        $this->memos->updateRemarks($sdmMemo, $request->user(), $request->validated('sm_remarks'));
 
-        return redirect()->route('sdm-memos.show', $sdmMemo)->with('status', 'Station record remarks saved.');
+        return redirect()->route('sdm-memos.show', $sdmMemo)->with('status', 'SM remarks saved.');
     }
 
     public function markUrgent(Request $request, ServiceDeficiencyMemo $sdmMemo): RedirectResponse

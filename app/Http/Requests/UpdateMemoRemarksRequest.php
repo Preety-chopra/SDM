@@ -14,12 +14,12 @@ class UpdateMemoRemarksRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'station_record_brief_remarks' => ['present', 'nullable', 'string', 'max:5000'],
+            'sm_remarks' => ['present', 'nullable', 'string', 'max:5000'],
         ];
     }
 
     public function attributes(): array
     {
-        return ['station_record_brief_remarks' => 'station record remarks'];
+        return ['sm_remarks' => 'SM remarks'];
     }
 }

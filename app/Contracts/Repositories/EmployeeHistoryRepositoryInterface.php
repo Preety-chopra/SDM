@@ -18,7 +18,7 @@ interface EmployeeHistoryRepositoryInterface
     /** @return Collection<int, HistoricalSdm|ServiceDeficiencyMemo> */
     public function workingRecords(int $contractorId, string $employeeNumber): Collection;
 
-    public function memos(int $contractorId, string $employeeNumber, ?int $excludeMemoId = null, bool $highlightStaffProposal = false): LengthAwarePaginator;
+    public function memos(int $contractorId, string $employeeNumber, ?int $excludeMemoId = null, bool $highlightStaffProposal = false, ?string $serialNumber = null): LengthAwarePaginator;
 
-    public function historicalRecords(int $contractorId, string $employeeNumber): LengthAwarePaginator;
+    public function historicalRecords(int $contractorId, string $employeeNumber, ?string $serialNumber = null): LengthAwarePaginator;
 }

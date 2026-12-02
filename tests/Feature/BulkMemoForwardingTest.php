@@ -98,6 +98,24 @@ class BulkMemoForwardingTest extends TestCase
         $this->assertSame(MemoStatus::AmCmcReview, $other->fresh()->status);
     }
 
+    public function test_bulk_forward_respects_the_serial_search_when_selecting_all_matches(): void
+    {
+        $manager = $this->user(UserRole::ManagerOperations);
+        $sm = $this->user(UserRole::CmcTeamLead);
+        $matching = $this->memoAtAmStage('SERIAL-MATCH', $manager, WorkflowStepType::AmCmcToScrutiny, $sm);
+        $other = $this->memoAtAmStage('SERIAL-OTHER', $manager, WorkflowStepType::AmCmcToScrutiny, $sm);
+
+        $this->actingAs($manager)->post(route('sdm-memos.bulk-forward'), [
+            'destination' => WorkflowStepType::AmCmcToScrutiny->value,
+            'select_all' => true,
+            'serial_number' => $matching->serial_number,
+        ])->assertRedirect(route('sdm-memos.index', ['serial_number' => $matching->serial_number]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(MemoStatus::CmcAssignment, $matching->fresh()->status);
+        $this->assertSame(MemoStatus::AmCmcReview, $other->fresh()->status);
+    }
+
     public function test_am_cmc_can_forward_selected_pending_line_sdms_to_sm_cmc(): void
     {
         $amCmc = $this->user(UserRole::ManagerOperations);

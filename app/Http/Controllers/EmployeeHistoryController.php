@@ -8,7 +8,6 @@ use App\Models\ServiceDeficiencyMemo;
 use App\Services\EmployeeHistoryService;
 use App\Services\MasterDataService;
 use App\Support\EmployeeHistoryWorkbook;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -20,9 +19,9 @@ class EmployeeHistoryController extends Controller
 
     public function index(EmployeeHistoryRequest $request): View
     {
-        $filters = $request->safe()->only(['contractor_id', 'employee_number']);
+        $filters = $request->safe()->only(['contractor_id', 'employee_number', 'serial_number']);
         $report = $request->filled('contractor_id')
-            ? $this->history->workingRecord((int) $filters['contractor_id'], $filters['employee_number'])
+            ? $this->history->workingRecord((int) $filters['contractor_id'], $filters['employee_number'], $filters['serial_number'] ?? null)
             : null;
 
         return view('employee-history.index', [
@@ -50,7 +49,7 @@ class EmployeeHistoryController extends Controller
     {
         return view('employee-history.index', [
             ...$this->history->search(
-                $request->safe()->only(['contractor_id', 'employee_number']),
+                $request->safe()->only(['contractor_id', 'employee_number', 'serial_number']),
                 highlightStaffProposal: $request->user()->hasAnyRole(UserRole::cmcReviewers()),
             ),
             'contractors' => $this->masterData->contractors(),
@@ -58,13 +57,13 @@ class EmployeeHistoryController extends Controller
         ]);
     }
 
-    public function show(Request $request, ServiceDeficiencyMemo $sdmMemo): View
+    public function show(EmployeeHistoryRequest $request, ServiceDeficiencyMemo $sdmMemo): View
     {
         Gate::authorize('viewEmployeeHistory', ServiceDeficiencyMemo::class);
         Gate::authorize('view', $sdmMemo);
 
         return view('employee-history.index', [
-            ...$this->history->forMemo($sdmMemo, $request->user()->hasAnyRole(UserRole::cmcReviewers())),
+            ...$this->history->forMemo($sdmMemo, $request->user()->hasAnyRole(UserRole::cmcReviewers()), $request->validated('serial_number')),
             'memo' => $sdmMemo,
         ]);
     }

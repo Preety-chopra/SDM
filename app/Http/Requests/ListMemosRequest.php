@@ -29,6 +29,7 @@ class ListMemosRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'serial_number' => ['nullable', 'string', 'max:100'],
             'pending_stage' => ['nullable', Rule::enum(WorkflowStage::class)],
             'category' => ['nullable', Rule::in($this->allowedCategories())],
             'received_tab' => ['nullable', 'prohibited_unless:category,'.AmCmcMemoCategory::ReceivedFromLines->value, Rule::enum(AmCmcReceivedSdmTab::class)],
@@ -95,6 +96,7 @@ class ListMemosRequest extends FormRequest
     {
         return array_filter(
             $this->safe()->only([
+                'serial_number',
                 'service_type',
                 'deficiency_type',
                 'station_id',

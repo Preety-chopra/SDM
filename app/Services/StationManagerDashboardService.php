@@ -15,7 +15,7 @@ final class StationManagerDashboardService
     public function __construct(private StationManagerDashboardRepositoryInterface $dashboard) {}
 
     /** @return array<string, mixed> */
-    public function for(User $manager, CarbonInterface $dateFrom, CarbonInterface $dateTo, ?SdmType $serviceType = null, ?MemoStatus $status = null): array
+    public function for(User $manager, CarbonInterface $dateFrom, CarbonInterface $dateTo, ?SdmType $serviceType = null, ?MemoStatus $status = null, ?string $serialNumber = null): array
     {
         $summary = $this->dashboard->summary($manager, $dateFrom, $dateTo, $serviceType, $status);
         $stationRows = $this->dashboard->stationCounts($manager, $dateFrom, $dateTo, $serviceType, $status);
@@ -40,8 +40,9 @@ final class StationManagerDashboardService
                 'counts' => collect(SdmType::cases())->map(fn (SdmType $service): int => $serviceCounts[$service->value] ?? 0)->all(),
             ],
             'monthly_trend' => $this->monthlyTrend($trendRows, $trendFrom, $serviceType),
-            'recent_sdms' => $this->dashboard->recentMemos($manager, $dateFrom, $dateTo, $serviceType, $status),
+            'recent_sdms' => $this->dashboard->recentMemos($manager, $dateFrom, $dateTo, $serviceType, $status, serialNumber: $serialNumber),
             'filters' => [
+                'serial_number' => $serialNumber ?? '',
                 'date_from' => $dateFrom->toDateString(),
                 'date_to' => $dateTo->toDateString(),
                 'service_type' => $serviceType?->value ?? '',

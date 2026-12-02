@@ -71,7 +71,7 @@
                     @php($lineCode = $lineStations->first()->metroLine?->code)
                     <tbody>
                         <tr>
-                            <th colspan="{{ $status === 'published' ? 6 : 5 }}" class="border-t border-gray-200 bg-gray-100 px-4 py-2 font-semibold text-gray-900 dark:border-gray-700 dark:bg-gray-900/70 dark:text-white">
+                            <th colspan="{{ $status === 'published' ? 6 : 5 }}" class="bg-gray-100 px-4 py-2 font-semibold text-gray-900 dark:bg-gray-900/70 dark:text-white">
                                 {{ $lineCode === null ? 'Unassigned line' : (ctype_digit($lineCode) ? 'Line '.$lineCode : $lineCode) }}
                             </th>
                         </tr>

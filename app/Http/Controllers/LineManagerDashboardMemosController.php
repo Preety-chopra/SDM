@@ -21,6 +21,7 @@ class LineManagerDashboardMemosController extends Controller
             $request->serviceType(),
             $request->status(),
             101,
+            $request->validated('serial_number'),
         );
 
         return response()->json([

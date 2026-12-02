@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildChartMemosUrl, formatCountLabel } from '../../resources/js/dashboard-charts.js';
+import { buildChartMemosUrl, createDashboardCharts, createLineManagerDashboardCharts, formatCountLabel } from '../../resources/js/dashboard-charts.js';
 
 test('station chart segment labels display counts without percentages', () => {
     assert.equal(formatCountLabel(7), '7');
@@ -46,3 +46,45 @@ test('selected bar filters replace dashboard filters and empty values are omitte
     assert.equal(url.searchParams.get('aging'), '3_7');
     assert.equal(url.searchParams.has('serial_number'), false);
 });
+
+for (const kind of ['chart', 'line']) {
+    test(`${kind} popup searches and clears a serial while keeping its selected list`, async (t) => {
+        const previousWindow = globalThis.window;
+        const previousDocument = globalThis.document;
+        globalThis.document = { activeElement: null };
+        globalThis.window = { location: { origin: 'https://sdm.test' } };
+        t.after(() => { globalThis.window = previousWindow; });
+        t.after(() => { globalThis.document = previousDocument; });
+        const requests = [];
+        t.mock.method(globalThis, 'fetch', async (url) => {
+            requests.push(new URL(url));
+            return { ok: true, json: async () => ({ memos: [{ id: requests.length }], has_more: false }) };
+        });
+        const config = {
+            chartMemosUrl: '/dashboard/chart-sdms', lineMemosUrl: '/dashboard/line-sdms',
+            filters: { date_from: '2026-09-01', date_to: '2026-09-30' },
+        };
+        const modal = kind === 'chart' ? createDashboardCharts(config) : createLineManagerDashboardCharts(config);
+        modal.$nextTick = () => {};
+        if (kind === 'chart') {
+            await modal.openChartModal('CFA', { service_type: 'cfs', status: 'am_cmc_review' });
+            modal.chartSerialNumber = 'SDM/CFA/00001';
+            await modal.loadChartMemos();
+            modal.chartSerialNumber = '';
+            await modal.loadChartMemos();
+        } else {
+            await modal.openLineModal('L-1E');
+            modal.lineSerialNumber = 'SDM/CFA/00001';
+            await modal.loadLineMemos();
+            modal.lineSerialNumber = '';
+            await modal.loadLineMemos();
+        }
+
+        assert.equal(requests[1].searchParams.get('serial_number'), 'SDM/CFA/00001');
+        assert.equal(requests[2].searchParams.has('serial_number'), false);
+        for (const url of requests) {
+            assert.equal(url.searchParams.get('date_from'), '2026-09-01');
+            assert.equal(url.searchParams.get(kind === 'chart' ? 'service_type' : 'line_code'), kind === 'chart' ? 'cfs' : 'L-1E');
+        }
+    });
+}

@@ -134,7 +134,10 @@ class ServiceDeficiencyMemoTest extends TestCase
             ->assertSee('data-candidates=', false)
             ->assertSee($lineManager->employee_number.' - '.$lineManager->name)
             ->assertDontSee($inactiveLineManager->employee_number.' - '.$inactiveLineManager->name)
-            ->assertDontSee('name="station_manager_employee_number"', false);
+            ->assertDontSee('name="station_manager_employee_number"', false)
+            ->assertDontSee('name="station_record_brief_remarks"', false)
+            ->assertSee('name="deficiency_remarks[misbehavior]"', false)
+            ->assertDontSeeText('SM remarks');
 
         $memoData = [
             'service_type' => SdmType::Cfs->value,
@@ -163,6 +166,10 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->assertSame(MemoStatus::UnderReview, $memo->status);
         $this->assertSame(WorkflowStage::LineManager, $memo->current_stage);
         $this->assertSame($lineManager->id, $memo->approvals()->where('role', WorkflowStage::LineManager->value)->value('assigned_to'));
+        $this->assertFalse($memo->created_by_station_controller);
+        $this->assertSame('Test incident', $memo->deficiencies()->sole()->remarks);
+        $this->actingAs($lineManager)->get(route('sdm-memos.show', $memo))
+            ->assertOk()->assertSeeText('Test incident')->assertDontSeeText('SM remarks');
     }
 
     public function test_station_login_selection_defaults_the_create_form_station_and_line(): void
@@ -1263,8 +1270,9 @@ class ServiceDeficiencyMemoTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder([
                 'Deficiencies',
-                'I have received acknowledgement from outsourced staff',
                 'Complaint and supporting documents',
+                'I have received acknowledgement from outsourced staff',
+                'Forwarding on submission',
             ])
             ->assertSeeInOrder([
                 'id="outsourced_staff_acknowledged"',

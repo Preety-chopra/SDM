@@ -28,7 +28,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         $isStationManager = $user->hasRole(UserRole::StationManager->value);
         $statusFilter = $filters['status'] ?? null;
         $relations = [
-            'currentWorkflowStep:id,stage,assigned_to,assigned_name,decision',
+            'currentWorkflowStep:id,stage,role,assigned_to,assigned_name,decision',
             'deficiencies:id,memo_id,type',
             'latestActedApproval',
             'latestActedWorkflowStep',
@@ -70,6 +70,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             })
             ->when($isStationManager && $statusFilter !== StationManagerMemoStatus::DraftsOwn->value,
                 fn (Builder $query) => $query->assignedToStationManager($user))
+            ->when(isset($filters['serial_number']), fn (Builder $query) => $query->where('serial_number', $filters['serial_number']))
             ->when($filters['service_type'] ?? null, fn ($query, $serviceType) => $query->where('service_type', $serviceType))
             ->when($filters['deficiency_type'] ?? null, fn (Builder $query, string $type) => $query
                 ->whereHas('deficiencies', fn (Builder $query) => $query->where('type', $type)))
@@ -96,6 +97,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
     {
         return ServiceDeficiencyMemo::query()
             ->when($memoIds !== [], fn (Builder $query) => $query->whereKey($memoIds))
+            ->when(isset($filters['serial_number']), fn (Builder $query) => $query->where('serial_number', $filters['serial_number']))
             ->when($filters['service_type'] ?? null, fn (Builder $query, string $serviceType) => $query->where('service_type', $serviceType))
             ->when($filters['deficiency_type'] ?? null, fn (Builder $query, string $type) => $query
                 ->whereHas('deficiencies', fn (Builder $query) => $query->where('type', $type)))
@@ -118,6 +120,23 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
 
     public function bulkCmcActionableFor(User $user, WorkflowStepType $stage, array $memoIds): Collection
     {
+        return $this->selectedAtWorkflowStage($user, $stage, $memoIds)->lockForUpdate()->get();
+    }
+
+    public function bulkCmcAssessmentMemos(User $user, array $memoIds): Collection
+    {
+        return $this->selectedAtWorkflowStage($user, WorkflowStepType::CmcAssessment, $memoIds)
+            ->whereHas('currentWorkflowStep', fn (Builder $step) => $step->where('role', UserRole::CmcStaff->value))
+            ->with([
+                'deficiencies.lateReporting', 'cashCheck', 'serviceContract.penaltyClauses', 'latestAssessment.items',
+                'currentWorkflowStep' => fn ($step) => $step->lockForUpdate(),
+            ])
+            ->lockForUpdate()
+            ->get();
+    }
+
+    private function selectedAtWorkflowStage(User $user, WorkflowStepType $stage, array $memoIds): Builder
+    {
         return ServiceDeficiencyMemo::query()
             ->whereKey($memoIds)
             ->where('workflow_version', '>=', 2)
@@ -125,9 +144,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                 ->where('stage', $stage->value)
                 ->where('assigned_to', $user->id)
                 ->where('decision', 'pending'))
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
+            ->orderBy('id');
     }
 
     private function scopeToStationManagerStatus(Builder $query, User $user, StationManagerMemoStatus $status): Builder
@@ -392,7 +409,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                     ->whereIn('decision', ['forwarded', 'returned'])));
     }
 
-    public function pendingByStage(int $limit = 5): array
+    public function pendingByStage(int $limit = 5, ?string $serialNumber = null): array
     {
         $pending = [];
 
@@ -406,6 +423,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
 
             $pending[$stage->value] = [
                 'memos' => (clone $query)
+                    ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
                     ->select(['id', 'serial_number', 'station_name', 'line_name', 'incident_date', 'current_stage', 'submitted_at'])
                     ->with(['approvals' => fn ($query) => $query
                         ->select(['id', 'memo_id', 'role', 'assigned_name'])
@@ -484,13 +502,13 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         return $sequence->last_number;
     }
 
-    public function pendingByWorkflowStep(int $limit = 5): array
+    public function pendingByWorkflowStep(int $limit = 5, ?string $serialNumber = null): array
     {
         $pending = [];
         foreach (WorkflowStepType::cases() as $stage) {
             $query = ServiceDeficiencyMemo::query()->whereHas('currentWorkflowStep', fn ($query) => $query->where('stage', $stage->value)->where('decision', 'pending'));
             $pending[$stage->value] = [
-                'memos' => (clone $query)->with('currentWorkflowStep:id,stage,assigned_name')->latest('submitted_at')->limit($limit)->get(),
+                'memos' => (clone $query)->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))->with('currentWorkflowStep:id,stage,assigned_name')->latest('submitted_at')->limit($limit)->get(),
                 'total' => (clone $query)->count(),
             ];
         }
@@ -678,6 +696,91 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             'line_manager_opened_at' => null,
             'cmc_staff_id' => null,
         ])->save();
+    }
+
+    public function findForwardingCmcTeamLead(ServiceDeficiencyMemo $memo): ?User
+    {
+        $handoff = $memo->auditLogs()
+            ->where(fn (Builder $query) => $query
+                ->whereIn('event', ['memo.cmc_staff.assigned', 'memo.cmc_staff.reassigned'])
+                ->orWhere(fn (Builder $query) => $query
+                    ->where('event', 'memo.workflow.return')
+                    ->where('after_values->stage', WorkflowStepType::CmcVerification->value)))
+            ->first();
+        $senderId = $handoff?->actor_id;
+
+        if ($handoff === null) {
+            // Older workflow steps may have been recorded without handoff audit entries.
+            $previous = $memo->workflowSteps()
+                ->where('sequence', '<', $memo->currentWorkflowStep->sequence)
+                ->where(fn (Builder $query) => $query
+                    ->where(fn (Builder $query) => $query
+                        ->where('stage', WorkflowStepType::CmcAssignment->value)
+                        ->where('decision', 'forwarded'))
+                    ->orWhere(fn (Builder $query) => $query
+                        ->where('stage', WorkflowStepType::CmcVerification->value)
+                        ->where('decision', 'returned')))
+                ->reorder('sequence', 'desc')
+                ->first();
+            $senderId = $previous?->acted_by ?? $previous?->assigned_to;
+        }
+
+        return User::query()->role(UserRole::CmcTeamLead->value)
+            ->whereKey($senderId)->where('is_enabled', true)->first();
+    }
+
+    public function returnToCmcTeamLead(ServiceDeficiencyMemo $memo, User $actor, User $cmcTeamLead, string $remarks): void
+    {
+        $current = $memo->currentWorkflowStep;
+        $current->update([
+            'decision' => 'returned',
+            'acted_by' => $actor->id,
+            'actor_name' => $actor->name,
+            'actor_employee_number' => $actor->employee_number,
+            'remarks' => $remarks,
+            'acted_at' => now(),
+        ]);
+
+        $round = ((int) $memo->workflowSteps()->max('round')) + 1;
+        $sequence = (int) $memo->workflowSteps()->max('sequence');
+        $remainingSteps = $memo->workflowSteps()->where('sequence', '>', $current->sequence)
+            ->where('decision', 'pending')->get();
+        $teamLeadAssignment = [
+            'assigned_to' => $cmcTeamLead->id,
+            'assigned_name' => $cmcTeamLead->name,
+            'assigned_employee_number' => $cmcTeamLead->employee_number,
+            'assignment_source' => 'workflow',
+        ];
+        $assignment = $memo->workflowSteps()->create([
+            'round' => $round,
+            'sequence' => ++$sequence,
+            'stage' => WorkflowStepType::CmcAssignment->value,
+            'role' => UserRole::CmcTeamLead->value,
+            'decision' => 'pending',
+            ...$teamLeadAssignment,
+        ]);
+        $memo->workflowSteps()->create([
+            'round' => $round,
+            'sequence' => ++$sequence,
+            'stage' => WorkflowStepType::CmcAssessment->value,
+            'role' => UserRole::CmcStaff->value,
+            'assigned_name' => 'Awaiting CMC SM assignment',
+            'decision' => 'pending',
+        ]);
+
+        foreach ($remainingSteps as $step) {
+            $step->update([
+                'round' => $round,
+                'sequence' => ++$sequence,
+                ...($step->stage === WorkflowStepType::CmcVerification ? $teamLeadAssignment : []),
+            ]);
+        }
+
+        $memo->update([
+            'status' => MemoStatus::CmcAssignment->value,
+            'current_workflow_step_id' => $assignment->id,
+            'cmc_staff_id' => null,
+        ]);
     }
 
     public function markOpenedByStationManager(ServiceDeficiencyMemo $memo): ServiceDeficiencyMemo

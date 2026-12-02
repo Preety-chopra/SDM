@@ -15,7 +15,7 @@
 .recall-lines { white-space: pre-line; }
 .recall-subject { margin: 11pt 0; font-weight: bold; }
 .recall-letter .recall-prose { margin: 6pt 0; text-align: justify; }
-.recall-letter table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 9pt 0 4pt; }
+.recall-letter table { width: 100%; table-layout: fixed; border-collapse: collapse; border: 0; margin: 9pt 0 4pt; }
 .recall-letter thead { display: table-header-group; }
 .recall-letter th, .recall-letter td {
     border: 0.65pt solid #222;
@@ -23,6 +23,11 @@
     font-size: 9pt;
     text-align: center;
     vertical-align: middle;
+}
+.recall-letter thead th {
+    background-color: #356854;
+    color: white;
+    print-color-adjust: exact;
 }
 .recall-letter td { height: 38pt; }
 .recall-letter tr { break-inside: avoid; }

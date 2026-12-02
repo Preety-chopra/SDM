@@ -101,6 +101,7 @@ Route::middleware(['auth', 'enabled'])->group(function () {
     Route::post('/sdm-memos/submit', [ServiceDeficiencyMemoController::class, 'storeAndSubmit'])->name('sdm-memos.store-and-submit');
     Route::post('/sdm-memos/bulk-forward', [MemoWorkflowController::class, 'bulkForward'])->name('sdm-memos.bulk-forward');
     Route::post('/sdm-memos/bulk-cmc-action', [MemoWorkflowController::class, 'bulkCmcAction'])->name('sdm-memos.bulk-cmc-action');
+    Route::post('/sdm-memos/bulk-verify', [MemoWorkflowController::class, 'bulkVerify'])->name('sdm-memos.bulk-verify.store');
     Route::get('/sdm-memos/drafts', [ServiceDeficiencyMemoController::class, 'drafts'])->name('sdm-memos.drafts');
     Route::resource('sdm-memos', ServiceDeficiencyMemoController::class)->except('update');
     Route::post('/sdm-memos/{sdm_memo}', [ServiceDeficiencyMemoController::class, 'update'])->name('sdm-memos.update');

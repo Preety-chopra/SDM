@@ -142,7 +142,28 @@ class StationControllerMemoPortalTest extends TestCase
 
     #[TestWith([1])]
     #[TestWith([2])]
-    public function test_view_all_shows_edit_for_unopened_sdms_regardless_of_submission_age(int $workflowVersion): void
+    public function test_view_all_links_serial_numbers_to_sdms_without_an_actions_column(int $workflowVersion): void
+    {
+        [$controller, , , $stationManager] = $this->stationControllerWithHierarchy();
+        $memo = $this->submittedMemo($controller, $stationManager, $workflowVersion, 'SDM-LINK', now(), 'pending');
+
+        $response = $this->actingAs($controller)->get(route('sdm-memos.index'))
+            ->assertOk()
+            ->assertDontSeeText('Actions')
+            ->assertDontSee(route('sdm-memos.edit', $memo), false);
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+
+        $this->assertSame(9, $xpath->query('//thead/tr/th')->length);
+        $this->assertSame(9, $xpath->query('//tbody/tr/td')->length);
+        $this->assertSame(route('sdm-memos.show', $memo), $xpath->evaluate('string(//tbody/tr/td[2]/descendant::a[normalize-space(.) = "SDM-LINK"]/@href)'));
+    }
+
+    #[TestWith([1])]
+    #[TestWith([2])]
+    public function test_show_page_has_edit_for_unopened_sdms_regardless_of_submission_age(int $workflowVersion): void
     {
         $this->freezeTime();
         [$controller, , , $stationManager] = $this->stationControllerWithHierarchy();
@@ -150,12 +171,15 @@ class StationControllerMemoPortalTest extends TestCase
         $older = $this->submittedMemo($controller, $stationManager, $workflowVersion, 'OLDER-UNOPENED', now()->subDays(3), 'pending');
         $processed = $this->submittedMemo($controller, $stationManager, $workflowVersion, 'PROCESSED', now()->subHour(), 'approved');
 
-        $this->actingAs($controller)->get(route('sdm-memos.index'))
+        foreach ([$pending, $older] as $memo) {
+            $this->actingAs($controller)->get(route('sdm-memos.show', $memo))
+                ->assertOk()
+                ->assertSeeText('Edit SDM')
+                ->assertSee(route('sdm-memos.edit', $memo), false);
+        }
+
+        $this->get(route('sdm-memos.show', $processed))
             ->assertOk()
-            ->assertSee('Actions')
-            ->assertSee('Edit')
-            ->assertSee(route('sdm-memos.edit', $pending), false)
-            ->assertSee(route('sdm-memos.edit', $older), false)
             ->assertDontSee(route('sdm-memos.edit', $processed), false);
     }
 
@@ -189,6 +213,8 @@ class StationControllerMemoPortalTest extends TestCase
 
         $this->actingAs($controller)->withSession(['auth.station_id' => $station->id])
             ->get(route('sdm-memos.index'))
+            ->assertOk()->assertSee(route('sdm-memos.show', $memo), false);
+        $this->get(route('sdm-memos.show', $memo))
             ->assertOk()->assertSee(route('sdm-memos.edit', $memo), false);
         $this->get(route('sdm-memos.edit', $memo))->assertOk();
         $this->post(route('sdm-memos.update', $memo), $data)

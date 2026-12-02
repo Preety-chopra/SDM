@@ -174,72 +174,111 @@ class StationManagerForwardedEditTest extends TestCase
 
     #[TestWith([1])]
     #[TestWith([2])]
-    public function test_sm_can_save_station_remarks_on_the_sdm_detail_page(int $version): void
+    public function test_sm_can_save_sm_remarks_on_a_station_controller_sdm(int $version): void
     {
-        [$memo, $sm, $am] = $this->memoAwaitingStationManager($version);
-        $memo->update(['station_record_brief_remarks' => 'Initial observation.']);
+        [$memo, $sm, $am, $creator] = $this->memoAwaitingStationManager($version);
+        $memo->update(['station_record_brief_remarks' => 'Original station controller observation.']);
         $show = route('sdm-memos.show', $memo);
         $remarks = "Checked <station register>.\nEntry confirmed.";
 
-        $this->actingAs($sm)->get($show)->assertOk()->assertSeeText('Save remarks')
-            ->assertSee('Initial observation.');
+        $this->actingAs($creator)->get($show)->assertOk()->assertDontSeeText('SM remarks')
+            ->assertSeeText('Original station controller observation.');
+        $this->actingAs($sm)->get($show)->assertOk()->assertSeeText('Add SM remarks')
+            ->assertDontSee('id="sm-remarks-heading"', false);
         $action = route('sdm-memos.remarks.update', $memo);
         $this->patch($action, [
-            'station_record_brief_remarks' => $remarks,
+            'sm_remarks' => $remarks,
             'staff_name' => 'Unrelated change',
         ])->assertSessionHasNoErrors()->assertRedirect($show);
 
-        $this->assertSame($remarks, $memo->refresh()->station_record_brief_remarks);
+        $this->assertSame($remarks, $memo->refresh()->sm_remarks);
+        $this->assertSame('Original station controller observation.', $memo->station_record_brief_remarks);
         $this->assertSame('Original staff', $memo->staff_name);
         $this->assertSame($sm->id, $memo->updated_by);
         $this->assertSame($version === 2 ? MemoStatus::AwaitingStationManager : MemoStatus::Submitted, $memo->status);
         $audit = $memo->auditLogs()->where('event', 'memo.station_manager.edited')->sole();
         $this->assertSame($sm->id, $audit->actor_id);
-        $this->assertSame('Initial observation.', $audit->before_values['station_record_brief_remarks']);
-        $this->assertSame($remarks, $audit->after_values['station_record_brief_remarks']);
-        $this->get($show)->assertOk()->assertSee($remarks)->assertDontSee($remarks, false);
+        $this->assertNull($audit->before_values['sm_remarks']);
+        $this->assertSame($remarks, $audit->after_values['sm_remarks']);
+        $this->get($show)->assertOk()->assertSee($remarks)->assertDontSee($remarks, false)
+            ->assertSeeText('Edit SM remarks')->assertDontSeeText('Add SM remarks');
 
         $this->forward($memo, $sm, $am);
-        $this->patch($action, ['station_record_brief_remarks' => 'Corrected before review.'])
+        $this->patch($action, ['sm_remarks' => 'Corrected before review.'])
             ->assertSessionHasNoErrors()->assertRedirect($show);
-        $this->actingAs($am)->get($show)->assertOk()->assertSeeText('Corrected before review.');
-        $this->actingAs($sm)->get($show)->assertOk()->assertDontSeeText('Save remarks');
-        $this->patch($action, ['station_record_brief_remarks' => 'Too late.'])->assertForbidden();
-        $this->assertSame('Corrected before review.', $memo->refresh()->station_record_brief_remarks);
+        $this->actingAs($am)->get($show)->assertOk()->assertSeeTextInOrder(['SM remarks', 'Corrected before review.']);
+        $this->actingAs($sm)->get($show)->assertOk()->assertDontSeeText('Edit SM remarks');
+        $this->patch($action, ['sm_remarks' => 'Too late.'])->assertForbidden();
+        $this->assertSame('Corrected before review.', $memo->refresh()->sm_remarks);
     }
 
     public function test_only_an_authorized_sm_can_save_station_remarks_from_the_detail_page(): void
     {
         [$memo, , , $creator] = $this->memoAwaitingStationManager(2);
         $action = route('sdm-memos.remarks.update', $memo);
-        $input = ['station_record_brief_remarks' => 'Station record note.'];
+        $input = ['sm_remarks' => 'Station record note.'];
 
         $this->patch($action, $input)->assertRedirect(route('login'));
         $this->actingAs($creator)->get(route('sdm-memos.show', $memo))
-            ->assertOk()->assertDontSeeText('Save remarks');
+            ->assertOk()->assertDontSeeText('SM remarks');
         $this->patch($action, $input)->assertForbidden();
         $this->actingAs($this->user(UserRole::StationManager))->patch($action, $input)->assertForbidden();
-        $this->assertNull($memo->refresh()->station_record_brief_remarks);
+        $this->assertNull($memo->refresh()->sm_remarks);
         $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.station_manager.edited']);
     }
 
-    public function test_inline_station_remarks_apply_the_length_and_other_discrepancy_rules(): void
+    public function test_sm_remarks_can_be_cleared_even_for_other_discrepancy(): void
     {
-        [$memo, $sm] = $this->memoAwaitingStationManager(2);
-        $memo->update(['station_record_brief_remarks' => 'Existing note.']);
+        [$memo, $sm, , $creator] = $this->memoAwaitingStationManager(2);
+        $memo->update(['station_record_brief_remarks' => 'Other discrepancy explanation.']);
         $show = route('sdm-memos.show', $memo);
         $action = route('sdm-memos.remarks.update', $memo);
 
-        $this->actingAs($sm)->from($show)->patch($action, ['station_record_brief_remarks' => str_repeat('a', 5001)])
-            ->assertRedirect($show)->assertSessionHasErrors('station_record_brief_remarks');
-        $this->patch($action, ['station_record_brief_remarks' => ' '])
-            ->assertRedirect($show)->assertSessionHasErrors(['station_record_brief_remarks' => 'Enter remarks for Other Discrepancy.']);
-        $this->assertSame('Existing note.', $memo->refresh()->station_record_brief_remarks);
+        $this->actingAs($sm)->from($show)->patch($action, ['sm_remarks' => str_repeat('a', 5001)])
+            ->assertRedirect($show)->assertSessionHasErrors('sm_remarks');
         $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.station_manager.edited']);
 
-        $memo->deficiencies()->update(['type' => DeficiencyType::DressCode->value]);
-        $this->patch($action, ['station_record_brief_remarks' => ''])->assertSessionHasNoErrors()->assertRedirect($show);
-        $this->assertNull($memo->refresh()->station_record_brief_remarks);
+        $this->patch($action, ['sm_remarks' => 'SM follow-up.'])->assertSessionHasNoErrors();
+        $this->patch($action, ['sm_remarks' => ' '])->assertSessionHasNoErrors()->assertRedirect($show);
+        $this->assertNull($memo->refresh()->sm_remarks);
+        $this->actingAs($creator)->get($show)->assertOk()->assertDontSee('id="sm-remarks-heading"', false)
+            ->assertDontSee('name="sm_remarks"', false)
+            ->assertSeeText('Other discrepancy explanation.');
+    }
+
+    public function test_assigned_sm_cannot_add_sm_remarks_to_a_memo_created_by_a_station_manager(): void
+    {
+        [$memo, $sm] = $this->memoAwaitingStationManager(2);
+        $memo->update(['created_by' => $sm->id]);
+
+        $this->actingAs($sm)->get(route('sdm-memos.show', $memo))
+            ->assertOk()->assertDontSeeText('SM remarks')->assertDontSeeText('Save remarks');
+        $this->patch(route('sdm-memos.remarks.update', $memo), ['sm_remarks' => 'Outside this action’s scope.'])
+            ->assertForbidden();
+    }
+
+    public function test_audited_legacy_sm_remarks_are_retained_alongside_the_original_remarks(): void
+    {
+        [$memo, $sm, , $creator] = $this->memoAwaitingStationManager(2);
+        $memo->update(['station_record_brief_remarks' => 'Final SM observation.']);
+        foreach ([['Original observation.', 'First SM observation.'], ['First SM observation.', 'Final SM observation.']] as [$before, $after]) {
+            $memo->auditLogs()->create([
+                'event' => 'memo.station_manager.edited',
+                'actor_id' => $sm->id,
+                'before_values' => ['station_record_brief_remarks' => $before],
+                'after_values' => ['station_record_brief_remarks' => $after],
+            ]);
+        }
+
+        $migration = require database_path('migrations/2026_12_02_120000_add_sm_remarks_to_service_deficiency_memos.php');
+        $migration->down();
+        $migration->up();
+
+        $this->assertTrue($memo->refresh()->created_by_station_controller);
+        $this->assertSame('Original observation.', $memo->station_record_brief_remarks);
+        $this->assertSame('Final SM observation.', $memo->sm_remarks);
+        $this->actingAs($creator)->get(route('sdm-memos.show', $memo))->assertOk()
+            ->assertSeeTextInOrder(['SM remarks', 'Final SM observation.', 'Original observation.']);
     }
 
     #[TestWith([1, 'late_reporting'])]

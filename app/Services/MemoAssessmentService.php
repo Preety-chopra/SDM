@@ -15,10 +15,46 @@ use App\Support\LateReportingPenalty;
 use App\Support\NegativePointCatalog;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 final class MemoAssessmentService
 {
+    public function bulkVerificationData(ServiceDeficiencyMemo $memo): array
+    {
+        $latest = $memo->latestAssessment;
+        $items = $latest?->items ?? $this->lineReviewPrefill($memo);
+        $data = [
+            'items' => $items->map(fn ($item): array => [
+                'contract_penalty_clause_id' => data_get($item, 'contract_penalty_clause_id'),
+                'proposed_amount' => data_get($item, 'proposed_amount'),
+                'calculation_inputs' => data_get($item, 'calculation_inputs'),
+                'justification' => data_get($item, 'justification'),
+            ])->values()->all(),
+            'proposed_total' => $latest?->proposed_total ?? $items->sum('proposed_amount'),
+            'negative_points' => $latest?->negative_points ?? $this->negativePointsPrefill($memo),
+            'staff_action' => $latest?->staff_action ?? 'warning',
+            'bill_month' => $latest?->bill_month?->format('Y-m'),
+            'monthly_bill_value' => $latest?->monthly_bill_value,
+        ];
+
+        Validator::make($data, [
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.contract_penalty_clause_id' => ['required', 'integer', 'distinct'],
+            'items.*.proposed_amount' => ['required', 'numeric', 'min:0', 'multiple_of:1'],
+            'proposed_total' => ['required', 'numeric', 'min:0', 'multiple_of:1'],
+            'negative_points' => ['required', 'integer', 'min:0'],
+            'staff_action' => ['required', 'in:warning,final_warning,recall'],
+        ])->validate();
+
+        $clauseIds = $memo->serviceContract?->penaltyClauses->modelKeys() ?? [];
+        if (array_diff(array_column($data['items'], 'contract_penalty_clause_id'), $clauseIds) !== []) {
+            throw ValidationException::withMessages(['items' => 'The proposal must use clauses from the SDM contract.']);
+        }
+
+        return $data;
+    }
+
     /** @return Collection<int, array{contract_penalty_clause_id: int, calculation_inputs: null, proposed_amount: string|null, justification: null}> */
     public function lineReviewPrefill(ServiceDeficiencyMemo $memo): Collection
     {

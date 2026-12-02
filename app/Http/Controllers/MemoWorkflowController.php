@@ -8,12 +8,14 @@ use App\Enums\UserRole;
 use App\Enums\WorkflowStepType;
 use App\Http\Requests\BulkCmcMemoActionRequest;
 use App\Http\Requests\BulkForwardMemosRequest;
+use App\Http\Requests\BulkVerifyMemosRequest;
 use App\Http\Requests\StoreMemoWorkflowActionRequest;
 use App\Http\Requests\UpdateMemoCmcAssignmentRequest;
 use App\Http\Requests\UpdateMemoCmcTeamLeadRequest;
 use App\Models\ServiceDeficiencyMemo;
 use App\Services\MemoWorkflowService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 
 class MemoWorkflowController extends Controller
 {
@@ -42,6 +44,10 @@ class MemoWorkflowController extends Controller
 
         if ($data['action'] === 'return_to_line') {
             return redirect()->route('sdm-memos.show', $sdmMemo)->with('status', 'SDM reverted to AM/Manager (Line).');
+        }
+
+        if ($data['action'] === 'return_to_cmc_sm') {
+            return redirect()->route('sdm-memos.index', ['category' => 'pending'])->with('status', 'SDM reverted to CMC SM.');
         }
 
         if ($request->user()->hasRole(UserRole::AssistantManager->value)
@@ -109,6 +115,18 @@ class MemoWorkflowController extends Controller
 
         return redirect()->route('sdm-memos.index', $request->safe()->only(['category', 'service_type']))
             ->with('status', "{$count} ".($count === 1 ? 'SDM' : 'SDMs')." {$label}.");
+    }
+
+    public function bulkVerify(BulkVerifyMemosRequest $request): RedirectResponse
+    {
+        try {
+            $count = $this->workflow->bulkVerify($request->user(), $request->memoIds());
+        } catch (ValidationException $exception) {
+            throw $exception->redirectTo($request->pendingUrl());
+        }
+
+        return redirect()->to($request->pendingUrl())
+            ->with('status', "{$count} ".($count === 1 ? 'SDM' : 'SDMs').' verified and forwarded to CMC SM.');
     }
 
     public function reassign(UpdateMemoCmcAssignmentRequest $request, ServiceDeficiencyMemo $sdmMemo): RedirectResponse

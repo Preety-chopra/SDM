@@ -54,9 +54,9 @@ class DashboardController extends Controller
             'roles' => $roles,
             'roleCounts' => $canManageUsers ? $this->users->managedRoleCounts($roles->pluck('name')->all()) : [],
             'canUseMemos' => $canUseMemos,
-            'pendingMemoStages' => $isAdministrator ? $this->memos->pendingByStage() : [],
+            'pendingMemoStages' => $isAdministrator ? $this->memos->pendingByStage(serialNumber: $request->validated('serial_number')) : [],
             'workflowStages' => $isAdministrator ? WorkflowStage::cases() : [],
-            'pendingWorkflowSteps' => $isAdministrator ? $this->memos->pendingByWorkflowStep() : [],
+            'pendingWorkflowSteps' => $isAdministrator ? $this->memos->pendingByWorkflowStep(serialNumber: $request->validated('serial_number')) : [],
             'workflowStepTypes' => $isAdministrator ? WorkflowStepType::cases() : [],
             'isStationController' => $isStationController,
             'isStationManager' => $isStationManager,
@@ -79,6 +79,7 @@ class DashboardController extends Controller
                     $request->dateTo(),
                     $request->serviceType(),
                     $request->status(),
+                    $request->validated('serial_number'),
                 )
                 : null,
             'lineManagerDashboard' => $isLineManager
@@ -88,6 +89,7 @@ class DashboardController extends Controller
                     $request->dateTo(),
                     $request->serviceType(),
                     $request->status(),
+                    $request->validated('serial_number'),
                 )
                 : null,
             'workflowRoleDashboard' => $workflowDashboardRole
@@ -98,6 +100,7 @@ class DashboardController extends Controller
                     $request->dateTo(),
                     $request->serviceType(),
                     $request->status(),
+                    $request->validated('serial_number'),
                 )
                 : null,
         ]);

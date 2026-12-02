@@ -22,6 +22,7 @@ class BulkForwardMemosRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'serial_number' => ['nullable', 'string', 'max:100'],
             'category' => ['nullable', Rule::in([AmCmcMemoCategory::ReceivedFromLines->value])],
             'destination' => ['required', Rule::in($this->isReceivedFromLines()
                 ? [WorkflowStepType::AmCmcToScrutiny->value]
@@ -70,6 +71,7 @@ class BulkForwardMemosRequest extends FormRequest
     {
         return array_filter(
             $this->safe()->only([
+                'serial_number',
                 'service_type',
                 'deficiency_type',
                 'station_id',

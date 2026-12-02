@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 
-#[Fillable(['service_type', 'serial_number', 'is_urgent', 'station_id', 'station_name', 'line_name', 'line_code', 'contractor_id', 'service_contract_id', 'cmc_staff_id', 'contractor_name', 'staff_name', 'employee_number', 'incident_date', 'incident_time', 'station_record_brief_remarks', 'status', 'cancellation_type', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'created_by', 'updated_by', 'submitted_at'])]
+#[Fillable(['service_type', 'serial_number', 'is_urgent', 'station_id', 'station_name', 'line_name', 'line_code', 'contractor_id', 'service_contract_id', 'cmc_staff_id', 'contractor_name', 'staff_name', 'employee_number', 'incident_date', 'incident_time', 'station_record_brief_remarks', 'sm_remarks', 'status', 'cancellation_type', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'created_by', 'created_by_station_controller', 'updated_by', 'submitted_at'])]
 class ServiceDeficiencyMemo extends Model
 {
     use HasFactory, SoftDeletes;
@@ -140,6 +140,11 @@ class ServiceDeficiencyMemo extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function wasCreatedByStationController(): bool
+    {
+        return $this->created_by_station_controller ?? ($this->creator?->isStationController() ?? false);
+    }
+
     public function deficiencies(): HasMany
     {
         return $this->hasMany(MemoDeficiency::class, 'memo_id');
@@ -149,12 +154,6 @@ class ServiceDeficiencyMemo extends Model
     {
         return $this->service_type === SdmType::Ticketing
             && $this->deficiencies->contains('type', DeficiencyType::PersonalCashOrMalpractice);
-    }
-
-    public function requiresStationRecordRemarks(): bool
-    {
-        return $this->status !== MemoStatus::Draft
-            && $this->deficiencies->contains('type', DeficiencyType::Other);
     }
 
     /** @return Collection<string, string> */
@@ -417,6 +416,7 @@ class ServiceDeficiencyMemo extends Model
             'status' => MemoStatus::class,
             'cancellation_type' => MemoCancellationType::class,
             'is_urgent' => 'boolean',
+            'created_by_station_controller' => 'boolean',
             'current_stage' => WorkflowStage::class,
             'incident_date' => 'date',
             'submitted_at' => 'datetime',

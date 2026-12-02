@@ -26,6 +26,7 @@
     </div>
 
     <form method="GET" action="{{ route('dashboard') }}" class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5">
+        @if(request()->filled('serial_number'))<input type="hidden" name="serial_number" value="{{ request('serial_number') }}">@endif
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_auto] xl:items-end">
             <label class="block">
                 <span class="mb-1.5 block text-xs font-bold text-gray-600 dark:text-gray-300">From</span>
@@ -130,7 +131,7 @@
                                 <td class="px-5 py-4 sm:px-6"><x-memo-priority :memo="$memo" /></td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">No SDMs match the selected filters.</td></tr>
+                            <tr><td colspan="5" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">{{ request()->filled('serial_number') ? 'No SDM found in this list' : 'No SDMs match the selected filters.' }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

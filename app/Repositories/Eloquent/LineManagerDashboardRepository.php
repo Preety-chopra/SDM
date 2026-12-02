@@ -66,10 +66,11 @@ final class LineManagerDashboardRepository implements LineManagerDashboardReposi
             ->get();
     }
 
-    public function recentMemos(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, int $limit = 10): Collection
+    public function recentMemos(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, int $limit = 10, ?string $serialNumber = null): Collection
     {
         return $this->filteredQuery($manager, $from, $to, $serviceType, $status)
-            ->select(['id', 'service_type', 'station_name', 'line_code', 'line_name', 'status', 'submitted_at', 'created_at'])
+            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->select(['id', 'serial_number', 'service_type', 'station_name', 'line_code', 'line_name', 'status', 'submitted_at', 'created_at'])
             ->latest('submitted_at')
             ->latest('id')
             ->limit($limit)
@@ -99,10 +100,11 @@ final class LineManagerDashboardRepository implements LineManagerDashboardReposi
             ->get();
     }
 
-    public function memosForLine(User $manager, string $lineCode, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, int $limit): Collection
+    public function memosForLine(User $manager, string $lineCode, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, int $limit, ?string $serialNumber = null): Collection
     {
         return $this->filteredQuery($manager, $from, $to, $serviceType, $status)
             ->where('line_code', $lineCode)
+            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
             ->select(['id', 'service_type', 'station_name', 'line_code', 'status', 'submitted_at'])
             ->latest('submitted_at')
             ->latest('id')

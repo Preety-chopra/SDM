@@ -80,6 +80,7 @@
         @endif
         @unless($headerFilterTable)
         <form method="GET" action="{{ route('sdm-memos.index') }}" class="mb-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            @if(isset($filters['serial_number']))<input type="hidden" name="serial_number" value="{{ $filters['serial_number'] }}">@endif
             @if ($category)
                 <input type="hidden" name="category" value="{{ $category }}">
             @endif
@@ -154,6 +155,7 @@
         </form>
         @else
             <form id="sdm-filter-form" method="GET" action="{{ route('sdm-memos.index') }}">
+                @if(isset($filters['serial_number']))<input type="hidden" name="serial_number" value="{{ $filters['serial_number'] }}">@endif
                 @if($category)<input type="hidden" name="category" value="{{ $category }}">@endif
                 @if($queueTab)<input type="hidden" name="{{ $queueTabParameter }}" value="{{ $queueTab->value }}">@endif
                 @if($showSdmTypeTabs && isset($filters['service_type']))<input type="hidden" name="service_type" value="{{ $filters['service_type'] }}">@endif
@@ -161,7 +163,17 @@
             </form>
         @endunless
         @php
-            $bulkFormId = $bulkForwardLineReceipts ? 'bulk-line-receipts-form' : ($bulkCmcActionsEnabled ? 'bulk-cmc-form' : null);
+            $bulkFormId = match (true) {
+                $bulkForwardLineReceipts => 'bulk-line-receipts-form',
+                $bulkCmcStaffVerification => $bulkCmcActions->contains(['verify']) ? 'bulk-verify-form' : null,
+                $bulkCmcActionsEnabled => 'bulk-cmc-form',
+                default => null,
+            };
+            $bulkInitialAction = match (true) {
+                $bulkCmcStaffVerification => 'verify',
+                $cmcStaffAssignmentTab => 'assign',
+                default => old('action', 'forward'),
+            };
         @endphp
         @if($bulkFormId)
         <div
@@ -170,7 +182,7 @@
                 data-destinations='@json($lineReceiptDestinations)'
             @else
                 data-actions="{{ \Illuminate\Support\Js::encode($bulkCmcActions) }}"
-                data-initial-action="{{ $cmcStaffAssignmentTab ? 'assign' : old('action', 'forward') }}"
+                data-initial-action="{{ $bulkInitialAction }}"
                 data-selected="{{ \Illuminate\Support\Js::encode(old('memo_ids', [])) }}"
             @endif
             class="flex flex-col gap-4"
@@ -186,6 +198,13 @@
                 <button type="submit" disabled :disabled="selected.length === 0" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-50">Forward selected to SM/CMC</button>
                 <p class="text-sm text-gray-600 dark:text-gray-300" x-show="selected.length > 0" x-cloak aria-live="polite"><span x-text="selected.length"></span> selected</p>
                 <x-input-error :messages="$errors->get('memo_ids')" />
+            </form>
+            @elseif($bulkCmcStaffVerification)
+            <form id="bulk-verify-form" method="POST" action="{{ route('sdm-memos.bulk-verify.store') }}" class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
+                @csrf
+                <input type="hidden" name="category" value="{{ $category }}">
+                <button type="submit" disabled :disabled="selected.length === 0" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50">Verify and forward selected SDMs</button>
+                <p class="text-sm text-gray-600 dark:text-gray-300" aria-live="polite"><span x-text="selected.length">0</span> selected</p>
             </form>
             @else
             <form id="bulk-cmc-form" method="POST" action="{{ route('sdm-memos.bulk-cmc-action') }}" @unless($cmcStaffAssignmentTab || $verificationTab) x-show="selected.length > 0" x-cloak @endunless class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm dark:border-emerald-900 dark:bg-emerald-950/40">
@@ -362,6 +381,7 @@
                             <tr class="align-top" @if($highlightedProposal) data-cmc-proposal="{{ $highlightedProposal }}" @endif>
                                 @if($bulkFormId)
                                     <td class="whitespace-nowrap px-5 py-4">
+                                        @if(! $bulkCmcStaffVerification || $bulkCmcActions->get($memo->id))
                                         <label class="inline-flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
                                             <input
                                                 form="{{ $bulkFormId }}"
@@ -374,6 +394,7 @@
                                             >
                                             <span class="sr-only">Select {{ $memo->serial_number }}</span>
                                         </label>
+                                        @endif
                                     </td>
                                 @endif
                                 <td class="min-w-64 px-5 py-4 text-sm font-semibold text-gray-900 dark:text-gray-100">
@@ -457,7 +478,7 @@
                                 @endif
                             </tr>
                         @empty
-                            <tr><td colspan="{{ 9 + ($cmcSdmTable ? 4 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
+                            <tr><td colspan="{{ 9 + ($cmcSdmTable ? 4 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

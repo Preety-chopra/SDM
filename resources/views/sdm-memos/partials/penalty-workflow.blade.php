@@ -324,60 +324,7 @@
                     @if($lineReviewStage)
                         <p class="text-sm text-emerald-800 dark:text-emerald-200">Penalties matching the recorded deficiencies are pre-selected. You may add or remove clauses before forwarding.</p>
                     @endif
-                    @foreach($memo->serviceContract->penaltyClauses as $index => $clause)
-                        @php
-                            $prefillItem = $prefillAssessmentItems->get($clause->id);
-                            $maximum = $clause->wholeRupeeMaximum();
-                            $isMaximumClause = $clause->calculation_type === \App\Enums\PenaltyCalculationType::Maximum;
-                            $prefillAmount = data_get($prefillItem, 'proposed_amount');
-                            $prefillAmount = $prefillAmount === null ? null : $clause->wholeRupeeProposal((float) $prefillAmount);
-                        @endphp
-                        <article
-                            class="rounded-xl border border-emerald-200 bg-white p-4 dark:border-emerald-900 dark:bg-gray-900"
-                            @if($assessmentStage)
-                                x-cloak
-                                x-show="showAllClauses || selectedClauses.includes('{{ $clause->id }}')"
-                            @endif
-                        >
-                            <label class="flex items-start gap-3">
-                                <input type="checkbox" value="{{ $clause->id }}" x-model="selectedClauses" class="mt-1 rounded border-gray-300 text-emerald-700">
-                                <span>
-                                    <strong>{{ $clause->serial_number }}. {{ $clause->description }}</strong>
-                                    <span class="mt-1 block text-xs text-gray-500">
-                                        @if($isMaximumClause && $maximum !== null)
-                                            Up to {{ number_format($maximum) }}
-                                        @else
-                                            {{ $clause->calculation_type->label() }}
-                                            @if($maximum !== null) · maximum ₹{{ number_format($maximum) }}
-                                            @elseif($clause->base_amount !== null) · base ₹{{ number_format((float) $clause->base_amount) }}
-                                            @endif
-                                        @endif
-                                    </span>
-                                </span>
-                            </label>
-                            <div class="mt-3 grid gap-3 md:grid-cols-3" x-show="selectedClauses.includes('{{ $clause->id }}')">
-                                <input type="hidden" name="items[{{ $index }}][contract_penalty_clause_id]" value="{{ $clause->id }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')">
-                                @if($clause->calculation_type === \App\Enums\PenaltyCalculationType::PerDayPerWorker)
-                                    <div><x-input-label value="Days"/><input name="items[{{ $index }}][calculation_inputs][days]" type="number" min="0" value="{{ old("items.$index.calculation_inputs.days", data_get($prefillItem, 'calculation_inputs.days')) }}" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')"></div>
-                                    <div><x-input-label value="Workmen"/><input name="items[{{ $index }}][calculation_inputs][workers]" type="number" min="0" value="{{ old("items.$index.calculation_inputs.workers", data_get($prefillItem, 'calculation_inputs.workers')) }}" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')"></div>
-                                @elseif($clause->calculation_type === \App\Enums\PenaltyCalculationType::FixedPlusCost)
-                                    <div><x-input-label value="Loss/damage cost"/><input name="items[{{ $index }}][calculation_inputs][additional_cost]" type="number" min="0" step="1" value="{{ old("items.$index.calculation_inputs.additional_cost", $wholeAmountInput(data_get($prefillItem, 'calculation_inputs.additional_cost'))) }}" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')"></div>
-                                @endif
-                                <div><x-input-label value="Proposed amount" required/><input name="items[{{ $index }}][proposed_amount]" type="number" min="0" step="1" value="{{ old("items.$index.proposed_amount", $wholeAmountInput($prefillAmount)) }}" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')" :required="selectedClauses.includes('{{ $clause->id }}')"></div>
-                                <div class="md:col-span-3"><x-input-label value="Remarks (optional)"/><textarea name="items[{{ $index }}][justification]" rows="2" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')">{{ old("items.$index.justification", data_get($prefillItem, 'justification')) }}</textarea></div>
-                            </div>
-                        </article>
-                    @endforeach
-                    @if($assessmentStage)
-                        <button
-                            type="button"
-                            x-cloak
-                            x-show="! showAllClauses"
-                            @click="showAllClauses = true"
-                            :aria-expanded="showAllClauses"
-                            class="self-start rounded-lg border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:border-emerald-500 dark:text-emerald-200 dark:hover:bg-emerald-900/50 dark:focus:ring-offset-emerald-950"
-                        >{{ $cmcStage ? 'Add more deficiencies' : 'Add more deficiency' }}</button>
-                    @endif
+                    @include('sdm-memos.partials.assessment-clauses', ['addClausesLabel' => $cmcStage ? 'Add more deficiencies' : 'Add more deficiency'])
                     @if($staffAssessmentTotals !== null)
                         <dl aria-label="Employee history before this SDM" class="grid gap-3 sm:grid-cols-2">
                             <div class="rounded-xl border border-l-4 border-indigo-200 border-l-indigo-600 bg-white px-4 py-3 shadow-sm dark:border-indigo-900 dark:border-l-indigo-400 dark:bg-gray-900">
@@ -429,6 +376,15 @@
             @endif
             @if($dgmStage && $latestAssessment?->cap_warning)<label class="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200"><input type="checkbox" name="cap_acknowledged" value="1" class="rounded border-gray-300 text-emerald-700"> <span>I acknowledge the advisory 10% monthly-bill warning. <span data-required-marker aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span><span class="sr-only"> (required for approval)</span></span></label>@endif
             <div class="flex flex-wrap justify-end gap-3">
+                @if($lineReviewStage)
+                    <x-memo-revert-button :memo="$memo" />
+                @endif
+                @can('returnToLineManager', $memo)
+                    <x-memo-revert-button :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" />
+                @endcan
+                @can('returnToCmcTeamLead', $memo)
+                    <x-memo-revert-button :memo="$memo" action="return_to_cmc_sm" label="Revert to CMC SM" />
+                @endcan
                 @if($assignmentStage)
                     <button name="action" value="assign" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">Assign for scrutiny</button>
                     @unless($memo->isAftInspection())
@@ -478,6 +434,9 @@
         @endif
         @can('returnToLineManager', $memo)
             <x-memo-line-revert-form :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" description="Return this SDM to the AM/Manager (Line) who forwarded it." />
+        @endcan
+        @can('returnToCmcTeamLead', $memo)
+            <x-memo-line-revert-form :memo="$memo" action="return_to_cmc_sm" label="Revert to CMC SM" description="Return this SDM to the CMC SM who sent it for verification." />
         @endcan
         @if($currentStep->stage === \App\Enums\WorkflowStepType::StationManager)
             @can('reassignStationManager', $memo)

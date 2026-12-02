@@ -26,6 +26,7 @@
     </div>
 
     <form method="GET" action="{{ route('dashboard') }}" class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5">
+        @if(request()->filled('serial_number'))<input type="hidden" name="serial_number" value="{{ request('serial_number') }}">@endif
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_auto] xl:items-end">
             <label class="block">
                 <span class="mb-1.5 block text-xs font-bold text-gray-600 dark:text-gray-300">From</span>
@@ -129,7 +130,7 @@
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->submitted_at?->format('d M Y') }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">No SDMs match the selected filters.</td></tr>
+                            <tr><td colspan="4" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">{{ request()->filled('serial_number') ? 'No SDM found in this list' : 'No SDMs match the selected filters.' }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -161,12 +162,14 @@
                 <button x-ref="lineModalClose" type="button" class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 text-xl font-bold text-gray-600 transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700" aria-label="Close SDM list" @click="closeLineModal()">&times;</button>
             </div>
 
+            <x-sdm-popup-search model="lineSerialNumber" load="loadLineMemos()" back="closeLineModal()" />
+
             <div class="min-h-48 overflow-auto">
                 <div x-show="lineModalLoading" class="flex min-h-48 items-center justify-center px-6 py-12 text-sm font-semibold text-gray-500 dark:text-gray-400" role="status">Loading SDMs…</div>
 
                 <div x-show="!lineModalLoading && lineModalError" class="m-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200" role="alert" x-text="lineModalError"></div>
 
-                <div x-show="!lineModalLoading && !lineModalError && lineMemos.length === 0" class="flex min-h-48 items-center justify-center px-6 py-12 text-sm text-gray-500 dark:text-gray-400">No SDMs match the selected dashboard filters.</div>
+                <div x-show="!lineModalLoading && !lineModalError && lineMemos.length === 0" class="flex min-h-48 items-center justify-center px-6 py-12 text-sm text-gray-500 dark:text-gray-400" x-text="lineSerialNumber.trim() ? 'No SDM found in this list' : 'No SDMs match the selected dashboard filters.'">No SDMs match the selected dashboard filters.</div>
 
                 <table x-show="!lineModalLoading && !lineModalError && lineMemos.length > 0" class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
                     <thead class="sticky top-0 bg-gray-50 dark:bg-gray-900">

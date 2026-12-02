@@ -24,11 +24,11 @@ interface LineManagerDashboardRepositoryInterface
     public function monthlyTrend(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status): Collection;
 
     /** @return Collection<int, ServiceDeficiencyMemo> */
-    public function recentMemos(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, int $limit = 10): Collection;
+    public function recentMemos(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, int $limit = 10, ?string $serialNumber = null): Collection;
 
     /** @return Collection<int, ServiceDeficiencyMemo> */
     public function pendingMemos(User $manager): Collection;
 
     /** @return Collection<int, ServiceDeficiencyMemo> */
-    public function memosForLine(User $manager, string $lineCode, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, int $limit): Collection;
+    public function memosForLine(User $manager, string $lineCode, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, int $limit, ?string $serialNumber = null): Collection;
 }
