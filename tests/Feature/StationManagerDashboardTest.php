@@ -6,6 +6,7 @@ use App\Enums\MemoStatus;
 use App\Enums\SdmType;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStepType;
+use App\Models\AuditLog;
 use App\Models\Line;
 use App\Models\MemoWorkflowStep;
 use App\Models\ServiceDeficiencyMemo;
@@ -75,6 +76,38 @@ class StationManagerDashboardTest extends TestCase
             ->assertDontSee('OTHER-MANAGER');
     }
 
+    public function test_station_manager_can_mark_a_forwarded_sdm_as_urgent_from_the_tables_and_detail_page(): void
+    {
+        $manager = $this->stationManager('SM-100');
+        [$station] = $this->stations();
+        $memo = $this->assignedMemo($manager, $station, 'FORWARDED-SDM', MemoStatus::AmCmcReview, 'forwarded', '2026-09-18 09:00:00');
+        $list = route('sdm-memos.index', ['station_id' => $station->id]);
+        $detail = route('sdm-memos.show', $memo);
+        $action = route('sdm-memos.mark-urgent', $memo);
+        $pages = [$list, $detail, route('dashboard')];
+
+        $this->actingAs($manager)->get(route('sdm-memos.edit', $memo))->assertForbidden();
+        foreach ($pages as $page) {
+            $this->get($page)->assertOk()->assertSeeText('Mark as urgent')->assertSee('action="'.$action.'"', false);
+        }
+
+        $this->from($list)->patch($action)->assertRedirect($list);
+        $this->from($detail)->patch($action)->assertRedirect($detail);
+
+        $memo->refresh();
+        $this->assertTrue($memo->is_urgent);
+        $this->assertSame(MemoStatus::AmCmcReview, $memo->status);
+        $audit = AuditLog::query()->where('event', 'memo.marked_urgent')->sole();
+        $this->assertTrue($memo->is($audit->auditable));
+        $this->assertSame($manager->id, $audit->actor_id);
+        $this->assertSame(['is_urgent' => false], $audit->before_values);
+        $this->assertSame(['is_urgent' => true], $audit->after_values);
+
+        foreach ($pages as $page) {
+            $this->get($page)->assertOk()->assertSeeText('Urgent')->assertDontSee($action, false);
+        }
+    }
+
     public function test_station_manager_dashboard_filters_all_metrics_and_records(): void
     {
         $manager = $this->stationManager('SM-100');
@@ -122,6 +155,8 @@ class StationManagerDashboardTest extends TestCase
             ->assertOk()
             ->assertViewHas('stationManagerDashboard', fn (array $dashboard): bool => $dashboard['recent_sdms']->isEmpty());
         $this->get(route('sdm-memos.show', $memo))->assertForbidden();
+        $this->patch(route('sdm-memos.mark-urgent', $memo))->assertForbidden();
+        $this->assertFalse($memo->refresh()->is_urgent);
 
         $this->actingAs($newManager)->get(route('dashboard'))
             ->assertOk()

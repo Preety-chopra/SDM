@@ -43,7 +43,12 @@ class RolesAndPermissionsSeeder extends Seeder
                         UserPermission::ViewRoutedMemos->value,
                         UserPermission::ActOnRoutedMemos->value,
                     ],
-                    UserRole::AssistantManager, UserRole::ManagerOperations, UserRole::DeputyGeneralManager, UserRole::DgmAft => [
+                    UserRole::ManagerOperations => [
+                        UserPermission::ViewRoutedMemos->value,
+                        UserPermission::ActOnRoutedMemos->value,
+                        UserPermission::ManageRecallLetters->value,
+                    ],
+                    UserRole::AssistantManager, UserRole::DeputyGeneralManager, UserRole::DgmAft => [
                         UserPermission::ViewRoutedMemos->value,
                         UserPermission::ActOnRoutedMemos->value,
                     ],

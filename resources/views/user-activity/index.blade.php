@@ -91,7 +91,7 @@
                                             <div class="mt-3 grid gap-3 text-xs">
                                                 @foreach (['Before' => $activity->before_values, 'After' => $activity->after_values] as $label => $values)
                                                     @if ($values !== null)
-                                                        <div><p class="font-bold">{{ $label }}</p><pre class="mt-1 max-h-72 max-w-xl overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-3 font-mono dark:bg-gray-900">{{ json_encode($values, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre></div>
+                                                        <div><p class="font-bold">{{ $label }}</p><pre class="mt-1 max-h-72 max-w-xl overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-3 font-mono dark:bg-gray-900">{{ json_encode($activity->valuesForDisplay($values), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre></div>
                                                     @endif
                                                 @endforeach
                                                 <dl class="grid gap-2"><div><dt class="font-bold">IP address</dt><dd>{{ $activity->ip_address ?? '—' }}</dd></div><div><dt class="font-bold">Browser / device</dt><dd class="max-w-xl break-words">{{ $activity->user_agent ?? '—' }}</dd></div><div><dt class="font-bold">Request ID</dt><dd>{{ $activity->request_id ?? '—' }}</dd></div></dl>

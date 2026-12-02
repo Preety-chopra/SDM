@@ -67,6 +67,7 @@ class StationManagerMemoTableTest extends TestCase
         $response
             ->assertOk()
             ->assertSee($memo->serial_number)
+            ->assertSeeText('Mark as urgent')
             ->assertSee('id="sdm-filter-form"', false)
             ->assertSee('form="sdm-filter-form"', false)
             ->assertSee('aria-label="Open SDM type filter"', false)
@@ -92,5 +93,9 @@ class StationManagerMemoTableTest extends TestCase
         $this->assertSame($station->name, $xpath->evaluate('normalize-space(//tbody/tr/td[5])'));
 
         $this->assertDoesNotMatchRegularExpression('/>\s*Action\s*</', $response->getContent());
+
+        $this->patch(route('sdm-memos.mark-urgent', $memo))->assertRedirect();
+        $this->assertTrue($memo->refresh()->is_urgent);
+        $this->assertNull($memo->station_manager_opened_at);
     }
 }

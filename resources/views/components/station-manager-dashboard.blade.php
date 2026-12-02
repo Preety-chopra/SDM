@@ -117,6 +117,7 @@
                             <th scope="col" class="px-5 py-3 sm:px-6">Station</th>
                             <th scope="col" class="px-5 py-3 sm:px-6">Status</th>
                             <th scope="col" class="px-5 py-3 text-right sm:px-6">Submitted</th>
+                            <th scope="col" class="px-5 py-3 sm:px-6">Priority</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
@@ -126,9 +127,10 @@
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->station_name ?: 'Not recorded' }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-200 sm:px-6">{{ $memo->status->label() }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->submitted_at?->format('d M Y') }}</td>
+                                <td class="px-5 py-4 sm:px-6"><x-memo-priority :memo="$memo" /></td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">No SDMs match the selected filters.</td></tr>
+                            <tr><td colspan="5" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">No SDMs match the selected filters.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

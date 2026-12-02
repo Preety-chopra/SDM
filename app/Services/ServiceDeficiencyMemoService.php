@@ -109,6 +109,48 @@ final class ServiceDeficiencyMemoService
         return $this->persist($memo, $user, $data, false);
     }
 
+    public function updateRemarks(ServiceDeficiencyMemo $memo, User $user, ?string $remarks): void
+    {
+        DB::transaction(function () use ($memo, $user, $remarks): void {
+            $memo = $this->memos->findForUpdate($memo->id);
+            Gate::forUser($user)->authorize('updateRemarks', $memo);
+
+            if (blank($remarks) && $memo->requiresStationRecordRemarks()) {
+                throw ValidationException::withMessages(['station_record_brief_remarks' => 'Enter remarks for Other Discrepancy.']);
+            }
+
+            $this->markStationManagerOpenedIfPending($memo, $user);
+            $previousRemarks = $memo->station_record_brief_remarks;
+            if ($previousRemarks === $remarks) {
+                return;
+            }
+
+            $this->memos->update($memo, ['station_record_brief_remarks' => $remarks, 'updated_by' => $user->id]);
+            $this->audit->record($memo, $user, 'memo.station_manager.edited',
+                ['station_record_brief_remarks' => $previousRemarks],
+                ['station_record_brief_remarks' => $remarks],
+            );
+        });
+    }
+
+    public function markUrgent(ServiceDeficiencyMemo $memo, User $user): void
+    {
+        $gate = Gate::forUser($user);
+        $gate->authorize('markVisibleMemosUrgent', ServiceDeficiencyMemo::class);
+
+        DB::transaction(function () use ($memo, $user, $gate): void {
+            $lockedMemo = $this->memos->findForUpdate($memo->id);
+            $gate->authorize('view', $lockedMemo);
+
+            if ($lockedMemo->is_urgent) {
+                return;
+            }
+
+            $this->memos->update($lockedMemo, ['is_urgent' => true, 'updated_by' => $user->id]);
+            $this->audit->record($lockedMemo, $user, 'memo.marked_urgent', ['is_urgent' => false], ['is_urgent' => true]);
+        });
+    }
+
     public function recordStationManagerOpen(ServiceDeficiencyMemo $memo, User $user): ServiceDeficiencyMemo
     {
         if (! $user->is_enabled || ! $user->hasRole(UserRole::StationManager->value) || $memo->submitted_at === null) {
@@ -118,9 +160,7 @@ final class ServiceDeficiencyMemoService
         return DB::transaction(function () use ($memo, $user): ServiceDeficiencyMemo {
             $lockedMemo = $this->memos->findForUpdate($memo->id);
 
-            if ($lockedMemo->station_manager_opened_at === null && $this->isPendingWithStationManager($lockedMemo, $user)) {
-                $this->markStationManagerOpened($lockedMemo, $user);
-            }
+            $this->markStationManagerOpenedIfPending($lockedMemo, $user);
 
             return $lockedMemo;
         });
@@ -148,8 +188,12 @@ final class ServiceDeficiencyMemoService
         });
     }
 
-    private function markStationManagerOpened(ServiceDeficiencyMemo $memo, User $user): void
+    private function markStationManagerOpenedIfPending(ServiceDeficiencyMemo $memo, User $user): void
     {
+        if ($memo->station_manager_opened_at !== null || ! $this->isPendingWithStationManager($memo, $user)) {
+            return;
+        }
+
         $this->memos->markOpenedByStationManager($memo);
         $this->audit->record($memo, $user, 'memo.station_manager.opened', [
             'station_manager_opened_at' => null,
@@ -195,8 +239,8 @@ final class ServiceDeficiencyMemoService
                 $isStationManagerEdit = $memo !== null
                     && $memo->submitted_at !== null
                     && $user->hasRole(UserRole::StationManager->value);
-                if ($isStationManagerEdit && $memo->station_manager_opened_at === null && $this->isPendingWithStationManager($memo, $user)) {
-                    $this->markStationManagerOpened($memo, $user);
+                if ($isStationManagerEdit) {
+                    $this->markStationManagerOpenedIfPending($memo, $user);
                 }
                 $beforeAuditValues = $isStationManagerEdit ? $this->auditValues($memo) : [];
                 if ($memo !== null && ! $isStationManagerEdit) {

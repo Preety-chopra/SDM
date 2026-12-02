@@ -10,6 +10,7 @@ use App\Enums\WorkflowStepType;
 use App\Models\Contractor;
 use App\Models\HistoricalSdmImport;
 use App\Models\Line;
+use App\Models\ServiceContract;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
@@ -48,6 +49,49 @@ class CmcStaffSdmTableTest extends TestCase
         $this->contractor = Contractor::factory()->create();
         $line = Line::query()->create(['code' => 'L-7', 'name' => 'Pink Line']);
         $this->station = Station::query()->create(['code' => 'SDM-01', 'name' => 'Central Station', 'line_id' => $line->id]);
+    }
+
+    public function test_cmc_staff_action_required_shows_previous_points_and_final_warnings_for_the_employee(): void
+    {
+        $finalWarning = ['staff_action' => 'final_warning'];
+        $prior = $this->memo('PRIOR');
+        $this->assessment($prior, 1, 9, 'approved', $finalWarning);
+        $this->assessment($prior, 2, 4, 'approved', $finalWarning);
+        $this->assessment($prior, 3, 50, 'proposed');
+        $revised = $this->memo('REVISED');
+        $this->assessment($revised, 1, 9, 'approved', $finalWarning);
+        $this->assessment($revised, 2, 3, 'approved');
+        $this->assessment($this->memo('OTHER-EMPLOYEE', ['employee_number' => '009002']), 1, 20, 'approved', $finalWarning);
+        $this->assessment($this->memo('CANCELLED', ['status' => MemoStatus::Cancelled]), 1, 20, 'approved', $finalWarning);
+        $this->importedRecord('IMPORTED-FINAL', ['recommended_action' => ' FINAL Warning ']);
+        $this->importedRecord('IMPORTED-ORDINARY', ['negative_points' => '1.25']);
+        $this->importedRecord('OTHER-CONTRACTOR', ['contractor_id' => Contractor::factory()->create()->id, 'recommended_action' => 'Final Warning']);
+        $this->importedRecord('SAME-DAY', ['incident_date' => '2026-09-10', 'recommended_action' => 'Final Warning']);
+        $current = $this->memoForStaffAssessment();
+        $this->assessment($current, 1, 20, 'approved', $finalWarning);
+        $this->assessment($this->memo('LATER'), 1, 20, 'approved', $finalWarning);
+
+        $this->assertActionHistory($current, '10.75', '2');
+    }
+
+    #[TestWith(['009001', '0'])]
+    #[TestWith([null, 'Unavailable'])]
+    public function test_cmc_staff_action_required_distinguishes_empty_history_from_missing_identity(?string $number, string $expected): void
+    {
+        $current = $this->memoForStaffAssessment(['employee_number' => $number]);
+
+        $this->assertActionHistory($current, $expected, $expected);
+    }
+
+    public function test_cmc_staff_viewing_another_assignees_sdm_do_not_see_the_action_history(): void
+    {
+        $current = $this->memoForStaffAssessment();
+        $otherViewer = User::factory()->create();
+        $otherViewer->assignRole(UserRole::CmcStaff->value);
+
+        $this->actingAs($otherViewer)->get(route('sdm-memos.show', $current))->assertOk()
+            ->assertDontSeeText('Cumulative previous points')
+            ->assertDontSeeText('Previous final warnings');
     }
 
     public function test_cmc_staff_list_displays_the_current_proposal_and_prior_awarded_points(): void
@@ -93,7 +137,7 @@ class CmcStaffSdmTableTest extends TestCase
         $table = '(//table)[1]';
         $this->assertColumns($xpath, $table);
         $this->assertSame(
-            ['CURRENT-SDM', 'CFA', 'Late reporting', 'L-7', 'Central Station', '09-09-2026', '₹4,321.00', '14.5', '11', 'Final Warning'],
+            ['CURRENT-SDM', 'CFA', 'Late reporting', 'L-7', 'Central Station', '09-09-2026', '₹4,321', '14.5', '11', 'Final Warning'],
             $this->requiredCells($xpath, $table, 'CURRENT-SDM'),
         );
     }
@@ -112,7 +156,7 @@ class CmcStaffSdmTableTest extends TestCase
         $this->assertColumns($xpath, '(//table[ancestor::*[@role="dialog"]])[1]');
         $cells = $this->requiredCells($xpath, $recentTable, 'DASHBOARD-SDM');
         $this->assertSame('DASHBOARD-SDM', $cells[0]);
-        $this->assertSame(['₹2,500.00', '0', '8', 'Recall'], array_slice($cells, 6));
+        $this->assertSame(['₹2,500', '0', '8', 'Recall'], array_slice($cells, 6));
     }
 
     public function test_cmc_staff_chart_data_contains_the_line_proposal_and_prior_points_before_staff_assessment(): void
@@ -135,7 +179,7 @@ class CmcStaffSdmTableTest extends TestCase
             ->assertJsonPath('memos.0.line', 'L-7')
             ->assertJsonPath('memos.0.station', 'Central Station')
             ->assertJsonPath('memos.0.incident_date', '09 Sep 2026')
-            ->assertJsonPath('memos.0.proposed_penalty_amount', '₹1,750.00')
+            ->assertJsonPath('memos.0.proposed_penalty_amount', '₹1,750')
             ->assertJsonPath('memos.0.cumulative_negative_points', '2.5')
             ->assertJsonPath('memos.0.proposed_negative_points', null)
             ->assertJsonPath('memos.0.proposed_action', null);
@@ -149,7 +193,7 @@ class CmcStaffSdmTableTest extends TestCase
         $this->importedRecord('HISTORY-IMPORTED');
         $this->importedRecord('HISTORY-EARLIER', ['incident_date' => '2024-12-01', 'negative_points' => '1.25']);
 
-        $response = $this->get(route('employee-history.index', [
+        $response = $this->get(route('employee-history.assessments', [
             'contractor_id' => $this->contractor->id, 'employee_number' => '009001',
         ]))->assertOk();
 
@@ -158,10 +202,10 @@ class CmcStaffSdmTableTest extends TestCase
         $importedTable = '//table[caption="Imported employee records, most recent incident first"]';
         $this->assertColumns($xpath, $liveTable);
         $this->assertColumns($xpath, $importedTable);
-        $this->assertSame(['₹0.00', '3.75', '0', 'Warning'], array_slice($this->requiredCells($xpath, $liveTable, 'HISTORY-LIVE'), 6));
+        $this->assertSame(['₹0', '3.75', '0', 'Warning'], array_slice($this->requiredCells($xpath, $liveTable, 'HISTORY-LIVE'), 6));
         $importedCells = $this->requiredCells($xpath, $importedTable, 'HISTORY-IMPORTED');
         $this->assertSame(['HISTORY-IMPORTED', '—', 'Left post early', 'L-1', 'Imported Station'], array_slice($importedCells, 0, 5));
-        $this->assertSame(['₹999.50', '1.25', '2.5', 'Written warning'], array_slice($importedCells, 6));
+        $this->assertSame(['₹1,000', '1.25', '2.5', 'Written warning'], array_slice($importedCells, 6));
     }
 
     #[TestWith([UserRole::CmcTeamLead])]
@@ -197,7 +241,7 @@ class CmcStaffSdmTableTest extends TestCase
         $xpath = $this->xpath($this->actingAs($reviewer)->get(route('sdm-memos.index'))->assertOk());
 
         $this->assertColumns($xpath, '(//table)[1]');
-        $this->assertSame(['₹1,000.00', '0', '3', 'Final Warning'], array_slice($this->requiredCells($xpath, '(//table)[1]', 'FINAL-WARNING'), 6));
+        $this->assertSame(['₹1,000', '0', '3', 'Final Warning'], array_slice($this->requiredCells($xpath, '(//table)[1]', 'FINAL-WARNING'), 6));
         $this->assertHighlightedRow($xpath, $finalWarning, 'Final Warning');
         $this->assertHighlightedRow($xpath, $recall, 'Recall');
         $this->assertHighlightedRow($xpath, $revised, null);
@@ -226,23 +270,23 @@ class CmcStaffSdmTableTest extends TestCase
         $recent = '(//table[not(ancestor::*[@role="dialog"])])[1]';
         $this->assertColumns($dashboard, $recent);
         $this->assertColumns($dashboard, '(//table[ancestor::*[@role="dialog"]])[1]');
-        $expectedProposal = ['₹1,000.00', '2.5', '5', 'Recall'];
+        $expectedProposal = ['₹1,000', '2.5', '5', 'Recall'];
         $this->assertSame($expectedProposal, array_slice($this->requiredCells($dashboard, $recent, 'REVIEW-RECALL'), 6));
         $this->assertHighlightedRow($dashboard, $memo, 'Recall');
         $this->getJson(route('dashboard.chart-sdms', $this->dashboardDates()))->assertOk()
             ->assertJsonPath('memos.0.serial_number', 'REVIEW-RECALL')
-            ->assertJsonPath('memos.0.proposed_penalty_amount', '₹1,000.00')
+            ->assertJsonPath('memos.0.proposed_penalty_amount', '₹1,000')
             ->assertJsonPath('memos.0.cumulative_negative_points', '2.5')
             ->assertJsonPath('memos.0.proposed_negative_points', 5)
             ->assertJsonPath('memos.0.proposed_action', 'Recall')
             ->assertJsonPath('memos.0.highlighted_proposal', 'Recall');
-        $history = $this->xpath($this->get(route('employee-history.index', ['contractor_id' => $this->contractor->id, 'employee_number' => '009001']))->assertOk());
+        $history = $this->xpath($this->get(route('employee-history.assessments', ['contractor_id' => $this->contractor->id, 'employee_number' => '009001']))->assertOk());
         $live = '//table[caption="SDM records, most recent incident first"]';
         $imported = '//table[caption="Imported employee records, most recent incident first"]';
         $this->assertColumns($history, $live);
         $this->assertColumns($history, $imported);
         $this->assertSame($expectedProposal, array_slice($this->requiredCells($history, $live, 'REVIEW-RECALL'), 6));
-        $this->assertSame(['₹999.50', '0', '2.5', 'Written warning'], array_slice($this->requiredCells($history, $imported, 'IMPORTED-SDM'), 6));
+        $this->assertSame(['₹1,000', '0', '2.5', 'Written warning'], array_slice($this->requiredCells($history, $imported, 'IMPORTED-SDM'), 6));
         $this->assertHighlightedRow($history, $memo, 'Recall');
     }
 
@@ -263,6 +307,37 @@ class CmcStaffSdmTableTest extends TestCase
         $this->assertSame($action ?? '', $row->getAttribute('data-cmc-proposal'), $memo->serial_number);
         if ($action !== null) {
             $this->assertStringContainsString($action, $row->textContent);
+        }
+    }
+
+    private function memoForStaffAssessment(array $attributes = []): ServiceDeficiencyMemo
+    {
+        $contract = ServiceContract::query()->create([
+            'contract_group' => (string) str()->ulid(), 'contractor_id' => $this->contractor->id,
+            'service_type' => SdmType::Cfs, 'contract_number' => 'CFA-1', 'title' => 'CFA contract',
+            'effective_from' => '2026-01-01', 'effective_to' => '2026-12-31',
+        ]);
+        $memo = $this->memo('CURRENT', [
+            'created_by' => $this->viewer->id, 'service_contract_id' => $contract->id, ...$attributes,
+        ]);
+        $step = $memo->workflowSteps()->create([
+            'sequence' => 5, 'stage' => WorkflowStepType::CmcAssessment, 'role' => UserRole::CmcStaff->value,
+            'assigned_to' => $this->viewer->id, 'assigned_name' => $this->viewer->name,
+        ]);
+        $memo->update(['current_workflow_step_id' => $step->id]);
+
+        return $memo;
+    }
+
+    private function assertActionHistory(ServiceDeficiencyMemo $memo, string $points, string $warnings): void
+    {
+        $response = $this->get(route('sdm-memos.show', $memo))->assertOk();
+        $xpath = $this->xpath($response);
+        $history = '//section[h3[contains(., "Action required:")]]'
+            .'//button[normalize-space()="Add more deficiencies"]/following-sibling::*[1][self::dl]';
+
+        foreach (['Cumulative previous points' => $points, 'Previous final warnings' => $warnings] as $label => $value) {
+            $this->assertSame($value, $xpath->evaluate("normalize-space($history//dt[normalize-space()='$label']/following-sibling::dd[1])"), $label);
         }
     }
 

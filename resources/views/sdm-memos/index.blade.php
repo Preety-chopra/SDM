@@ -379,12 +379,13 @@
                                 <td class="min-w-64 px-5 py-4 text-sm font-semibold text-gray-900 dark:text-gray-100">
                                     @if($canSeeSerial && $memo->serial_number)
                                         <div class="flex flex-col items-start gap-2">
-                                            <div class="flex items-center gap-2">
+                                            <div class="flex flex-wrap items-center gap-2">
                                                 <a
                                                     href="{{ $memo->status === \App\Enums\MemoStatus::Draft ? route('sdm-memos.edit', $memo) : route('sdm-memos.show', $memo) }}"
                                                     aria-label="Open SDM {{ $memo->serial_number }}"
                                                     class="inline-flex items-center gap-2 text-emerald-700 transition hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:text-emerald-400 dark:focus:ring-offset-gray-900"
-                                                ><span>{{ $memo->serial_number }}</span><x-urgent-flag :memo="$memo" /></a>
+                                                >{{ $memo->serial_number }}</a>
+                                                <x-memo-priority :memo="$memo" />
                                             </div>
                                             @if(($stationManagerStatusView || $lineManagerStatusView) && $memo->hasPendingStationManagerCancellationRequest())
                                                 <span class="inline-flex rounded-full bg-orange-100 px-2.5 py-1 text-xs font-semibold text-orange-900 dark:bg-orange-950 dark:text-orange-200">Cancellation requested by SM</span>
@@ -394,7 +395,12 @@
                                             @endif
                                         </div>
                                     @else
-                                        —
+                                        <div class="flex items-center gap-2">
+                                            <span>—</span>
+                                            @if($stationManagerStatusView)
+                                                <x-memo-priority :memo="$memo" />
+                                            @endif
+                                        </div>
                                     @endif
                                     <x-cmc-proposal-label :proposal="$highlightedProposal" />
                                 </td>

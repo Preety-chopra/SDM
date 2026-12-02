@@ -37,13 +37,20 @@
             </form>
         @endif
 
-        @if($memos === null)
+        @if(isset($report))
+            @include('employee-history.working-record')
+        @elseif($memos === null)
             <p class="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
                 {{ $memo ? 'This SDM has no contractor or employee number. Use the employee history search to find records.' : 'Select a contractor and enter an employee number to see their history.' }}
             </p>
         @else
             @php($cmcSdmHeadings = ['SDM Serial Number', 'SDM Type', 'SDM Deficiency', 'Line', 'Station', 'Incident Date'])
-            <p class="text-sm text-gray-600 dark:text-gray-300">Employee number: <strong>{{ $filters['employee_number'] }}</strong>. Records are matched within the selected contractor. Draft SDMs are excluded.</p>
+            <div class="flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600 dark:text-gray-300">
+                <p>Employee number: <strong>{{ $filters['employee_number'] }}</strong>. Records are matched within the selected contractor. Draft SDMs are excluded.</p>
+                @unless($memo)
+                    <a href="{{ route('employee-history.index', $filters) }}" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-300">View working record</a>
+                @endunless
+            </div>
             <section class="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <h3 id="live-history-heading" class="font-semibold text-gray-900 dark:text-white">SDM records ({{ $memos->total() }})</h3>
                 <div class="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500" role="region" aria-labelledby="live-history-heading" tabindex="0">

@@ -5,15 +5,19 @@ namespace Tests\Feature;
 use App\Enums\MemoStatus;
 use App\Enums\SdmType;
 use App\Enums\UserRole;
+use App\Models\AuditLog;
 use App\Models\Contractor;
 use App\Models\HistoricalSdm;
 use App\Models\HistoricalSdmImport;
 use App\Models\Line;
+use App\Models\OutsourcedStaff;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -83,26 +87,107 @@ class EmployeeHistoryTest extends TestCase
     public function test_search_shows_live_and_imported_records_for_the_exact_employee_and_contractor(): void
     {
         $contractor = Contractor::factory()->create();
-        $older = $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'OLDER-SDM', 'incident_date' => '2026-02-01']);
-        $newer = $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'NEWER-SDM', 'incident_date' => '2026-03-01', 'status' => MemoStatus::Cancelled]);
+        $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'OLDER-SDM', 'incident_date' => '2026-02-01']);
+        $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'NEWER-SDM', 'incident_date' => '2026-03-01', 'status' => MemoStatus::Cancelled]);
         $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'PRIVATE-DRAFT', 'status' => MemoStatus::Draft]);
         $this->memo(['serial_number' => 'OTHER-CONTRACTOR']);
         $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'OTHER-EMPLOYEE', 'employee_number' => '9001']);
-        $history = $this->historical($contractor, ['memo_number' => 'IMPORTED-SDM', 'discrepancies' => '<script>history()</script>', 'aadhaar_number' => '123456789012']);
+        $this->historical($contractor, ['memo_number' => 'IMPORTED-SDM', 'discrepancies' => '<script>history()</script>', 'aadhaar_number' => '123456789012']);
         $this->historical(Contractor::factory()->create(), ['memo_number' => 'UNRELATED-IMPORT']);
         $this->historical($contractor, ['memo_number' => 'OTHER-IMPORTED-EMPLOYEE', 'employee_number' => '9001']);
 
-        $response = $this->actingAs($this->user(UserRole::CmcStaff))->get('/employee-history?'.http_build_query([
+        $this->actingAs($this->user(UserRole::CmcStaff))->get('/employee-history?'.http_build_query([
             'contractor_id' => $contractor->id, 'employee_number' => '009001',
-        ]))->assertOk()->assertSeeInOrder(['NEWER-SDM', 'OLDER-SDM'])
-            ->assertSee('IMPORTED-SDM')->assertSee('Cancelled')
+        ]))->assertOk()->assertSeeInOrder(['IMPORTED-SDM', 'OLDER-SDM', 'NEWER-SDM'])->assertSee('Cancelled')
             ->assertSee('<script>history()</script>')->assertDontSee('<script>history()</script>', false)
             ->assertDontSee('123456789012')->assertDontSee('PRIVATE-DRAFT')
             ->assertDontSee('OTHER-CONTRACTOR')->assertDontSee('OTHER-EMPLOYEE')
             ->assertDontSee('UNRELATED-IMPORT')->assertDontSee('OTHER-IMPORTED-EMPLOYEE');
+    }
 
-        $this->assertSame([$newer->id, $older->id], $response->viewData('memos')->pluck('id')->all());
-        $this->assertSame([$history->id], $response->viewData('historicalRecords')->pluck('id')->all());
+    public function test_working_record_uses_the_reference_heading_columns_and_running_awarded_points(): void
+    {
+        $agency = Contractor::factory()->create(['name' => 'M/s Transit Services', 'is_active' => false]);
+        OutsourcedStaff::factory()->for($agency)->create(['employee_id' => '009001', 'name' => 'Ravi Singh', 'aadhaar_number' => '123456789012']);
+        $this->historical($agency, [
+            'memo_number' => '00047', 'source_line' => '2S', 'source_station' => 'HCC',
+            'employee_name' => 'Ravi Singh', 'discrepancies' => 'Left post early', 'aadhaar_number' => '123456789012',
+            'contractor_penalty' => '200', 'negative_points' => '2.50',
+        ]);
+        $memo = $this->memo(['contractor_id' => $agency->id, 'serial_number' => 'MEMO-2', 'staff_name' => 'Ravi Singh']);
+        $attributes = ['round' => 1, 'source_stage' => 'cmc_assessment', 'proposed_by' => $memo->created_by, 'staff_action' => 'warning'];
+        $memo->assessments()->create([...$attributes, 'version' => 1, 'negative_points' => 3, 'status' => 'approved', 'proposed_total' => 300]);
+        $memo->assessments()->create([...$attributes, 'version' => 2, 'negative_points' => 9, 'status' => 'proposed', 'proposed_total' => 900]);
+        $this->historical($agency, ['memo_number' => 'UNDATED', 'incident_date' => null, 'source_date' => 'May 2026', 'negative_points' => 0]);
+
+        $filters = ['contractor_id' => $agency->id, 'employee_number' => '009001'];
+        $response = $this->actingAs($this->user(UserRole::CmcStaff))->get(route('employee-history.index', $filters))
+            ->assertOk()->assertSee('Previous working record of Sh. Ravi Singh, Emp No. 009001 of M/s Transit Services')
+            ->assertSee(route('employee-history.download', $filters))->assertSee('Download Excel')
+            ->assertDontSee(route('employee-history.assessments', $filters))->assertDontSee('Assessment details')
+            ->assertDontSee('123456789012');
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $cells = fn (string $query) => array_map(fn ($cell) => trim($cell->textContent), iterator_to_array($xpath->query($query)));
+
+        $this->assertSame(['Sr.No.', 'Date', 'Memo No', 'Line', 'Station', 'Employee Name', 'Emp No', 'Aadhar Number', 'Discrepancies', 'Recommended Action', 'Penalty (in Rs)', 'Negative Points', 'Cumulative Negative Points'], $cells('//table/thead/tr[last()]/th'));
+        $this->assertSame(['1', '01-Jan-25', '00047', '2S', 'HCC', 'Ravi Singh', '009001', 'XXXX XXXX 9012', 'Left post early', 'Warning', '200', '2.5', '2.5'], $cells('//table/tbody/tr[1]/td'));
+        $this->assertSame(['Warning', '300', '3', '5.5'], array_slice($cells('//table/tbody/tr[2]/td'), 9));
+        $this->assertSame(['3', 'May 2026', 'UNDATED'], array_slice($cells('//table/tbody/tr[3]/td'), 0, 3));
+        $this->assertSame('5.5', $cells('//table/tbody/tr[3]/td[last()]')[0]);
+    }
+
+    public function test_excel_download_includes_the_complete_record_with_typed_cells_and_the_same_heading(): void
+    {
+        $agency = Contractor::factory()->create(['name' => 'NCES (Transit Services)', 'code' => 'NCES']);
+        for ($i = 1; $i <= 26; $i++) {
+            $this->historical($agency, ['memo_number' => sprintf('%04d', $i), 'employee_name' => 'Meera Rao',
+                'aadhaar_number' => '123456789012', 'discrepancies' => '=1+1', 'negative_points' => '1.25']);
+        }
+        $this->historical($agency, ['employee_number' => '9001', 'employee_name' => 'Unrelated']);
+        $filters = ['contractor_id' => $agency->id, 'employee_number' => '009001', 'page' => 2];
+        $viewer = $this->user(UserRole::ManagerOperations);
+        $this->actingAs($viewer)->get(route('employee-history.index', $filters))
+            ->assertOk()->assertSee('0026')->assertDontSee('>0001<', false)->assertSee('32.5');
+
+        $response = $this->get('/employee-history/download?'.http_build_query($filters))->assertOk()
+            ->assertDownload('employee-history-009001.xlsx')
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $path = tempnam(sys_get_temp_dir(), 'employee-xlsx');
+        try {
+            file_put_contents($path, $response->streamedContent());
+            $sheet = IOFactory::load($path)->getActiveSheet();
+            $this->assertSame('Previous working record of Sh. Meera Rao, Emp No. 009001 of M/s NCES', $sheet->getCell('A1')->getValue());
+            $this->assertSame('Cumulative Negative Points', $sheet->getCell('M2')->getValue());
+            $this->assertSame('01-Jan-25', $sheet->getCell('B3')->getFormattedValue());
+            $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('B3')->getDataType());
+            $this->assertSame('0001', $sheet->getCell('C3')->getValue());
+            $this->assertSame('009001', $sheet->getCell('G3')->getValue());
+            $this->assertSame('XXXX XXXX 9012', $sheet->getCell('H3')->getValue());
+            $this->assertSame('=1+1', $sheet->getCell('I3')->getValue());
+            $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('I3')->getDataType());
+            $this->assertSame(1.25, $sheet->getCell('L3')->getValue());
+            $this->assertSame(28, $sheet->getHighestDataRow());
+            $this->assertSame('0026', $sheet->getCell('C28')->getValue());
+            $this->assertSame(32.5, $sheet->getCell('M28')->getCalculatedValue());
+            $audit = AuditLog::query()->where('event', 'employee_history.export_requested')->sole();
+            $this->assertSame($viewer->id, $audit->actor_id);
+            $this->assertSame(['contractor_id' => $agency->id, 'employee_number' => '009001', 'record_count' => 26], $audit->after_values);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_excel_download_requires_authorization_and_an_exact_employee_search(): void
+    {
+        $agency = Contractor::factory()->create();
+        $url = '/employee-history/download';
+        $this->get($url)->assertRedirect(route('login'));
+        $this->actingAs($this->user(UserRole::AssistantManager))->get($url)->assertForbidden();
+        $this->actingAs($this->user(UserRole::CmcStaff))->get($url)->assertSessionHasErrors(['contractor_id', 'employee_number']);
+        $this->get($url.'?contractor_id='.$agency->id.'&employee_number=ABSENT')->assertNotFound();
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'employee_history.export_requested']);
     }
 
     public function test_sdm_history_uses_the_memo_identity_excludes_the_current_memo_and_ignores_query_overrides(): void
@@ -182,11 +267,11 @@ class EmployeeHistoryTest extends TestCase
             'Cumulative Negative Points', 'Proposed Negative Points', 'Proposed Action', 'SNO', 'ON DUTY STAFF', 'FILE NO', 'Aadhar Number', 'C&P No',
         ], array_map($cellText, iterator_to_array($xpath->query($table.'/thead/tr/th'))));
         $this->assertSame([
-            'HISTORY-42', '—', 'Reported late', '8 E', 'TEST STATION', '01 Jan 2025', '₹1,234.50', '0', '2.5', 'Written warning',
+            'HISTORY-42', '—', 'Reported late', '8 E', 'TEST STATION', '01 Jan 2025', '₹1,235', '0', '2.5', 'Written warning',
             '1', 'Workbook Staff', '009001', 'XXXX XXXX 9012', 'CP/42',
         ], array_map($cellText, iterator_to_array($xpath->query($table.'/tbody/tr[1]/td'))));
         $this->assertSame([
-            'HISTORY-43', '—', '—', '—', '—', 'Unclear date', '₹0.00', '—', '0', '—',
+            'HISTORY-43', '—', '—', '—', '—', 'Unclear date', '₹0', '—', '0', '—',
             '2', 'History Employee', '009001', '—', '—',
         ], array_map($cellText, iterator_to_array($xpath->query($table.'/tbody/tr[2]/td'))));
     }
@@ -207,7 +292,7 @@ class EmployeeHistoryTest extends TestCase
         $this->get('/sdm-memos/'.$memo->id.'/employee-history')->assertOk()
             ->assertSee('This SDM has no contractor or employee number');
         $this->get('/employee-history?'.http_build_query(['contractor_id' => $memo->contractor_id, 'employee_number' => 'ABSENT']))
-            ->assertOk()->assertSee('No SDM records found')->assertSee('No imported records found');
+            ->assertOk()->assertSee('No working records found')->assertDontSee('Download Excel');
     }
 
     public function test_search_requires_both_identity_fields_and_validates_contractor_and_employee_number(): void
@@ -227,7 +312,7 @@ class EmployeeHistoryTest extends TestCase
             $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'PAGED-'.$i]);
         }
 
-        $response = $this->actingAs($this->user(UserRole::CmcStaff))->get('/employee-history?'.http_build_query([
+        $response = $this->actingAs($this->user(UserRole::CmcStaff))->get('/employee-history/assessments?'.http_build_query([
             'contractor_id' => $contractor->id, 'employee_number' => '009001', 'memos_page' => 2,
         ]))->assertOk()->assertSee('PAGED-1')->assertDontSee('PAGED-21');
 
@@ -250,10 +335,10 @@ class EmployeeHistoryTest extends TestCase
         $proposal = $this->memo(['contractor_id' => $memo->contractor_id, 'serial_number' => 'PROPOSED-SDM']);
         $proposal->assessments()->create([...$attributes, 'proposed_by' => $proposal->created_by, 'proposed_total' => 3500, 'status' => 'proposed']);
 
-        $response = $this->actingAs($this->user(UserRole::CmcTeamLead))->get('/employee-history?'.http_build_query([
+        $response = $this->actingAs($this->user(UserRole::CmcTeamLead))->get('/employee-history/assessments?'.http_build_query([
             'contractor_id' => $memo->contractor_id, 'employee_number' => '009001',
-        ]))->assertOk()->assertSee('9,999.00')->assertSee('Warning')->assertSee('3,500.00')
-            ->assertDontSee('2,400.00')->assertDontSee('1,200.00');
+        ]))->assertOk()->assertSee('₹9,999')->assertSee('Warning')->assertSee('₹3,500')
+            ->assertDontSee('₹2,400')->assertDontSee('₹1,200');
         $this->assertMatchesRegularExpression('/<td\b[^>]*>\s*Proposed\s*<\/td>/', $response->getContent());
     }
 

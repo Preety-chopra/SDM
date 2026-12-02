@@ -834,7 +834,9 @@ class ContractPenaltyWorkflowTest extends TestCase
 
         $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee('name="amount" type="number" step="1" value="165"', false);
+            ->assertSee('Approved amount')
+            ->assertSee('₹165')
+            ->assertSee('type="hidden" name="amount" value="165.00"', false);
 
         $this->actingAs($cmcStaff)->post(route('sdm-memos.deduction.store', $memo), [
             'bill_month' => '2026-08',
@@ -913,7 +915,10 @@ class ContractPenaltyWorkflowTest extends TestCase
 
         $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee('name="amount" type="number" step="0.01" value="165.50"', false);
+            ->assertSee('Approved amount')
+            ->assertSee('₹166')
+            ->assertDontSee('₹165.50')
+            ->assertSee('type="hidden" name="amount" value="165.50"', false);
 
         $this->post(route('sdm-memos.deduction.store', $memo), [
             'bill_month' => '2026-08',
@@ -924,6 +929,10 @@ class ContractPenaltyWorkflowTest extends TestCase
 
         $this->assertSame('165.50', $memo->deduction()->sole()->amount);
         $this->assertSame(MemoStatus::Closed, $memo->fresh()->status);
+        $this->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertSee('Deducted ₹166 against BILL-LEGACY')
+            ->assertDontSee('₹165.50');
     }
 
     public function test_dgm_return_preserves_the_first_round_and_routes_back_to_cmc(): void
@@ -1260,8 +1269,8 @@ class ContractPenaltyWorkflowTest extends TestCase
 
         $this->actingAs($administrator)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee('<details data-case-timeline data-default-collapsed="true"', false)
-            ->assertDontSee('data-case-timeline open', false)
+            ->assertSee('x-on:open-modal.window="$event.detail == \'case-timeline-modal-'.$memo->id.'\' ? show = true : null"', false)
+            ->assertDontSee('data-case-timeline', false)
             ->assertSeeTextInOrder(['Case timeline', 'SDM created', $stationUser->name, WorkflowStepType::StationManager->label()])
             ->assertSee(WorkflowStepType::DgmApproval->label());
 
@@ -1286,8 +1295,8 @@ class ContractPenaltyWorkflowTest extends TestCase
 
             $response = $this->actingAs($viewer)->get(route('sdm-memos.show', $memo))
                 ->assertOk()
-                ->assertSee('<details data-case-timeline data-default-collapsed="true"', false)
-                ->assertDontSee('data-case-timeline open', false)
+                ->assertSee('x-on:open-modal.window="$event.detail == \'case-timeline-modal-'.$memo->id.'\' ? show = true : null"', false)
+                ->assertDontSee('data-case-timeline', false)
                 ->assertSeeTextInOrder(['Case timeline', 'SDM created', $stationUser->name, WorkflowStepType::StationManager->label()])
                 ->assertSee($currentStage->label());
 
@@ -1764,6 +1773,52 @@ class ContractPenaltyWorkflowTest extends TestCase
         $this->assertSame('Loss of login ID or card', $assessment->items->firstWhere('clause_serial_number', 9)->clause_description);
     }
 
+    #[TestWith(['125.50'])]
+    #[TestWith(['125.00'])]
+    #[TestWith(['1.25e2'])]
+    public function test_cash_mismatch_penalty_slabs_reject_decimal_and_exponent_input(string $amount): void
+    {
+        $administrator = $this->user(UserRole::Administrator);
+        $payload = $this->cashMismatchContractData();
+        $payload['clauses'][9]['parameters']['cash_mismatch_penalty_amounts'][1] = $amount;
+
+        $this->actingAs($administrator)->post(route('contracts.store'), $payload)
+            ->assertSessionHasErrors([
+                'clauses.9.parameters.cash_mismatch_penalty_amounts.1' => 'Enter the penalty slab amount in whole rupees.',
+            ]);
+
+        $this->assertDatabaseCount('service_contracts', 0);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'contract.created']);
+    }
+
+    public function test_cash_mismatch_penalty_slabs_are_stored_as_integers_on_create_and_update(): void
+    {
+        $administrator = $this->user(UserRole::Administrator);
+        $payload = $this->cashMismatchContractData();
+        $payload['clauses'][9]['parameters']['cash_mismatch_penalty_amounts'] = array_map('strval', CashMismatchPenalty::defaultAmounts());
+        $payload['clauses'][9]['parameters']['cash_mismatch_penalty_amounts'][1] = '125';
+
+        $this->actingAs($administrator)->post(route('contracts.store'), $payload)
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $contract = ServiceContract::query()->sole();
+        $this->assertSame(125, $contract->penaltyClauses()->where('serial_number', 10)->sole()->parameters['cash_mismatch_penalty_amounts'][1]);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'contract.created', 'actor_id' => $administrator->id]);
+
+        $payload['clauses'][9]['parameters']['cash_mismatch_penalty_amounts'][1] = '150';
+        $this->put(route('contracts.update', $contract), $payload)
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $amounts = $contract->penaltyClauses()->where('serial_number', 10)->sole()->parameters['cash_mismatch_penalty_amounts'];
+        $this->assertSame([0, 150, 200, 300, 400, 500, 600, 700, 800, 900, 1000], $amounts);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'contract.updated', 'actor_id' => $administrator->id]);
+
+        $payload['clauses'][9]['parameters']['cash_mismatch_penalty_amounts'][1] = '150.50';
+        $this->put(route('contracts.update', $contract), $payload)
+            ->assertSessionHasErrors('clauses.9.parameters.cash_mismatch_penalty_amounts.1');
+        $this->assertSame($amounts, $contract->penaltyClauses()->where('serial_number', 10)->sole()->parameters['cash_mismatch_penalty_amounts']);
+    }
+
     public function test_cash_mismatch_penalty_slabs_are_prefilled_editable_and_used_for_assessment(): void
     {
         $administrator = $this->user(UserRole::Administrator);
@@ -1782,7 +1837,7 @@ class ContractPenaltyWorkflowTest extends TestCase
         $clauses = PenaltyClauseTemplates::for(SdmType::Ticketing);
         $clauses[9]['parameters']['cash_mismatch_penalty_amounts'][1] = 125;
 
-        $this->actingAs($administrator)->post(route('contracts.store'), [
+        $payload = [
             'contractor_id' => $contractor->id,
             'line_ids' => [$line->id],
             'station_ids' => [$station->id],
@@ -1792,11 +1847,33 @@ class ContractPenaltyWorkflowTest extends TestCase
             'effective_from' => '2026-01-01',
             'effective_to' => '2026-12-31',
             'clauses' => $clauses,
-        ])->assertRedirect()->assertSessionHasNoErrors();
+        ];
+        $fractionalClauses = $clauses;
+        $fractionalClauses[8]['base_amount'] = '500.50';
+        $fractionalClauses[9]['maximum_amount'] = '1000.75';
+        $fractionalClauses[9]['parameters']['cash_mismatch_penalty_amounts'][1] = '125.50';
+
+        $createUrl = route('contracts.create', ['service_type' => SdmType::Ticketing->value]);
+        $retryForm = $this->followingRedirects()->from($createUrl)
+            ->post(route('contracts.store'), [...$payload, 'clauses' => $fractionalClauses])
+            ->assertOk()
+            ->assertSee('Enter the base amount in whole rupees.')
+            ->assertSee('Enter the maximum amount in whole rupees.')
+            ->assertSee('Enter the penalty slab amount in whole rupees.');
+        $this->assertDatabaseCount('service_contracts', 0);
+        $retryForm->assertViewHas('serviceType', SdmType::Ticketing);
+        $retryForm->assertViewHas('errors', fn ($errors): bool => $errors->has('clauses.9.parameters.cash_mismatch_penalty_amounts.1'));
+        $retryForm->assertSee('Enter the penalty slab amount in whole rupees.');
+
+        $this->post(route('contracts.store'), $payload)->assertRedirect()->assertSessionHasNoErrors();
 
         $contract = ServiceContract::query()->sole();
         $cashMismatchClause = $contract->penaltyClauses()->where('serial_number', 10)->sole();
         $this->assertSame(125, $cashMismatchClause->parameters['cash_mismatch_penalty_amounts'][1]);
+        $this->get(route('contracts.show', $contract))->assertOk()
+            ->assertSee('₹125</li>', false)
+            ->assertSee('>1,000</td>', false)
+            ->assertDontSee('₹125.00');
 
         $memo = ServiceDeficiencyMemo::query()->create([
             'service_type' => SdmType::Ticketing->value,
@@ -1871,6 +1948,25 @@ class ContractPenaltyWorkflowTest extends TestCase
         ])->assertRedirect();
 
         return ServiceDeficiencyMemo::query()->sole();
+    }
+
+    private function cashMismatchContractData(): array
+    {
+        $contractor = Contractor::factory()->create();
+        $line = Line::query()->create(['code' => 'CASH', 'name' => 'Cash Line', 'is_active' => true]);
+        $station = Station::query()->create(['code' => 'CASH-01', 'name' => 'Cash Station', 'line_id' => $line->id, 'is_active' => true]);
+
+        return [
+            'contractor_id' => $contractor->id,
+            'line_ids' => [$line->id],
+            'station_ids' => [$station->id],
+            'service_type' => SdmType::Ticketing->value,
+            'contract_number' => 'TVS/CASH/INTEGER',
+            'title' => 'Cash Mismatch Contract',
+            'effective_from' => '2026-01-01',
+            'effective_to' => '2026-12-31',
+            'clauses' => PenaltyClauseTemplates::for(SdmType::Ticketing),
+        ];
     }
 
     private function contract(Contractor $contractor, User $cmcStaff, SdmType $type, string $number): ServiceContract

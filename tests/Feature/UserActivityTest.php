@@ -108,6 +108,31 @@ class UserActivityTest extends TestCase
             ->assertDontSee('<script>location()</script>', false);
     }
 
+    public function test_activity_details_display_penalties_in_whole_rupees_without_changing_the_audit_record(): void
+    {
+        $actor = $this->user(UserRole::CmcStaff);
+        $assessmentLog = $this->log($actor, 'memo.assessment.created', '2026-11-01 12:00:00', [
+            'after_values' => ['proposed_total' => '1200.50'],
+        ]);
+        $this->log($actor, 'memo.deduction.recorded', '2026-11-01 13:00:00', [
+            'after_values' => ['amount' => '1200.50'],
+        ]);
+        $this->log($actor, 'aft_cash_check.entry.reviewed', '2026-11-01 14:00:00', [
+            'before_values' => ['penalty_amount' => null],
+            'after_values' => ['penalty_amount' => '200.00'],
+        ]);
+
+        $this->actingAs($this->user(UserRole::Administrator))->get('/admin/user-activity')
+            ->assertOk()
+            ->assertSee('"proposed_total": 1201')
+            ->assertSee('"amount": 1201')
+            ->assertSee('"penalty_amount": null')
+            ->assertSee('"penalty_amount": 200')
+            ->assertDontSee('1200.50');
+
+        $this->assertSame('1200.50', $assessmentLog->fresh()->after_values['proposed_total']);
+    }
+
     public function test_authenticated_requests_record_route_resource_status_and_time_without_payloads(): void
     {
         $this->travelTo(now()->setDate(2026, 11, 2)->setTime(10, 15, 30));

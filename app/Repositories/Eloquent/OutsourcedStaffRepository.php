@@ -53,6 +53,14 @@ final class OutsourcedStaffRepository implements OutsourcedStaffRepositoryInterf
             })->limit(2)->get();
     }
 
+    public function matchingRecallStaff(int $contractorId, array $employeeIds, array $aadhaarHashes, array $staffIds = []): Collection
+    {
+        return OutsourcedStaff::query()->where('contractor_id', $contractorId)
+            ->where(fn (Builder $query) => $query->whereIn('employee_id', $employeeIds)
+                ->orWhereIn('aadhaar_lookup_hash', $aadhaarHashes)->orWhereIn('id', $staffIds))
+            ->get(['id', 'employee_id', 'name', 'father_name', 'designation', 'date_of_birth', 'aadhaar_number', 'aadhaar_lookup_hash']);
+    }
+
     public function employeeIdSuggestions(string $prefix, int $contractorId): Collection
     {
         $pattern = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $prefix).'%';

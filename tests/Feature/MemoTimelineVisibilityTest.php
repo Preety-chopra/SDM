@@ -59,21 +59,33 @@ class MemoTimelineVisibilityTest extends TestCase
         $this->actingAs($this->user(UserRole::StationManager))->get(route('sdm-memos.show', $memo))->assertForbidden();
     }
 
-    public function test_opening_the_sdm_expands_the_timeline_for_visible_workflow_remarks(): void
+    #[TestWith([''])]
+    #[TestWith(["Review <station record>\nCheck the second page."])]
+    public function test_case_timeline_opens_only_from_its_button_even_when_workflow_remarks_exist(string $remarks): void
     {
         [$memo, $sm, $am] = $this->pendingMemo(2);
-        $remarks = "Review <station record>\nCheck the second page.";
         $this->actingAs($sm)->post(route('sdm-memos.workflow.store', $memo), [
             'action' => 'forward',
             'forward_to_employee_number' => $am->employee_number,
             'remarks' => $remarks,
         ])->assertSessionHasNoErrors()->assertRedirect();
 
-        $this->get(route('sdm-memos.show', $memo))
+        $response = $this->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee('<details data-case-timeline data-default-collapsed="false" open', false)
-            ->assertSee($remarks)
-            ->assertDontSee($remarks, false);
+            ->assertSee('x-on:click="$dispatch(\'open-modal\', \'case-timeline-modal-'.$memo->id.'\')"', false)
+            ->assertDontSee('data-case-timeline', false)
+            ->assertDontSee('<station record>', false);
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $popups = $xpath->query('//*[@*[name() = "x-on:open-modal.window" and contains(., "case-timeline-modal-'.$memo->id.'")]]');
+        $this->assertCount(1, $popups);
+        $popup = $popups->item(0);
+        $this->assertStringContainsString('show: false', $popup->getAttribute('x-data'));
+        $this->assertSame('show', $popup->getAttribute('x-show'));
+        $this->assertStringContainsString('Case timeline', $popup->textContent);
+        $this->assertStringContainsString($remarks, $popup->textContent);
     }
 
     public function test_sdm_details_display_all_saved_incident_remarks(): void

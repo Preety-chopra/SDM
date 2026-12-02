@@ -18,10 +18,12 @@ use App\Http\Requests\StoreAndSubmitMemoRequest;
 use App\Http\Requests\StoreMemoRequest;
 use App\Http\Requests\SubmitMemoRequest;
 use App\Http\Requests\UpdateMemoLineManagerRequest;
+use App\Http\Requests\UpdateMemoRemarksRequest;
 use App\Http\Requests\UpdateMemoRequest;
 use App\Http\Requests\UpdateMemoStationManagerRequest;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
+use App\Services\EmployeeHistoryService;
 use App\Services\LineTopologyService;
 use App\Services\MasterDataService;
 use App\Services\MemoAssessmentService;
@@ -262,7 +264,7 @@ class ServiceDeficiencyMemoController extends Controller
         return redirect()->route('sdm-memos.show', $memo)->with('status', 'SDM memo submitted successfully.');
     }
 
-    public function show(Request $request, ServiceDeficiencyMemo $sdmMemo): View
+    public function show(Request $request, ServiceDeficiencyMemo $sdmMemo, EmployeeHistoryService $employeeHistory): View
     {
         Gate::authorize('view', $sdmMemo);
         $sdmMemo = $this->memos->recordStationManagerOpen($sdmMemo, $request->user());
@@ -305,6 +307,7 @@ class ServiceDeficiencyMemoController extends Controller
                     : [],
             ),
             'stationManagerConfirmationPreview' => $stationManagerConfirmationPreview,
+            'staffAssessmentTotals' => $employeeHistory->staffAssessmentTotals($sdmMemo, $request->user()),
             'showContractAssessment' => ! $request->user()->isStationController()
                 && ! $request->user()->hasRole(UserRole::StationManager->value),
             'showCmcStaffDetails' => $request->user()->hasAnyRole([
@@ -370,6 +373,20 @@ class ServiceDeficiencyMemoController extends Controller
         }
 
         return back()->with('status', $wasSubmitted ? 'SDM updated.' : 'Draft saved.');
+    }
+
+    public function updateRemarks(UpdateMemoRemarksRequest $request, ServiceDeficiencyMemo $sdmMemo): RedirectResponse
+    {
+        $this->memos->updateRemarks($sdmMemo, $request->user(), $request->validated('station_record_brief_remarks'));
+
+        return redirect()->route('sdm-memos.show', $sdmMemo)->with('status', 'Station record remarks saved.');
+    }
+
+    public function markUrgent(Request $request, ServiceDeficiencyMemo $sdmMemo): RedirectResponse
+    {
+        $this->memos->markUrgent($sdmMemo, $request->user());
+
+        return back()->with('status', 'SDM marked as urgent.');
     }
 
     public function updateStationManager(UpdateMemoStationManagerRequest $request, ServiceDeficiencyMemo $sdmMemo): RedirectResponse

@@ -12,6 +12,7 @@ import { createMemoForm } from './memo-form';
 import { createAftCashCheckForm } from './aft-cash-check-form';
 import { createSdmActionFeedback } from './sdm-action-feedback';
 import { createFeedbackForm } from './feedback-form';
+import { createRecallLetterEmployee, createRecallLetterNumber } from './recall-letter-form';
 import { preventInputWheelChanges } from './input-wheel-guard';
 
 preventInputWheelChanges();
@@ -19,6 +20,8 @@ preventInputWheelChanges();
 window.Alpine = Alpine;
 
 Alpine.data('feedbackForm', () => createFeedbackForm());
+Alpine.data('recallLetterNumber', createRecallLetterNumber);
+Alpine.data('recallLetterEmployee', createRecallLetterEmployee);
 
 Alpine.data('appShell', () => ({
     collapsed: false,

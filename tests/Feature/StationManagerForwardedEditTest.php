@@ -172,6 +172,76 @@ class StationManagerForwardedEditTest extends TestCase
             ->assertSee('name="station_record_brief_remarks" rows="4" :required="has(\'other\')"', false);
     }
 
+    #[TestWith([1])]
+    #[TestWith([2])]
+    public function test_sm_can_save_station_remarks_on_the_sdm_detail_page(int $version): void
+    {
+        [$memo, $sm, $am] = $this->memoAwaitingStationManager($version);
+        $memo->update(['station_record_brief_remarks' => 'Initial observation.']);
+        $show = route('sdm-memos.show', $memo);
+        $remarks = "Checked <station register>.\nEntry confirmed.";
+
+        $this->actingAs($sm)->get($show)->assertOk()->assertSeeText('Save remarks')
+            ->assertSee('Initial observation.');
+        $action = route('sdm-memos.remarks.update', $memo);
+        $this->patch($action, [
+            'station_record_brief_remarks' => $remarks,
+            'staff_name' => 'Unrelated change',
+        ])->assertSessionHasNoErrors()->assertRedirect($show);
+
+        $this->assertSame($remarks, $memo->refresh()->station_record_brief_remarks);
+        $this->assertSame('Original staff', $memo->staff_name);
+        $this->assertSame($sm->id, $memo->updated_by);
+        $this->assertSame($version === 2 ? MemoStatus::AwaitingStationManager : MemoStatus::Submitted, $memo->status);
+        $audit = $memo->auditLogs()->where('event', 'memo.station_manager.edited')->sole();
+        $this->assertSame($sm->id, $audit->actor_id);
+        $this->assertSame('Initial observation.', $audit->before_values['station_record_brief_remarks']);
+        $this->assertSame($remarks, $audit->after_values['station_record_brief_remarks']);
+        $this->get($show)->assertOk()->assertSee($remarks)->assertDontSee($remarks, false);
+
+        $this->forward($memo, $sm, $am);
+        $this->patch($action, ['station_record_brief_remarks' => 'Corrected before review.'])
+            ->assertSessionHasNoErrors()->assertRedirect($show);
+        $this->actingAs($am)->get($show)->assertOk()->assertSeeText('Corrected before review.');
+        $this->actingAs($sm)->get($show)->assertOk()->assertDontSeeText('Save remarks');
+        $this->patch($action, ['station_record_brief_remarks' => 'Too late.'])->assertForbidden();
+        $this->assertSame('Corrected before review.', $memo->refresh()->station_record_brief_remarks);
+    }
+
+    public function test_only_an_authorized_sm_can_save_station_remarks_from_the_detail_page(): void
+    {
+        [$memo, , , $creator] = $this->memoAwaitingStationManager(2);
+        $action = route('sdm-memos.remarks.update', $memo);
+        $input = ['station_record_brief_remarks' => 'Station record note.'];
+
+        $this->patch($action, $input)->assertRedirect(route('login'));
+        $this->actingAs($creator)->get(route('sdm-memos.show', $memo))
+            ->assertOk()->assertDontSeeText('Save remarks');
+        $this->patch($action, $input)->assertForbidden();
+        $this->actingAs($this->user(UserRole::StationManager))->patch($action, $input)->assertForbidden();
+        $this->assertNull($memo->refresh()->station_record_brief_remarks);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.station_manager.edited']);
+    }
+
+    public function test_inline_station_remarks_apply_the_length_and_other_discrepancy_rules(): void
+    {
+        [$memo, $sm] = $this->memoAwaitingStationManager(2);
+        $memo->update(['station_record_brief_remarks' => 'Existing note.']);
+        $show = route('sdm-memos.show', $memo);
+        $action = route('sdm-memos.remarks.update', $memo);
+
+        $this->actingAs($sm)->from($show)->patch($action, ['station_record_brief_remarks' => str_repeat('a', 5001)])
+            ->assertRedirect($show)->assertSessionHasErrors('station_record_brief_remarks');
+        $this->patch($action, ['station_record_brief_remarks' => ' '])
+            ->assertRedirect($show)->assertSessionHasErrors(['station_record_brief_remarks' => 'Enter remarks for Other Discrepancy.']);
+        $this->assertSame('Existing note.', $memo->refresh()->station_record_brief_remarks);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.station_manager.edited']);
+
+        $memo->deficiencies()->update(['type' => DeficiencyType::DressCode->value]);
+        $this->patch($action, ['station_record_brief_remarks' => ''])->assertSessionHasNoErrors()->assertRedirect($show);
+        $this->assertNull($memo->refresh()->station_record_brief_remarks);
+    }
+
     #[TestWith([1, 'late_reporting'])]
     #[TestWith([2, 'late_reporting'])]
     #[TestWith([1, 'cash_check'])]

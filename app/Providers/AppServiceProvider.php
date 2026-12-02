@@ -12,6 +12,7 @@ use App\Contracts\Repositories\LineManagerDashboardRepositoryInterface;
 use App\Contracts\Repositories\LineTopologyRepositoryInterface;
 use App\Contracts\Repositories\MasterDataRepositoryInterface;
 use App\Contracts\Repositories\OutsourcedStaffRepositoryInterface;
+use App\Contracts\Repositories\RecallLetterRepositoryInterface;
 use App\Contracts\Repositories\RoleRepositoryInterface;
 use App\Contracts\Repositories\ServiceContractRepositoryInterface;
 use App\Contracts\Repositories\ServiceDeficiencyMemoRepositoryInterface;
@@ -41,6 +42,7 @@ use App\Repositories\Eloquent\LineManagerDashboardRepository;
 use App\Repositories\Eloquent\LineTopologyRepository;
 use App\Repositories\Eloquent\MasterDataRepository;
 use App\Repositories\Eloquent\OutsourcedStaffRepository;
+use App\Repositories\Eloquent\RecallLetterRepository;
 use App\Repositories\Eloquent\RoleRepository;
 use App\Repositories\Eloquent\ServiceContractRepository;
 use App\Repositories\Eloquent\ServiceDeficiencyMemoRepository;
@@ -67,6 +69,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(RecallLetterRepositoryInterface::class, RecallLetterRepository::class);
         $this->app->bind(EmployeeHistoryRepositoryInterface::class, EmployeeHistoryRepository::class);
         $this->app->bind(LineTopologyRepositoryInterface::class, LineTopologyRepository::class);
         $this->app->bind(AftCashCheckReportRepositoryInterface::class, AftCashCheckReportRepository::class);

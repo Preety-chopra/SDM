@@ -24,6 +24,7 @@ enum UserPermission: string
     case ManageContracts = 'contracts.manage';
     case AssessMemos = 'sdm_memos.assess';
     case ManagePenaltyLetters = 'sdm_memos.penalty_letters.manage';
+    case ManageRecallLetters = 'recall_letters.manage';
     case ManageObjections = 'sdm_memos.objections.manage';
     case RecordDeductions = 'sdm_memos.deductions.record';
 
@@ -50,6 +51,7 @@ enum UserPermission: string
             self::ManageContracts => 'Manage service contracts',
             self::AssessMemos => 'Assess SDM memos',
             self::ManagePenaltyLetters => 'Manage penalty letters',
+            self::ManageRecallLetters => 'Manage recall letters',
             self::ManageObjections => 'Manage objections',
             self::RecordDeductions => 'Record deductions',
         };

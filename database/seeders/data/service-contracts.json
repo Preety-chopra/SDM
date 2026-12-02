@@ -4,8 +4,8 @@
     "contractors": [
         {
             "name": "NCES (Nuvision Commercial & Escort Services)",
-            "code": null,
-            "address": null,
+            "code": "NCES",
+            "address": "Ashirwad Sadan,Mehli\nShimla, HP",
             "is_active": true
         },
         {

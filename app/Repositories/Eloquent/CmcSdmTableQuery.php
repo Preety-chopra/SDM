@@ -34,29 +34,41 @@ final class CmcSdmTableQuery
 
     public static function forLiveMemos(Builder $query): Builder
     {
+        return self::withLiveMemoHistory($query)
+            ->with(['deficiencies:id,memo_id,type', 'latestAssessment']);
+    }
+
+    public static function withLiveMemoHistory(Builder $query, bool $countFinalWarnings = false): Builder
+    {
         // Submission is when a live SDM is raised. Creation is the fallback for legacy rows.
         $raisedAt = 'COALESCE(service_deficiency_memos.submitted_at, service_deficiency_memos.created_at)';
         $priorRaisedAt = 'COALESCE(prior_memos.submitted_at, prior_memos.created_at)';
-        $live = self::priorAwardedPoints($query, 'service_deficiency_memos')
+        $live = self::priorAwardedAssessments($query, 'service_deficiency_memos')
             ->whereRaw("({$priorRaisedAt}, prior_memos.id) < ({$raisedAt}, service_deficiency_memos.id)");
-        $historical = self::priorImportedPoints($query, 'service_deficiency_memos')
+        $historical = self::priorImportedRecords($query, 'service_deficiency_memos')
             ->whereRaw("prior_imports.incident_date < DATE({$raisedAt})");
 
-        return self::withCumulativePoints($query, $live, $historical)
-            ->with(['deficiencies:id,memo_id,type', 'latestAssessment']);
+        if ($countFinalWarnings) {
+            $query->addSelect([
+                'live_final_warnings' => (clone $live)->where('awarded.staff_action', 'final_warning')->selectRaw('COUNT(*)'),
+                'imported_final_warnings' => (clone $historical)->whereRaw('LOWER(TRIM(prior_imports.recommended_action)) = ?', ['final warning'])->selectRaw('COUNT(*)'),
+            ]);
+        }
+
+        return self::withCumulativePoints($query, $live, $historical);
     }
 
     public static function forImportedMemos(Builder $query): Builder
     {
-        $live = self::priorAwardedPoints($query, 'historical_sdms')
+        $live = self::priorAwardedAssessments($query, 'historical_sdms')
             ->whereRaw('DATE(COALESCE(prior_memos.submitted_at, prior_memos.created_at)) < historical_sdms.incident_date');
-        $historical = self::priorImportedPoints($query, 'historical_sdms')
+        $historical = self::priorImportedRecords($query, 'historical_sdms')
             ->whereRaw('(prior_imports.incident_date, prior_imports.id) < (historical_sdms.incident_date, historical_sdms.id)');
 
         return self::withCumulativePoints($query, $live, $historical);
     }
 
-    private static function priorAwardedPoints(Builder $query, string $table): QueryBuilder
+    private static function priorAwardedAssessments(Builder $query, string $table): QueryBuilder
     {
         return $query->getConnection()->table('service_deficiency_memos as prior_memos')
             ->join('memo_assessments as awarded', 'awarded.memo_id', '=', 'prior_memos.id')
@@ -69,20 +81,21 @@ final class CmcSdmTableQuery
                 ->from('memo_assessments')
                 ->selectRaw('MAX(version)')
                 ->whereColumn('memo_id', 'prior_memos.id')
-                ->where('status', 'approved'))
-            ->selectRaw('SUM(awarded.negative_points)');
+                ->where('status', 'approved'));
     }
 
-    private static function priorImportedPoints(Builder $query, string $table): QueryBuilder
+    private static function priorImportedRecords(Builder $query, string $table): QueryBuilder
     {
         return $query->getConnection()->table('historical_sdms as prior_imports')
             ->whereColumn('prior_imports.contractor_id', $table.'.contractor_id')
-            ->whereColumn('prior_imports.employee_number', $table.'.employee_number')
-            ->selectRaw('SUM(prior_imports.negative_points)');
+            ->whereColumn('prior_imports.employee_number', $table.'.employee_number');
     }
 
     private static function withCumulativePoints(Builder $query, QueryBuilder $live, QueryBuilder $historical): Builder
     {
+        $live->selectRaw('SUM(awarded.negative_points)');
+        $historical->selectRaw('SUM(prior_imports.negative_points)');
+
         return $query->selectRaw(
             "COALESCE(({$live->toSql()}), 0) + COALESCE(({$historical->toSql()}), 0) AS cumulative_negative_points",
             [...$live->getBindings(), ...$historical->getBindings()],

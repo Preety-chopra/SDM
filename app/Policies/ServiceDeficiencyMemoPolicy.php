@@ -32,6 +32,13 @@ class ServiceDeficiencyMemoPolicy
         return $user->can(UserPermission::CreateMemos->value);
     }
 
+    public function markVisibleMemosUrgent(User $user): bool
+    {
+        return $user->is_enabled
+            && $user->hasRole(UserRole::StationManager->value)
+            && $user->can(UserPermission::ActOnRoutedMemos->value);
+    }
+
     public function bulkAmCmcAction(User $user): bool
     {
         return $user->is_enabled
@@ -111,6 +118,14 @@ class ServiceDeficiencyMemoPolicy
             && ($memo->status === MemoStatus::Draft
                 || (($user->isStationController() || $user->station_id !== null)
                     && $this->isEditableSubmittedMemo($memo)));
+    }
+
+    public function updateRemarks(User $user, ServiceDeficiencyMemo $memo): bool
+    {
+        return $user->is_enabled
+            && $user->hasRole(UserRole::StationManager->value)
+            && $this->update($user, $memo)
+            && $this->view($user, $memo);
     }
 
     public function submit(User $user, ServiceDeficiencyMemo $memo): bool

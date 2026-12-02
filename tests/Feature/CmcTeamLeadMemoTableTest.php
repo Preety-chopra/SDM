@@ -14,6 +14,7 @@ use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class CmcTeamLeadMemoTableTest extends TestCase
@@ -150,6 +151,48 @@ class CmcTeamLeadMemoTableTest extends TestCase
         $this->actingAs($firstStaff)->from(route('sdm-memos.index'))
             ->get(route('sdm-memos.index', ['category' => 'pending_cmc_staff_assignment']))
             ->assertRedirect(route('sdm-memos.index'))
+            ->assertSessionHasErrors('category');
+    }
+
+    #[TestWith(['/sdm-memos'])]
+    #[TestWith(['/sdm-memos?category=pending_cmc_staff_assignment'])]
+    #[TestWith(['/sdm-memos?category=received_from_lines&received_tab=pending'])]
+    public function test_assigning_staff_from_a_memo_returns_to_the_pending_sdms_page(string $origin): void
+    {
+        $cmcSm = $this->user(UserRole::CmcTeamLead, 'ASSIGN-SM');
+        $staff = $this->user(UserRole::CmcStaff, 'ASSIGN-STAFF');
+        $memo = $this->memoAtStage('ASSIGN-RETURN', $cmcSm, WorkflowStepType::CmcAssignment);
+        $memo->update(['created_by' => User::factory()->create()->id]);
+        $remaining = $this->memoAtStage('ASSIGN-REMAINING', $cmcSm, WorkflowStepType::CmcAssignment);
+        $otherCmcSm = $this->user(UserRole::CmcTeamLead, 'ASSIGN-OTHER-SM');
+        $other = $this->memoAtStage('ASSIGN-OTHER', $otherCmcSm, WorkflowStepType::CmcAssignment);
+        $pending = route('sdm-memos.index', ['category' => 'received_from_lines', 'received_tab' => 'pending']);
+        $detail = route('sdm-memos.show', $memo);
+
+        $this->actingAs($cmcSm)->get($origin)->assertOk()->assertSee($memo->serial_number);
+        $this->from(url($origin))->get($detail)->assertOk()->assertSee('Assign for scrutiny');
+
+        $this->from($detail)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'assign',
+            'cmc_staff_id' => $staff->id,
+        ])->assertSessionHasNoErrors()->assertRedirect($pending);
+
+        $this->assertSame($staff->id, $memo->fresh()->cmc_staff_id);
+        $this->get($pending)
+            ->assertOk()
+            ->assertSee($remaining->serial_number)
+            ->assertDontSee($memo->serial_number)
+            ->assertDontSee($other->serial_number);
+    }
+
+    public function test_cmc_staff_cannot_open_the_pending_sdms_page_for_cmc_team_leads(): void
+    {
+        $staff = $this->user(UserRole::CmcStaff, 'ASSIGN-STAFF');
+        $index = route('sdm-memos.index');
+
+        $this->actingAs($staff)->from($index)
+            ->get(route('sdm-memos.index', ['category' => 'received_from_lines', 'received_tab' => 'pending']))
+            ->assertRedirect($index)
             ->assertSessionHasErrors('category');
     }
 

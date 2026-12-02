@@ -1,5 +1,5 @@
 <x-app-layout :title="'SDM'">
-    <x-slot name="header">
+    {{-- <x-slot name="header">
         <div>
             <h2 class="text-xl font-semibold text-gray-900 dark:text-white">SDM</h2>
             @if($memo->submitted_at && filled($memo->serial_number))
@@ -7,17 +7,125 @@
             @endif
             <p class="text-sm text-gray-500">{{ $memo->service_type->code() }} · {{ $memo->cancellationLabel() ?? str($memo->status->value)->headline() }}</p>
         </div>
+    </x-slot> --}}
+    <x-slot name="header">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <div class="flex flex-wrap items-center gap-3">
+                    <h2 class="text-xl font-semibold text-gray-900 dark:text-white">SDM</h2>
+                    <x-memo-priority :memo="$memo" />
+                </div>
+                @if($memo->submitted_at && filled($memo->serial_number))
+                    <p class="text-sm font-semibold text-gray-700 dark:text-gray-200">SDM Serial Number: {{ $memo->serial_number }}</p>
+                @endif
+                <p class="text-sm text-gray-500">{{ $memo->service_type->code() }} · {{ $memo->cancellationLabel() ?? str($memo->status->value)->headline() }}</p>
+            </div>
+
+            @if($memo->workflow_version >= 2)
+                <button
+                    type="button"
+                    x-data
+                    x-on:click="$dispatch('open-modal', 'case-timeline-modal-{{ $memo->id }}')"
+                    class="inline-flex items-center gap-2 rounded-lg border border-emerald-700 bg-white px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-gray-800 dark:text-emerald-300 dark:hover:bg-emerald-950"
+                >
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm.75-13a.75.75 0 0 0-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 0 0 0-1.5h-3.25V5Z" clip-rule="evenodd" />
+                    </svg>
+                    Case timeline
+                </button>
+            @endif
+        </div>
     </x-slot>
+
+
     <div class="py-10">
         @php
             $isStationManagerViewer = auth()->user()->hasRole(\App\Enums\UserRole::StationManager->value);
         @endphp
         <div class="mx-auto flex max-w-5xl flex-col gap-6 px-4 sm:px-6 lg:px-8">
-            @can('viewEmployeeHistory', \App\Models\ServiceDeficiencyMemo::class)
+            {{-- @can('viewEmployeeHistory', \App\Models\ServiceDeficiencyMemo::class)
                 <div class="flex justify-end">
                     <a href="{{ route('sdm-memos.employee-history', $memo) }}" class="rounded-lg border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-300 dark:hover:bg-emerald-950">View employee history</a>
                 </div>
-            @endcan
+            @endcan --}}
+            @php
+                $canViewHistory = auth()->user()->can('viewEmployeeHistory', \App\Models\ServiceDeficiencyMemo::class);
+                $hasCmcStaffBox = ! empty($showCmcStaffDetails) && $memo->status !== \App\Enums\MemoStatus::Cancelled;
+                $canReassignCmcStaff = auth()->user()->can('assignCmcStaff', $memo);
+            @endphp
+
+            @if($canViewHistory || $hasCmcStaffBox)
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        @if($hasCmcStaffBox)
+                            @if($canReassignCmcStaff)
+                                <button
+                                    type="button"
+                                    x-data
+                                    @click="$dispatch('open-reassign-cmc-modal')"
+                                    title="Click to reassign CMC staff"
+                                    class="group flex items-center gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-left text-sm shadow-sm transition hover:border-indigo-400 hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-indigo-800 dark:bg-indigo-950/60 dark:hover:border-indigo-600 dark:hover:bg-indigo-900/70"
+                                >
+                                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white dark:bg-indigo-500">
+                                        <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                            <path d="M10 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.465 14.493a1.23 1.23 0 0 0 .41 1.412A9.957 9.957 0 0 0 10 18c2.31 0 4.438-.784 6.131-2.1.43-.333.604-.903.408-1.41a7.002 7.002 0 0 0-13.074.003Z" />
+                                        </svg>
+                                    </span>
+
+                                    <span class="flex flex-wrap items-baseline gap-x-1.5">
+                                        <span class="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+                                            <strong>CMC Staff : </strong>
+                                        </span>
+                                        <span class="font-bold text-indigo-950 dark:text-white">
+                                            {{ $memo->cmcStaff?->name ?? 'Not assigned yet' }}
+                                        </span>
+                                        @if($memo->cmcStaff?->employee_number)
+                                            <span class="text-xs font-medium text-indigo-600 dark:text-indigo-300">
+                                                ({{ $memo->cmcStaff->employee_number }})
+                                            </span>
+                                        @endif
+                                    </span>
+
+                                    <span class="ml-1 inline-flex items-center gap-1 rounded-md bg-indigo-600/10 px-2 py-0.5 text-xs font-semibold text-indigo-700 group-hover:bg-indigo-600 group-hover:text-white dark:bg-indigo-400/10 dark:text-indigo-300 dark:group-hover:bg-indigo-500 dark:group-hover:text-white">
+                                        Reassign
+                                    </span>
+                                </button>
+                            @else
+                                <div class="flex items-center gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-sm shadow-sm dark:border-indigo-800 dark:bg-indigo-950/60">
+                                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white dark:bg-indigo-500">
+                                        <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                            <path d="M10 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.465 14.493a1.23 1.23 0 0 0 .41 1.412A9.957 9.957 0 0 0 10 18c2.31 0 4.438-.784 6.131-2.1.43-.333.604-.903.408-1.41a7.002 7.002 0 0 0-13.074.003Z" />
+                                        </svg>
+                                    </span>
+
+                                    <div class="flex flex-wrap items-baseline gap-x-1.5">
+                                        <span class="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+                                            CMC Staff:
+                                        </span>
+                                        <span class="font-bold text-indigo-950 dark:text-white">
+                                            {{ $memo->cmcStaff?->name ?? 'Not assigned yet' }}
+                                        </span>
+                                        @if($memo->cmcStaff?->employee_number)
+                                            <span class="text-xs font-medium text-indigo-600 dark:text-indigo-300">
+                                                ({{ $memo->cmcStaff->employee_number }})
+                                            </span>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endif
+                        @endif
+                    </div>
+
+                    <div>
+                        @if($canViewHistory)
+                            <a href="{{ route('sdm-memos.employee-history', $memo) }}" class="inline-block rounded-lg border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-300 dark:hover:bg-emerald-950">
+                                View employee history
+                            </a>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
             @if($memo->cancellationLabel())
                 <div class="rounded-lg border border-rose-200 bg-rose-50 p-4 font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{{ $memo->cancellationLabel() }}</div>
             @endif
@@ -92,7 +200,6 @@
                         'Incident time (IST)'=>filled($memo->incident_time) ? substr($memo->incident_time, 0, 5) : null,
                         'Outsourced Staff Name'=>$memo->staff_name,
                         'Employee number'=>$memo->employee_number,
-                        'Remarks'=>$memo->station_record_brief_remarks,
                         // 'Staff mobile'=>$memo->staffAcknowledgement?->mobile_number,
                         'Created by'=>$memo->creator->name,
                         'Submitted At'=>$memo->submitted_at?->format('d-m-Y H:i')
@@ -100,7 +207,32 @@
                         <div>
                             <dt class="text-xs font-semibold uppercase text-gray-500">{{ $label }}</dt>
                             <dd class="mt-1 whitespace-pre-wrap break-words text-gray-900 dark:text-white">{{ filled($value) ? $value : '—' }}</dd>
-                        </div>@endforeach</dl>
+                        </div>
+                    @endforeach
+                </dl>
+                @can('updateRemarks', $memo)
+                    @php
+                        $remarks = old('station_record_brief_remarks', $memo->station_record_brief_remarks);
+                        $remarksRequired = $memo->requiresStationRecordRemarks();
+                    @endphp
+                    <form method="POST" action="{{ route('sdm-memos.remarks.update', $memo) }}" class="mt-5 flex flex-col items-start gap-2">
+                        @csrf
+                        @method('PATCH')
+                        <x-input-label for="station_record_brief_remarks" value="Station record remarks" :required="$remarksRequired" />
+                        <textarea id="station_record_brief_remarks" name="station_record_brief_remarks" rows="3" maxlength="5000"
+                            @required($remarksRequired)
+                            @error('station_record_brief_remarks') aria-invalid="true" aria-describedby="station_record_remarks_error" @enderror
+                            class="block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                        >{{ is_array($remarks) ? $memo->station_record_brief_remarks : $remarks }}</textarea>
+                        <x-input-error id="station_record_remarks_error" :messages="$errors->get('station_record_brief_remarks')" />
+                        <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">Save remarks</button>
+                    </form>
+                @else
+                    <dl class="mt-5">
+                        <dt class="text-xs font-semibold uppercase text-gray-500">Remarks</dt>
+                        <dd class="mt-1 whitespace-pre-wrap break-words text-gray-900 dark:text-white">{{ filled($memo->station_record_brief_remarks) ? $memo->station_record_brief_remarks : '—' }}</dd>
+                    </dl>
+                @endcan
             </section>
             @if($memo->staffAcknowledgement?->proof_path)
                 <a href="{{ route('sdm-memos.staff-signature.download', $memo) }}" class="text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400">View private staff signature proof</a>

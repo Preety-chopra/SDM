@@ -74,6 +74,39 @@ class UrgentServiceDeficiencyMemoTest extends TestCase
             ->assertDontSee('&quot;name&quot;:&quot;is_urgent&quot;', false);
     }
 
+    public function test_station_manager_can_quickly_mark_their_own_draft_as_urgent(): void
+    {
+        [$manager, $station] = $this->stationController();
+        $manager->syncRoles([UserRole::StationManager->value]);
+        $this->actingAs($manager)
+            ->withSession(['auth.station_id' => $station->id])
+            ->post(route('sdm-memos.store'), ['service_type' => SdmType::Cfs->value])
+            ->assertRedirect();
+        $draft = ServiceDeficiencyMemo::query()->whereBelongsTo($manager, 'creator')->sole();
+        $action = route('sdm-memos.mark-urgent', $draft);
+
+        $this->get(route('sdm-memos.index', ['status' => 'drafts_own']))->assertOk()->assertSee($action, false);
+        $this->get(route('sdm-memos.show', $draft))->assertOk()->assertSee($action, false);
+        $this->patch($action)->assertRedirect();
+        $this->assertTrue($draft->refresh()->is_urgent);
+        $this->assertSame(MemoStatus::Draft, $draft->status);
+    }
+
+    public function test_other_roles_cannot_quickly_mark_a_visible_sdm_as_urgent(): void
+    {
+        [$controller, $station] = $this->stationController();
+        $memo = $this->urgentMemo($controller, $station);
+        $memo->update(['is_urgent' => false]);
+        $lineManager = User::factory()->create();
+        $lineManager->assignRole(UserRole::AssistantManager->value);
+
+        $this->actingAs($lineManager)->get(route('sdm-memos.show', $memo))
+            ->assertOk()->assertDontSeeText('Mark as urgent');
+        $this->patch(route('sdm-memos.mark-urgent', $memo))->assertForbidden();
+        $this->assertFalse($memo->refresh()->is_urgent);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.marked_urgent']);
+    }
+
     public function test_station_controller_edit_form_hides_the_urgent_option(): void
     {
         [$controller, $station] = $this->stationController();

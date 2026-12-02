@@ -36,7 +36,14 @@ class AftCashCheckWorkflowRequest extends FormRequest
             'reviews.*.entry_id' => ['required', 'integer', 'distinct', Rule::exists('aft_cash_check_entries', 'id')->where('report_id', $report->id)],
             'reviews.*.remarks' => ['nullable', 'string', 'max:5000'],
             'reviews.*.cumulative_negative_points' => ['required', 'integer', 'between:0,1000000000'],
-            'reviews.*.penalty_amount' => ['required', ...SaveAftCashCheckReportRequest::amountRules()],
+            'reviews.*.penalty_amount' => ['required', ...SaveAftCashCheckReportRequest::amountRules(), 'multiple_of:1'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'reviews.*.penalty_amount.multiple_of' => 'Enter the penalty amount in whole rupees.',
         ];
     }
 }

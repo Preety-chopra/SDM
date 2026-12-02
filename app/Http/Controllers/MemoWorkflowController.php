@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AmCmcMemoCategory;
+use App\Enums\AmCmcReceivedSdmTab;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStepType;
 use App\Http\Requests\BulkCmcMemoActionRequest;
@@ -21,7 +22,23 @@ class MemoWorkflowController extends Controller
     public function store(StoreMemoWorkflowActionRequest $request, ServiceDeficiencyMemo $sdmMemo): RedirectResponse
     {
         $data = $request->validated();
+        $forwardingToCmcTeamLead = $data['action'] === 'forward'
+            && $sdmMemo->workflow_version >= 2
+            && $sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::AmCmcToScrutiny;
+
         $this->workflow->act($sdmMemo, $request->user(), $data);
+
+        if ($forwardingToCmcTeamLead) {
+            return redirect()->route('sdm-memos.index', ['category' => AmCmcMemoCategory::ReceivedFromLines->value])
+                ->with('status', 'SDM workflow updated.');
+        }
+
+        if ($data['action'] === 'assign' && $request->user()->hasRole(UserRole::CmcTeamLead->value)) {
+            return redirect()->route('sdm-memos.index', [
+                'category' => AmCmcMemoCategory::ReceivedFromLines->value,
+                'received_tab' => AmCmcReceivedSdmTab::Pending->value,
+            ])->with('status', 'SDM workflow updated.');
+        }
 
         if ($data['action'] === 'return_to_line') {
             return redirect()->route('sdm-memos.show', $sdmMemo)->with('status', 'SDM reverted to AM/Manager (Line).');

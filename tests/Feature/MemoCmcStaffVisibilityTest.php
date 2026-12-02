@@ -63,7 +63,7 @@ class MemoCmcStaffVisibilityTest extends TestCase
             $this->actingAs($this->user($role))
                 ->get(route('sdm-memos.show', $memo))
                 ->assertOk()
-                ->assertSee('Memo CMC Staff')
+                ->assertSee('CMC Staff')
                 ->assertSee($assignedCmcStaff->name);
         }
 
@@ -76,14 +76,14 @@ class MemoCmcStaffVisibilityTest extends TestCase
             $this->actingAs($viewer)
                 ->get(route('sdm-memos.show', $memo))
                 ->assertOk()
-                ->assertDontSee('Memo CMC Staff')
+                ->assertViewHas('showCmcStaffDetails', false)
                 ->assertDontSee($assignedCmcStaff->name);
         }
 
         $this->actingAs($creator)
             ->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertDontSee('Memo CMC Staff')
+            ->assertViewHas('showCmcStaffDetails', false)
             ->assertDontSee($assignedCmcStaff->name);
     }
 

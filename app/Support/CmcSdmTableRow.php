@@ -66,7 +66,7 @@ final class CmcSdmTableRow
 
     private static function formatPenalty(?string $amount): ?string
     {
-        return $amount === null ? null : '₹'.number_format((float) $amount, 2);
+        return $amount === null ? null : '₹'.WholeRupees::format($amount);
     }
 
     private static function formatPoints(int|float|string|null $points): ?string

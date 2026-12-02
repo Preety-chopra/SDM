@@ -7,9 +7,12 @@ use App\Http\Requests\EmployeeHistoryRequest;
 use App\Models\ServiceDeficiencyMemo;
 use App\Services\EmployeeHistoryService;
 use App\Services\MasterDataService;
+use App\Support\EmployeeHistoryWorkbook;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EmployeeHistoryController extends Controller
 {
@@ -17,12 +20,40 @@ class EmployeeHistoryController extends Controller
 
     public function index(EmployeeHistoryRequest $request): View
     {
+        $filters = $request->safe()->only(['contractor_id', 'employee_number']);
+        $report = $request->filled('contractor_id')
+            ? $this->history->workingRecord((int) $filters['contractor_id'], $filters['employee_number'])
+            : null;
+
+        return view('employee-history.index', [
+            'filters' => $filters, 'report' => $report,
+            'records' => $report?->paginate($request->integer('page', 1), ['path' => $request->url(), 'query' => $filters]),
+            'contractors' => $this->masterData->contractors(), 'memo' => null, 'memos' => null,
+        ]);
+    }
+
+    public function download(EmployeeHistoryRequest $request, EmployeeHistoryWorkbook $workbook): StreamedResponse
+    {
+        $number = $request->validated('employee_number');
+        $report = $this->history->reportForExport($request->integer('contractor_id'), $number, $request->user());
+        abort_if($report === null, 404);
+        $filename = Str::slug($number);
+
+        return response()->streamDownload(
+            fn () => $workbook->write($report, 'php://output'),
+            ($filename === '' ? 'employee-history' : 'employee-history-'.$filename).'.xlsx',
+            ['Content-Type' => EmployeeHistoryWorkbook::MIME, 'Cache-Control' => 'private, no-store'],
+        );
+    }
+
+    public function assessments(EmployeeHistoryRequest $request): View
+    {
         return view('employee-history.index', [
             ...$this->history->search(
                 $request->safe()->only(['contractor_id', 'employee_number']),
                 highlightStaffProposal: $request->user()->hasAnyRole(UserRole::cmcReviewers()),
             ),
-            'contractors' => $this->masterData->contractors(activeOnly: true),
+            'contractors' => $this->masterData->contractors(),
             'memo' => null,
         ]);
     }

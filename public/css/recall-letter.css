@@ -1,0 +1,50 @@
+/* Layout shared by the on-screen letter and the standalone A4 print view. */
+.recall-letter {
+    box-sizing: border-box;
+    width: 184.6mm;
+    margin: 0 auto;
+    color: #111;
+    background: white;
+    font: 10.5pt/1.23 Arial, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.recall-letter p { margin: 0; }
+.recall-reference { display: flex; justify-content: space-between; gap: 1em; margin-bottom: 9pt; }
+.recall-reference p:last-child { flex-shrink: 0; }
+.recall-lines { white-space: pre-line; }
+.recall-subject { margin: 11pt 0; font-weight: bold; }
+.recall-letter .recall-prose { margin: 6pt 0; text-align: justify; }
+.recall-letter table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 9pt 0 4pt; }
+.recall-letter thead { display: table-header-group; }
+.recall-letter th, .recall-letter td {
+    border: 0.65pt solid #222;
+    padding: 3pt 2pt;
+    font-size: 9pt;
+    text-align: center;
+    vertical-align: middle;
+}
+.recall-letter td { height: 38pt; }
+.recall-letter tr { break-inside: avoid; }
+.recall-letter .recall-signature { padding-top: 28pt; font-weight: bold; text-align: right; break-inside: avoid; }
+.recall-copy { margin-top: 6pt; }
+.recall-copy strong { break-after: avoid; }
+.recall-col-5 { width: 5%; }
+.recall-col-10 { width: 10%; }
+.recall-col-11 { width: 11%; }
+.recall-col-13 { width: 13%; }
+.recall-col-14 { width: 14%; }
+.recall-col-20 { width: 20%; }
+
+.recall-print { margin: 0; background: #eee; }
+.recall-print .recall-letter { padding: 2.4in 0.5in 1.2in; width: 210mm; min-height: 297mm; }
+.recall-print-actions { margin: 1rem auto; display: flex; gap: 1.5rem; align-items: center; justify-content: center; font: 1rem Arial, sans-serif; }
+.recall-print-actions button { padding: 0.5em 1em; cursor: pointer; }
+
+@media print {
+    @page { size: A4 portrait; margin: 0.5in 0.5in 1.2in; }
+    @page :first { margin-top: 2.4in; }
+    .recall-print { background: white; }
+    .recall-print-actions { display: none; }
+    .recall-print .recall-letter { width: 100%; min-height: 0; padding: 0; }
+}

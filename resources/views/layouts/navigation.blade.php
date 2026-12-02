@@ -69,6 +69,13 @@
             </a>
         @endcan
 
+        @can(\App\Enums\UserPermission::ManageRecallLetters->value)
+            <a href="{{ route('recall-letters.index') }}" title="Recall letters" class="{{ $baseClasses }} {{ request()->routeIs('recall-letters.*') ? $activeClasses : $idleClasses }}">
+                <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 6h18v13H3z M3 6l9 7 9-7"/></svg>
+                <span x-show="! collapsed || mobileOpen">Recall letters</span>
+            </a>
+        @endcan
+
         @can('viewEmployeeHistory', \App\Models\ServiceDeficiencyMemo::class)
             <a href="{{ route('employee-history.index') }}" title="Employee history" class="{{ $baseClasses }} {{ request()->routeIs('employee-history.*') || request()->routeIs('sdm-memos.employee-history') ? $activeClasses : $idleClasses }}">
                 <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 11a9 9 0 1 1 3 7M3 4v7h7m2-4v5l3 2" /></svg>

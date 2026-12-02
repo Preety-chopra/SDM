@@ -94,6 +94,12 @@ class ServiceDeficiencyMemo extends Model
         return $this->hasOne(MemoAssessment::class, 'memo_id')->latestOfMany('version');
     }
 
+    public function latestApprovedAssessment(): HasOne
+    {
+        return $this->hasOne(MemoAssessment::class, 'memo_id')
+            ->ofMany(['version' => 'max'], fn (Builder $query) => $query->where('status', 'approved'));
+    }
+
     public function staffAcknowledgement(): HasOne
     {
         return $this->hasOne(MemoStaffAcknowledgement::class, 'memo_id');
@@ -143,6 +149,12 @@ class ServiceDeficiencyMemo extends Model
     {
         return $this->service_type === SdmType::Ticketing
             && $this->deficiencies->contains('type', DeficiencyType::PersonalCashOrMalpractice);
+    }
+
+    public function requiresStationRecordRemarks(): bool
+    {
+        return $this->status !== MemoStatus::Draft
+            && $this->deficiencies->contains('type', DeficiencyType::Other);
     }
 
     /** @return Collection<string, string> */

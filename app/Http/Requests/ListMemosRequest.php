@@ -65,6 +65,10 @@ class ListMemosRequest extends FormRequest
 
     public function category(): ?string
     {
+        if ($this->isCmcTeamLeadPendingAssignmentLink()) {
+            return CmcTeamLeadMemoCategory::PendingStaffAssignment->value;
+        }
+
         return $this->validated('category');
     }
 
@@ -109,6 +113,16 @@ class ListMemosRequest extends FormRequest
         return $this->user()?->hasRole(UserRole::StationManager->value) ?? false;
     }
 
+    private function isCmcTeamLeadPendingAssignmentLink(): bool
+    {
+        $user = $this->user();
+
+        return $this->query('category') === AmCmcMemoCategory::ReceivedFromLines->value
+            && $this->query('received_tab') === AmCmcReceivedSdmTab::Pending->value
+            && $user?->hasRole(UserRole::CmcTeamLead->value)
+            && ! $user->hasRole(UserRole::ManagerOperations->value);
+    }
+
     /** @return list<string> */
     private function allowedCategories(): array
     {
@@ -120,6 +134,10 @@ class ListMemosRequest extends FormRequest
 
         if ($this->user()?->hasRole(UserRole::CmcTeamLead->value)) {
             $categories = [...$categories, ...array_column(CmcTeamLeadMemoCategory::cases(), 'value'), AmCmcMemoCategory::ApprovedByDgmCmc->value];
+
+            if ($this->isCmcTeamLeadPendingAssignmentLink()) {
+                $categories[] = AmCmcMemoCategory::ReceivedFromLines->value;
+            }
         }
 
         return $categories;

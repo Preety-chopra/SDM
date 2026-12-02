@@ -1,6 +1,5 @@
 @php
     $currentStep = $memo->currentWorkflowStep;
-    $hasWorkflowRemarks = $timelineSteps->contains(fn ($step) => filled($step->remarks));
     $assignmentStage = $currentStep?->stage === \App\Enums\WorkflowStepType::CmcAssignment;
     $lineReviewStage = $currentStep?->stage === \App\Enums\WorkflowStepType::LineReview;
     $assessmentStage = in_array($currentStep?->stage, [\App\Enums\WorkflowStepType::LineReview, \App\Enums\WorkflowStepType::CmcAssessment], true);
@@ -11,8 +10,6 @@
     $latestAssessment = $memo->assessments->last();
     $approvedAssessment = $memo->assessments->last(fn ($assessment) => $assessment->status === 'approved');
     $approvedTotal = $approvedAssessment?->proposed_total;
-    $deductionAmount = (float) ($memo->deduction?->amount ?? $approvedTotal);
-    $deductionPrecision = $deductionAmount === floor($deductionAmount) ? 0 : 2;
     $wholeAmountInput = fn ($amount) => $amount === null ? null : number_format((float) $amount, 0, '.', '');
     $oldAssessmentItems = old('items');
     $prefillAssessmentItems = match (true) {
@@ -80,20 +77,71 @@
                 @endphp
                 <article class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
                     <div class="flex flex-wrap justify-between gap-2"><p class="font-semibold">{{ $reviewLabel }}</p><span class="text-sm font-semibold {{ $assessment->cap_warning ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300' }}">₹{{ number_format((float) $assessment->proposed_total) }} · {{ str($assessment->status)->headline() }}</span></div>
-                    <div class="mt-3 overflow-x-auto"><table class="min-w-full text-sm"><thead class="text-left text-xs uppercase text-gray-500"><tr><th class="py-2 pr-4">Clause</th><th class="py-2 pr-4">Calculation</th><th class="py-2 text-right">Proposed</th></tr></thead><tbody>@foreach($assessment->items as $item)<tr class="border-t border-gray-100 dark:border-gray-700"><td class="py-2 pr-4">{{ $item->clause_serial_number }}. {{ $item->clause_description }}@if(filled($item->justification))<p class="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-gray-300">{{ $item->justification }}</p>@endif</td><td class="py-2 pr-4">{{ $item->calculation_type->label() }}@if($item->suggested_amount !== null)<br><span class="text-xs text-gray-500">Calculated ₹{{ number_format((float) $item->suggested_amount) }}</span>@endif</td><td class="py-2 text-right font-semibold">₹{{ number_format((float) $item->proposed_amount) }}</td></tr>@endforeach</tbody></table></div>
-                    @if($assessment->negative_points !== null)<p class="mt-3 text-sm"><strong>{{ $assessment->negative_points }} negative points</strong> · {{ str($assessment->staff_action)->headline() }}</p>@endif
+                    <div class="mt-3 overflow-x-auto">
+                        <table class="min-w-full text-sm">
+                            <thead class="text-left text-xs uppercase text-gray-500">
+                                <tr>
+                                    <th class="py-2 pr-4">Clause</th>
+                                    <th class="py-2 pr-4">Calculation</th>
+                                    <th class="py-2 text-right">Proposed</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($assessment->items as $item)
+                                    <tr class="border-t border-gray-100 dark:border-gray-700">
+                                        <td class="py-2 pr-4">{{ $item->clause_serial_number }}. {{ $item->clause_description }}
+                                            @if(filled($item->justification))
+                                                <p class="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-gray-300">{{ $item->justification }}</p>
+                                            @endif
+                                        </td>
+                                        <td class="py-2 pr-4">{{ $item->calculation_type->label() }}
+                                            @if($item->suggested_amount !== null)<br>
+                                                <span class="text-xs text-gray-500">Calculated ₹{{ number_format((float) $item->suggested_amount) }}</span>
+                                            @endif
+                                        </td>
+                                        <td class="py-2 text-right font-semibold">₹{{ number_format((float) $item->proposed_amount) }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    {{-- @if($assessment->negative_points !== null)<p class="mt-3 text-sm"><strong>Proposed Negative Point- {{ $assessment->negative_points }}</strong> Proposed Action- {{ str($assessment->staff_action)->headline() }}</p>@endif --}}
+                    @if($assessment->negative_points !== null)
+                        <div class="mt-4 flex flex-wrap gap-3">
+                            <!-- Proposed Negative Points Box -->
+                            <div class="flex flex-col justify-center rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 shadow-sm dark:border-red-900/50 dark:bg-red-950/40">
+                                <span class="text-xs font-medium uppercase tracking-wider text-red-600 dark:text-red-400">
+                                    Proposed Negative Point
+                                </span>
+                                <span class="mt-0.5 text-lg font-bold text-red-900 dark:text-red-100">
+                                    {{ $assessment->negative_points }}
+                                </span>
+                            </div>
+
+                            <!-- Proposed Action Box -->
+                            <div class="flex flex-col justify-center rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 shadow-sm dark:border-amber-900/50 dark:bg-amber-950/40">
+                                <span class="text-xs font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                                    Proposed Action
+                                </span>
+                                <span class="mt-0.5 text-lg font-bold text-amber-900 dark:text-amber-100">
+                                    {{ str($assessment->staff_action)->headline() }}
+                                </span>
+                            </div>
+                        </div>
+                    @endif
+
                     @if($assessment->cap_warning)<p class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">Advisory cap warning: applicable clauses total {{ number_format((float) $assessment->cap_percentage, 3) }}% of the monthly bill. DGM acknowledgement is required.</p>@endif
                     @if($assessment->administrative_review_flag)<p class="mt-2 rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-900 dark:bg-rose-950/50 dark:text-rose-200">Administrative review flagged: the advisory threshold was reached in three consecutive bill months. No automatic termination has been applied.</p>@endif
                 </article>
             @endforeach
         </div>
     @else<p class="mt-4 text-sm text-gray-500">No penalty proposal has been recorded yet.</p>@endif
-    @if($showCmcStaffDetails)
+    {{-- @if($showCmcStaffDetails)
     <div class="mt-5 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
         <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Memo CMC Staff</p>
         <p class="mt-1 font-semibold text-gray-950 dark:text-white">{{ $memo->cmcStaff?->name ?? 'Not assigned yet' }}</p>
         @if($memo->cmcStaff?->employee_number)<p class="text-sm text-gray-500">{{ $memo->cmcStaff->employee_number }}</p>@endif
-        @can('assignCmcStaff', $memo)
+        {{-- @can('assignCmcStaff', $memo)
             <form method="POST" action="{{ route('sdm-memos.cmc-assignment.update', $memo) }}" class="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
                 @csrf
                 @method('PATCH')
@@ -108,110 +156,140 @@
                     <x-input-error :messages="$errors->get('cmc_staff_id')" class="mt-2"/>
                 </div>
                 <button class="rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-700">Reassign staff</button>
-            </form>
+            </form> 
+            @if($showCmcStaffDetails)
+                <div class="mt-5 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Memo CMC Staff</p>
+                    <p class="mt-1 font-semibold text-gray-950 dark:text-white">{{ $memo->cmcStaff?->name ?? 'Not assigned yet' }}</p>
+                    @if($memo->cmcStaff?->employee_number)<p class="text-sm text-gray-500">{{ $memo->cmcStaff->employee_number }}</p>@endif
+                </div>
+            @endif
+
         @endcan
     </div>
-    @endif
+    @endif --}}
 </section>
 @endif
 
 @include('sdm-memos.partials.remarks')
 
-<details data-case-timeline data-default-collapsed="{{ $hasWorkflowRemarks ? 'false' : 'true' }}" @if($hasWorkflowRemarks)open @endif class="group rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5">
-    <summary class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-800">
-        <span class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span class="font-semibold text-gray-900 dark:text-white">Case timeline</span>
-            <span class="text-xs text-gray-500 dark:text-gray-400">Approval levels available to you</span>
-        </span>
-        <span class="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
-            <span class="group-open:hidden">View timeline</span>
-            <span class="hidden group-open:inline">Hide timeline</span>
-            <svg aria-hidden="true" class="h-4 w-4 transition-transform duration-200 group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
-            </svg>
-        </span>
-    </summary>
-    <div class="mt-4 flex flex-col gap-4">
-        <ol class="flex flex-col gap-2 border-l-2 border-gray-200 pl-3 dark:border-gray-700">
-            <li data-timeline-state="created" class="relative rounded-xl border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/35">
-                <div class="flex items-start gap-2.5">
-                    <span class="-ml-[1.42rem] mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white ring-4 ring-white dark:ring-gray-800">
-                        <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.051l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.142Z" clip-rule="evenodd"/></svg>
-                    </span>
-                    <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                            <div class="min-w-0">
-                                <h5 class="text-sm font-semibold leading-5 text-gray-950 dark:text-white">SDM created</h5>
-                                <p class="text-xs leading-5 text-gray-600 dark:text-gray-300">Created by <strong>{{ $memo->creator?->name ?? 'Unknown user' }}</strong>@if($memo->creator?->employee_number) · {{ $memo->creator->employee_number }}@endif</p>
-                            </div>
-                            <span class="shrink-0 rounded-full bg-emerald-200 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100">Created</span>
-                        </div>
-                        <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">{{ $memo->created_at?->format('d-m-Y H:i') }}</p>
-                    </div>
-                </div>
-            </li>
-        </ol>
-        @foreach($timelineSteps->groupBy('round') as $round => $roundSteps)
+
+<x-modal name="case-timeline-modal-{{ $memo->id }}" :show="false" maxWidth="2xl" focusable>
+    <div class="flex max-h-[85vh] flex-col">
+        <!-- Header -->
+        <div class="flex items-start justify-between gap-4 border-b border-gray-200 px-6 py-4 dark:border-gray-700">
             <div>
-                @if(!$loop->first)
-                    <div class="mb-3 flex items-center gap-2"><span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span><h4 class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Reassessment cycle {{ $loop->iteration - 1 }}</h4><span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span></div>
-                @endif
-                <ol class="flex flex-col gap-2 border-l-2 border-gray-200 pl-3 dark:border-gray-700">
-                    @foreach($roundSteps as $step)
-                        @php
-                            $isCurrent = $step->id === $memo->current_workflow_step_id;
-                            $timelineState = $isCurrent ? 'current' : match ($step->decision) {
-                                'forwarded', 'approved' => 'forwarded',
-                                'returned' => 'returned',
-                                'cancelled' => 'cancelled',
-                                default => 'waiting',
-                            };
-                            $tileClasses = match ($timelineState) {
-                                'current' => 'border-amber-400 bg-amber-50 ring-2 ring-amber-100 dark:border-amber-600 dark:bg-amber-950/40 dark:ring-amber-900/40',
-                                'forwarded' => 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/35',
-                                'returned' => 'border-orange-300 bg-orange-50 dark:border-orange-800 dark:bg-orange-950/35',
-                                'cancelled' => 'border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/35',
-                                default => 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900',
-                            };
-                            $statusClasses = match ($timelineState) {
-                                'current' => 'bg-amber-200 text-amber-900 dark:bg-amber-900 dark:text-amber-100',
-                                'forwarded' => 'bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100',
-                                'returned' => 'bg-orange-200 text-orange-900 dark:bg-orange-900 dark:text-orange-100',
-                                'cancelled' => 'bg-rose-200 text-rose-900 dark:bg-rose-900 dark:text-rose-100',
-                                default => 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
-                            };
-                            $statusLabel = $isCurrent ? 'Current approval' : match ($step->decision) {
-                                'forwarded' => 'Forwarded',
-                                'approved' => 'Approved',
-                                'returned' => 'Returned',
-                                'cancelled' => 'Cancelled',
-                                default => 'Waiting',
-                            };
-                        @endphp
-                        <li data-timeline-state="{{ $timelineState }}" class="relative rounded-xl border p-3 {{ $tileClasses }}">
-                            <div class="flex items-start gap-2.5">
-                                <span class="-ml-[1.42rem] mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ring-4 ring-white dark:ring-gray-800 {{ $timelineState === 'forwarded' ? 'bg-emerald-600 text-white' : ($timelineState === 'current' ? 'bg-amber-500 text-white' : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-300') }}">
-                                    @if($timelineState === 'forwarded')<svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.051l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.142Z" clip-rule="evenodd"/></svg>@elseif($timelineState === 'current')<span class="h-2.5 w-2.5 rounded-full bg-white"></span>@else<span class="text-xs font-bold">{{ str_pad((string) $step->sequence, 2, '0', STR_PAD_LEFT) }}</span>@endif
-                                </span>
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                                        <div class="min-w-0">
-                                            <h5 class="text-sm font-semibold leading-5 text-gray-950 dark:text-white">{{ $step->stage->label() }}</h5>
-                                            <p class="text-xs leading-5 text-gray-600 dark:text-gray-300">Assigned to <strong>{{ $step->assigned_name }}</strong>@if($step->assigned_employee_number) · {{ $step->assigned_employee_number }}@endif</p>
-                                        </div>
-                                        <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide {{ $statusClasses }}">{{ $statusLabel }}</span>
-                                    </div>
-                                    @if($step->acted_at)<p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">{{ $statusLabel }} by {{ $step->actor_name }} on {{ $step->acted_at->format('d-m-Y H:i') }}</p>@endif
-                                    @if(filled($step->remarks))<p class="mt-1.5 whitespace-pre-wrap break-words rounded-md bg-white/60 px-2.5 py-1.5 text-xs leading-5 text-gray-700 dark:bg-black/10 dark:text-gray-200">{{ $step->remarks }}</p>@endif
-                                </div>
-                            </div>
-                        </li>
-                    @endforeach
-                </ol>
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Case timeline</h3>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Approval levels available to you</p>
             </div>
-        @endforeach
+            <button
+                type="button"
+                @click="$dispatch('close-modal', 'case-timeline-modal-{{ $memo->id }}')"
+                class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+                aria-label="Close modal"
+            >
+                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Scrollable Body -->
+        <div class="flex flex-col gap-4 overflow-y-auto p-6">
+            <ol class="flex flex-col gap-2 border-l-2 border-gray-200 pl-3 dark:border-gray-700">
+                <li data-timeline-state="created" class="relative rounded-xl border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/35">
+                    <div class="flex items-start gap-2.5">
+                        <span class="-ml-[1.42rem] mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white ring-4 ring-white dark:ring-gray-800">
+                            <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.051l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.142Z" clip-rule="evenodd"/></svg>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                                <div class="min-w-0">
+                                    <h5 class="text-sm font-semibold leading-5 text-gray-950 dark:text-white">SDM created</h5>
+                                    <p class="text-xs leading-5 text-gray-600 dark:text-gray-300">Created by <strong>{{ $memo->creator?->name ?? 'Unknown user' }}</strong>@if($memo->creator?->employee_number) · {{ $memo->creator->employee_number }}@endif</p>
+                                </div>
+                                <span class="shrink-0 rounded-full bg-emerald-200 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100">Created</span>
+                            </div>
+                            <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">{{ $memo->created_at?->format('d-m-Y H:i') }}</p>
+                        </div>
+                    </div>
+                </li>
+            </ol>
+
+            @foreach($timelineSteps->groupBy('round') as $round => $roundSteps)
+                <div>
+                    @if(!$loop->first)
+                        <div class="mb-3 flex items-center gap-2"><span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span><h4 class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Reassessment cycle {{ $loop->iteration - 1 }}</h4><span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span></div>
+                    @endif
+                    <ol class="flex flex-col gap-2 border-l-2 border-gray-200 pl-3 dark:border-gray-700">
+                        @foreach($roundSteps as $step)
+                            @php
+                                $isCurrent = $step->id === $memo->current_workflow_step_id;
+                                $timelineState = $isCurrent ? 'current' : match ($step->decision) {
+                                    'forwarded', 'approved' => 'forwarded',
+                                    'returned' => 'returned',
+                                    'cancelled' => 'cancelled',
+                                    default => 'waiting',
+                                };
+                                $tileClasses = match ($timelineState) {
+                                    'current' => 'border-amber-400 bg-amber-50 ring-2 ring-amber-100 dark:border-amber-600 dark:bg-amber-950/40 dark:ring-amber-900/40',
+                                    'forwarded' => 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/35',
+                                    'returned' => 'border-orange-300 bg-orange-50 dark:border-orange-800 dark:bg-orange-950/35',
+                                    'cancelled' => 'border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/35',
+                                    default => 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900',
+                                };
+                                $statusClasses = match ($timelineState) {
+                                    'current' => 'bg-amber-200 text-amber-900 dark:bg-amber-900 dark:text-amber-100',
+                                    'forwarded' => 'bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100',
+                                    'returned' => 'bg-orange-200 text-orange-900 dark:bg-orange-900 dark:text-orange-100',
+                                    'cancelled' => 'bg-rose-200 text-rose-900 dark:bg-rose-900 dark:text-rose-100',
+                                    default => 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
+                                };
+                                $statusLabel = $isCurrent ? 'Current approval' : match ($step->decision) {
+                                    'forwarded' => 'Forwarded',
+                                    'approved' => 'Approved',
+                                    'returned' => 'Returned',
+                                    'cancelled' => 'Cancelled',
+                                    default => 'Waiting',
+                                };
+                            @endphp
+                            <li data-timeline-state="{{ $timelineState }}" class="relative rounded-xl border p-3 {{ $tileClasses }}">
+                                <div class="flex items-start gap-2.5">
+                                    <span class="-ml-[1.42rem] mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ring-4 ring-white dark:ring-gray-800 {{ $timelineState === 'forwarded' ? 'bg-emerald-600 text-white' : ($timelineState === 'current' ? 'bg-amber-500 text-white' : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-300') }}">
+                                        @if($timelineState === 'forwarded')<svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.051l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.142Z" clip-rule="evenodd"/></svg>@elseif($timelineState === 'current')<span class="h-2.5 w-2.5 rounded-full bg-white"></span>@else<span class="text-xs font-bold">{{ str_pad((string) $step->sequence, 2, '0', STR_PAD_LEFT) }}</span>@endif
+                                    </span>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                                            <div class="min-w-0">
+                                                <h5 class="text-sm font-semibold leading-5 text-gray-950 dark:text-white">{{ $step->stage->label() }}</h5>
+                                                <p class="text-xs leading-5 text-gray-600 dark:text-gray-300">Assigned to <strong>{{ $step->assigned_name }}</strong>@if($step->assigned_employee_number) · {{ $step->assigned_employee_number }}@endif</p>
+                                            </div>
+                                            <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide {{ $statusClasses }}">{{ $statusLabel }}</span>
+                                        </div>
+                                        @if($step->acted_at)<p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">{{ $statusLabel }} by {{ $step->actor_name }} on {{ $step->acted_at->format('d-m-Y H:i') }}</p>@endif
+                                        @if(filled($step->remarks))<p class="mt-1.5 whitespace-pre-wrap break-words rounded-md bg-white/60 px-2.5 py-1.5 text-xs leading-5 text-gray-700 dark:bg-black/10 dark:text-gray-200">{{ $step->remarks }}</p>@endif
+                                    </div>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ol>
+                </div>
+            @endforeach
+        </div>
+
+        <!-- Footer -->
+        <div class="flex justify-end border-t border-gray-200 px-6 py-3 dark:border-gray-700">
+            <button
+                type="button"
+                @click="$dispatch('close-modal', 'case-timeline-modal-{{ $memo->id }}')"
+                class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-700"
+            >
+                Close
+            </button>
+        </div>
     </div>
-</details>
+</x-modal>
+
 
 
 @can('act', $memo)
@@ -300,6 +378,18 @@
                             class="self-start rounded-lg border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:border-emerald-500 dark:text-emerald-200 dark:hover:bg-emerald-900/50 dark:focus:ring-offset-emerald-950"
                         >{{ $cmcStage ? 'Add more deficiencies' : 'Add more deficiency' }}</button>
                     @endif
+                    @if($staffAssessmentTotals !== null)
+                        <dl aria-label="Employee history before this SDM" class="grid gap-3 sm:grid-cols-2">
+                            <div class="rounded-xl border border-l-4 border-indigo-200 border-l-indigo-600 bg-white px-4 py-3 shadow-sm dark:border-indigo-900 dark:border-l-indigo-400 dark:bg-gray-900">
+                                <dt class="text-sm font-semibold text-indigo-800 dark:text-indigo-200">Cumulative previous points</dt>
+                                <dd class="mt-1 text-3xl font-bold tabular-nums text-indigo-950 dark:text-indigo-100">{{ $staffAssessmentTotals['points'] ?? 'Unavailable' }}</dd>
+                            </div>
+                            <div class="rounded-xl border border-l-4 border-amber-200 border-l-amber-500 bg-amber-50 px-4 py-3 shadow-sm dark:border-amber-900 dark:border-l-amber-400 dark:bg-amber-950">
+                                <dt class="text-sm font-semibold text-amber-800 dark:text-amber-200">Previous final warnings</dt>
+                                <dd class="mt-1 text-3xl font-bold tabular-nums text-amber-950 dark:text-amber-100">{{ $staffAssessmentTotals['final_warnings'] ?? 'Unavailable' }}</dd>
+                            </div>
+                        </dl>
+                    @endif
                 </div>
             @endif
             @if($cmcStage)
@@ -345,6 +435,16 @@
                         <button name="action" value="verify" formnovalidate class="rounded-lg border border-emerald-700 bg-white px-5 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:bg-gray-900 dark:text-emerald-200 dark:hover:bg-emerald-900/50 dark:focus:ring-offset-emerald-950">Verify this SDM directly</button>
                     @endunless
                 @elseif($cmcVerificationStage)
+                     {{-- @can('assignCmcStaff', $memo)
+                        <button
+                            type="button"
+                            x-data
+                            @click="$dispatch('open-reassign-cmc-modal')"
+                            class="rounded-lg border border-amber-600 bg-white px-5 py-2.5 text-sm font-semibold text-amber-800 hover:bg-amber-50 dark:bg-gray-900 dark:text-amber-300 dark:hover:bg-amber-950/40"
+                        >
+                            Reassign staff
+                        </button>
+                    @endcan --}}
                     <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Revert for rechecking</button>
                     <button name="action" value="forward" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to Manager CMC</button>
                 @elseif($amCmcToDgmStage)
@@ -395,6 +495,79 @@
         @endif
     </section>
 @endcan
+
+@if($showCmcStaffDetails && auth()->user()->can('assignCmcStaff', $memo))
+    <div
+        x-data="{ open: @js($errors->has('cmc_staff_id')) }"
+        @open-reassign-cmc-modal.window="open = true"
+        @keydown.escape.window="open = false"
+        x-show="open"
+        x-cloak
+        class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4 backdrop-blur-xs"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reassign-cmc-modal-title"
+    >
+        <!-- Backdrop click to close -->
+        <div class="fixed inset-0" @click="open = false"></div>
+
+        <!-- Modal Panel -->
+        <div class="relative z-10 w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-xl dark:border-gray-700 dark:bg-gray-800">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <h3 id="reassign-cmc-modal-title" class="text-lg font-semibold text-gray-900 dark:text-white">
+                        Reassign CMC Staff
+                    </h3>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                        Select another CMC staff member to handle this SDM.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    @click="open = false"
+                    class="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+                    aria-label="Close modal"
+                >
+                    <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+                    </svg>
+                </button>
+            </div>
+
+            <form method="POST" action="{{ route('sdm-memos.cmc-assignment.update', $memo) }}" class="mt-5 flex flex-col gap-4">
+                @csrf
+                @method('PATCH')
+
+                <div>
+                    <x-input-label for="reassign_cmc_staff_id" value="Select CMC Staff" required/>
+                    <select id="reassign_cmc_staff_id" name="cmc_staff_id" class="{{ $inputClass }}" required>
+                        <option value="">Select CMC Staff</option>
+                        @foreach($cmcStaffUsers as $cmcUser)
+                            <option value="{{ $cmcUser->id }}" @selected((string) old('cmc_staff_id', $memo->cmc_staff_id) === (string) $cmcUser->id)>
+                                {{ $cmcUser->name }}@if($cmcUser->employee_number) · {{ $cmcUser->employee_number }}@endif
+                            </option>
+                        @endforeach
+                    </select>
+                    <x-input-error :messages="$errors->get('cmc_staff_id')" class="mt-2"/>
+                </div>
+
+                <div class="mt-2 flex justify-end gap-3">
+                    <button
+                        type="button"
+                        @click="open = false"
+                        class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-700"
+                    >
+                        Cancel
+                    </button>
+                    <button type="submit" class="rounded-lg bg-amber-600 px-5 py-2 text-sm font-semibold text-white hover:bg-amber-700">
+                        Reassign staff
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+@endif
+
 
 @if($approvedAssessment)
     @php($objectionsByLetter = $memo->objections->keyBy('memo_penalty_letter_id'))
@@ -480,14 +653,15 @@
                     <x-input-label value="Deduction date" required/>
                     <input name="deducted_at" type="date" class="{{ $inputClass }}" required></div>
                 <div>
-                    <x-input-label value="Exact approved amount" required/>
-                    <input name="amount" type="number" step="{{ $deductionPrecision === 0 ? '1' : '0.01' }}" value="{{ number_format((float) $approvedTotal, $deductionPrecision, '.', '') }}" class="{{ $inputClass }}" required>
+                    <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Approved amount</p>
+                    <p class="mt-1 font-semibold tabular-nums">₹{{ \App\Support\WholeRupees::format($approvedTotal) }}</p>
+                    <input type="hidden" name="amount" value="{{ $approvedTotal }}">
                 </div>
                 <button class="rounded-lg bg-emerald-700 px-5 py-2.5 font-semibold text-white md:col-span-2">Record deduction and close</button>
             </form>
         @endif
         @if($memo->deduction)
-            <p class="mt-5 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">Deducted ₹{{ number_format((float) $memo->deduction->amount, $deductionPrecision) }} against {{ $memo->deduction->bill_reference }} on {{ $memo->deduction->deducted_at->format('d-m-Y') }}. Case closed.</p>
+            <p class="mt-5 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">Deducted ₹{{ \App\Support\WholeRupees::format($memo->deduction->amount) }} against {{ $memo->deduction->bill_reference }} on {{ $memo->deduction->deducted_at->format('d-m-Y') }}. Case closed.</p>
         @endif
     </section>
 @endif

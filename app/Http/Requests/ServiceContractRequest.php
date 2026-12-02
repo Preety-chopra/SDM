@@ -41,13 +41,22 @@ abstract class ServiceContractRequest extends FormRequest
             'clauses.*.serial_number' => ['required_with:clauses', 'integer', 'min:1', 'distinct'],
             'clauses.*.description' => ['required_with:clauses', 'string', 'max:5000'],
             'clauses.*.calculation_type' => ['required_with:clauses', Rule::enum(PenaltyCalculationType::class)],
-            'clauses.*.base_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
-            'clauses.*.maximum_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
+            'clauses.*.base_amount' => ['nullable', 'numeric', 'between:0,999999999999', 'multiple_of:1'],
+            'clauses.*.maximum_amount' => ['nullable', 'numeric', 'between:0,999999999999', 'multiple_of:1'],
             'clauses.*.cap_applicable' => ['required_with:clauses', 'boolean'],
             'clauses.*.parameters' => ['nullable', 'array'],
             'clauses.*.parameters.cash_mismatch_penalty_amounts' => ['nullable', 'array', 'size:'.count(CashMismatchPenalty::defaultAmounts())],
-            'clauses.*.parameters.cash_mismatch_penalty_amounts.*' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
+            'clauses.*.parameters.cash_mismatch_penalty_amounts.*' => ['required', 'integer', 'between:0,999999999999'],
             'clauses.*.sort_order' => ['required_with:clauses', 'integer', 'min:1'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'clauses.*.base_amount.multiple_of' => 'Enter the base amount in whole rupees.',
+            'clauses.*.maximum_amount.multiple_of' => 'Enter the maximum amount in whole rupees.',
+            'clauses.*.parameters.cash_mismatch_penalty_amounts.*.integer' => 'Enter the penalty slab amount in whole rupees.',
         ];
     }
 

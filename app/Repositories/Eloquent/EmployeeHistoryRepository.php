@@ -4,20 +4,55 @@ namespace App\Repositories\Eloquent;
 
 use App\Contracts\Repositories\EmployeeHistoryRepositoryInterface;
 use App\Enums\MemoStatus;
+use App\Models\Contractor;
 use App\Models\HistoricalSdm;
 use App\Models\ServiceDeficiencyMemo;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterface
 {
+    public function priorTotalsForMemo(int $memoId): array
+    {
+        $query = ServiceDeficiencyMemo::query()->select('id')->whereKey($memoId);
+        $history = CmcSdmTableQuery::withLiveMemoHistory($query, countFinalWarnings: true)->toBase()->firstOrFail();
+
+        return [
+            'points' => (float) $history->cumulative_negative_points,
+            'final_warnings' => (int) $history->live_final_warnings + (int) $history->imported_final_warnings,
+        ];
+    }
+
+    public function agencyWithEmployee(int $contractorId, string $employeeNumber): Contractor
+    {
+        return Contractor::query()->with(['outsourcedStaff' => fn ($query) => $query
+            ->where('employee_id', $employeeNumber)->select('id', 'contractor_id', 'name', 'aadhaar_number')])
+            ->findOrFail($contractorId, ['id', 'name', 'code']);
+    }
+
+    public function workingRecords(int $contractorId, string $employeeNumber): Collection
+    {
+        $imported = $this->employeeImports($contractorId, $employeeNumber)->get([
+            'id', 'incident_date', 'source_date', 'memo_number', 'source_line', 'source_station',
+            'employee_name', 'employee_number', 'aadhaar_number', 'discrepancies', 'recommended_action',
+            'contractor_penalty', 'negative_points',
+        ])->toBase();
+        $memos = $this->employeeMemos($contractorId, $employeeNumber)
+            ->with(['latestApprovedAssessment', 'deficiencies:id,memo_id,type,remarks', 'cashCheck:id,memo_id,difference_amount,remarks', 'station:id,code'])
+            ->get(['id', 'incident_date', 'serial_number', 'line_code', 'line_name', 'station_id', 'station_name',
+                'staff_name', 'employee_number', 'service_type', 'status', 'station_record_brief_remarks']);
+
+        return $imported->concat($memos)->sortBy(fn (HistoricalSdm|ServiceDeficiencyMemo $record) => [
+            $record->incident_date?->toDateString() ?? '9999-12-31',
+            $record instanceof HistoricalSdm ? 0 : 1,
+            $record->id,
+        ])->values();
+    }
+
     public function memos(int $contractorId, string $employeeNumber, ?int $excludeMemoId = null, bool $highlightStaffProposal = false): LengthAwarePaginator
     {
-        return ServiceDeficiencyMemo::query()
-            ->select('service_deficiency_memos.*')
-            ->where('contractor_id', $contractorId)
-            ->where('employee_number', $employeeNumber)
-            ->where('status', '!=', MemoStatus::Draft->value)
+        return $this->employeeMemos($contractorId, $employeeNumber)->select('service_deficiency_memos.*')
             ->when($excludeMemoId, fn (Builder $query) => $query->whereKeyNot($excludeMemoId))
             ->tap(CmcSdmTableQuery::forLiveMemos(...))
             ->when($highlightStaffProposal, CmcSdmTableQuery::withStaffProposal(...))
@@ -27,16 +62,24 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
 
     public function historicalRecords(int $contractorId, string $employeeNumber): LengthAwarePaginator
     {
-        return HistoricalSdm::query()
-            ->where('contractor_id', $contractorId)
-            ->where('employee_number', $employeeNumber)
-            ->select([
-                'id', 'memo_number', 'employee_name', 'employee_number', 'aadhaar_number', 'incident_date', 'source_date',
-                'source_station', 'source_line', 'discrepancies', 'recommended_action',
-                'contractor_penalty', 'negative_points', 'cp_number',
-            ])
+        return $this->employeeImports($contractorId, $employeeNumber)->select([
+            'id', 'memo_number', 'employee_name', 'employee_number', 'aadhaar_number', 'incident_date', 'source_date',
+            'source_station', 'source_line', 'discrepancies', 'recommended_action',
+            'contractor_penalty', 'negative_points', 'cp_number',
+        ])
             ->tap(CmcSdmTableQuery::forImportedMemos(...))
             ->orderByDesc('incident_date')->orderByDesc('id')
             ->paginate(20, ['*'], 'historical_page')->withQueryString();
+    }
+
+    private function employeeMemos(int $contractorId, string $employeeNumber): Builder
+    {
+        return ServiceDeficiencyMemo::query()->where('contractor_id', $contractorId)
+            ->where('employee_number', $employeeNumber)->where('status', '!=', MemoStatus::Draft->value);
+    }
+
+    private function employeeImports(int $contractorId, string $employeeNumber): Builder
+    {
+        return HistoricalSdm::query()->where('contractor_id', $contractorId)->where('employee_number', $employeeNumber);
     }
 }

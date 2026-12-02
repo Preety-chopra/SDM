@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserPermission;
 use App\Http\Controllers\AftCashCheckReportController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\ContractorController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\MergeLinesController;
 use App\Http\Controllers\OutsourcedStaffController;
 use App\Http\Controllers\OutsourcedStaffImportController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RecallLetterController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SdmOutsourcedStaffLookupController;
 use App\Http\Controllers\ServiceContractController;
@@ -47,7 +49,21 @@ Route::get('/dashboard/chart-sdms', DashboardChartMemosController::class)
     ->name('dashboard.chart-sdms');
 
 Route::middleware(['auth', 'enabled'])->group(function () {
+    Route::prefix('recall-letters')->name('recall-letters.')->controller(RecallLetterController::class)
+        ->middleware(['can:'.UserPermission::ManageRecallLetters->value, 'cache.headers:private;no_store'])
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/contracts/{contract}/create', 'create')->name('create');
+            Route::post('/contracts/{contract}', 'store')->name('store');
+            Route::post('/contracts/{contract}/staff-lookup', 'lookupStaff')->middleware('throttle:60,1,recall-staff-lookup:')->name('staff-lookup');
+            Route::get('/{letter}', 'show')->name('show');
+            Route::patch('/{letter}', 'update')->name('update');
+            Route::get('/{letter}/print', 'print')->name('print');
+            Route::get('/{letter}/download/{format}', 'download')->whereIn('format', ['docx', 'xlsx'])->name('download');
+        });
     Route::get('/employee-history', [EmployeeHistoryController::class, 'index'])->name('employee-history.index');
+    Route::get('/employee-history/assessments', [EmployeeHistoryController::class, 'assessments'])->name('employee-history.assessments');
+    Route::get('/employee-history/download', [EmployeeHistoryController::class, 'download'])->name('employee-history.download');
     Route::get('/sdm-memos/{sdm_memo}/employee-history', [EmployeeHistoryController::class, 'show'])->name('sdm-memos.employee-history');
     Route::post('/lines/merge', MergeLinesController::class)->name('lines.merge');
     Route::get('/lines/{line}/sections', [LineSectionsController::class, 'edit'])->name('lines.sections.edit');
@@ -88,6 +104,8 @@ Route::middleware(['auth', 'enabled'])->group(function () {
     Route::get('/sdm-memos/drafts', [ServiceDeficiencyMemoController::class, 'drafts'])->name('sdm-memos.drafts');
     Route::resource('sdm-memos', ServiceDeficiencyMemoController::class)->except('update');
     Route::post('/sdm-memos/{sdm_memo}', [ServiceDeficiencyMemoController::class, 'update'])->name('sdm-memos.update');
+    Route::patch('/sdm-memos/{sdm_memo}/remarks', [ServiceDeficiencyMemoController::class, 'updateRemarks'])->name('sdm-memos.remarks.update');
+    Route::patch('/sdm-memos/{sdm_memo}/urgent', [ServiceDeficiencyMemoController::class, 'markUrgent'])->name('sdm-memos.mark-urgent');
     Route::patch('/sdm-memos/{sdm_memo}/station-manager', [ServiceDeficiencyMemoController::class, 'updateStationManager'])->name('sdm-memos.station-manager.update');
     Route::patch('/sdm-memos/{sdm_memo}/line-manager', [ServiceDeficiencyMemoController::class, 'updateLineManager'])->name('sdm-memos.line-manager.update');
     Route::post('/sdm-memos/{sdm_memo}/submit', [ServiceDeficiencyMemoController::class, 'submit'])->name('sdm-memos.submit');

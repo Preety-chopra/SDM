@@ -31,10 +31,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['aadhaar_number', 'staff_identifier']);
+        $exceptions->dontFlash(['aadhaar_number', 'staff_identifier', 'employee_aadhaar']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*')
                 || ($request->routeIs('sdm-memos.staff-lookup', 'sdm-memos.staff-lookup-for-edit') && $request->expectsJson())
+                || ($request->routeIs('recall-letters.staff-lookup') && $request->expectsJson())
                 || ($request->routeIs('feedback.store') && $request->expectsJson()),
         );
 

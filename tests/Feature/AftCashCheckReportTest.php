@@ -210,7 +210,7 @@ class AftCashCheckReportTest extends TestCase
                 'action' => 'forward',
                 ...($role === 'staff' ? ['reviews' => [[
                     'entry_id' => $report->entries->sole()->id, 'remarks' => 'Checked by CMC staff.',
-                    'cumulative_negative_points' => 5, 'penalty_amount' => '100.50',
+                    'cumulative_negative_points' => 5, 'penalty_amount' => '100',
                 ]]] : []),
             ])->assertSessionHasNoErrors()->assertRedirect();
         }
@@ -218,7 +218,7 @@ class AftCashCheckReportTest extends TestCase
         $this->assertSame('approved', $report->fresh()->status);
         $this->assertNull($report->fresh()->current_step_id);
         $this->assertDatabaseCount('service_deficiency_memos', 0);
-        $this->assertSame('100.50', $report->fresh()->entries->sole()->penalty_amount);
+        $this->assertSame('100.00', $report->fresh()->entries->sole()->penalty_amount);
         $this->assertSame('Checked by CMC staff.', $report->fresh()->entries->sole()->remarks);
         $this->assertDatabaseHas('audit_logs', ['event' => 'aft_cash_check.workflow.approve', 'actor_id' => $users['dgm']->id]);
     }
@@ -229,7 +229,8 @@ class AftCashCheckReportTest extends TestCase
         $station = $this->station();
         $users = $this->reviewers();
         $report = $this->submit($aft, $station);
-        $review = ['entry_id' => $report->entries->sole()->id, 'remarks' => '<script>alert(1)</script>', 'cumulative_negative_points' => 2, 'penalty_amount' => '10.20'];
+        $entry = $report->entries->sole();
+        $review = ['entry_id' => $entry->id, 'remarks' => '<script>alert(1)</script>', 'cumulative_negative_points' => 2, 'penalty_amount' => '10'];
         $this->actingAs($users['dgm_aft'])->post(route('aft-cash-check-reports.workflow', $report), ['action' => 'forward', 'reviews' => [$review]])
             ->assertSessionHasErrors('reviews');
         foreach (['dgm_aft', 'dgm', 'am'] as $role) {
@@ -238,11 +239,21 @@ class AftCashCheckReportTest extends TestCase
         $this->actingAs($users['sm'])->post(route('aft-cash-check-reports.workflow', $report), ['action' => 'assign', 'cmc_staff_id' => $users['dgm']->id])
             ->assertSessionHasErrors('cmc_staff_id');
         $this->post(route('aft-cash-check-reports.workflow', $report), ['action' => 'assign', 'cmc_staff_id' => $users['staff']->id])->assertSessionHasNoErrors();
-        $this->actingAs($users['staff'])->get(route('aft-cash-check-reports.show', $report))->assertOk()->assertSee('name="reviews[0][penalty_amount]"', false);
+        $entry->update(['penalty_amount' => '1250.50']);
+        $this->actingAs($users['staff'])->get(route('aft-cash-check-reports.show', $report))
+            ->assertOk()
+            ->assertSee('>1,251</td>', false)
+            ->assertSee('name="reviews[0][penalty_amount]" value="1251" type="number" min="0" max="999999999999" step="1"', false)
+            ->assertDontSee('1250.50')
+            ->assertSee('500.61');
         $this->post(route('aft-cash-check-reports.workflow', $report), ['action' => 'forward'])->assertSessionHasErrors('reviews');
         $this->post(route('aft-cash-check-reports.workflow', $report), ['action' => 'forward', 'reviews' => [[...$review, 'entry_id' => 99999]]])->assertSessionHasErrors('reviews.0.entry_id');
         $this->post(route('aft-cash-check-reports.workflow', $report), ['action' => 'forward', 'reviews' => [[...$review, 'penalty_amount' => '-1', 'cumulative_negative_points' => -1]]])
             ->assertSessionHasErrors(['reviews.0.penalty_amount', 'reviews.0.cumulative_negative_points']);
+        $this->post(route('aft-cash-check-reports.workflow', $report), ['action' => 'forward', 'reviews' => [[...$review, 'penalty_amount' => '10.20']]])
+            ->assertSessionHasErrors(['reviews.0.penalty_amount' => 'Enter the penalty amount in whole rupees.']);
+        $this->assertSame('1250.50', $entry->fresh()->penalty_amount);
+
         $this->post(route('aft-cash-check-reports.workflow', $report), ['action' => 'forward', 'reviews' => [$review]])->assertSessionHasNoErrors();
         $this->actingAs($aft)->get(route('aft-cash-check-reports.show', $report))->assertOk()->assertSee(e($review['remarks']), false)->assertDontSee($review['remarks'], false);
         $this->assertDatabaseHas('audit_logs', ['event' => 'aft_cash_check.entry.reviewed', 'actor_id' => $users['staff']->id]);

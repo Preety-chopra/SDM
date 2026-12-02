@@ -242,6 +242,13 @@ final class ServiceContractService
             return;
         }
 
+        foreach ($clauses as $index => $clause) {
+            $amounts = $clause['parameters']['cash_mismatch_penalty_amounts'] ?? null;
+            if (is_array($amounts)) {
+                $clauses[$index]['parameters']['cash_mismatch_penalty_amounts'] = array_map('intval', $amounts);
+            }
+        }
+
         $contract->penaltyClauses()->delete();
         $contract->penaltyClauses()->createMany(array_values($clauses));
     }

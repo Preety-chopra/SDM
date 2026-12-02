@@ -126,6 +126,28 @@ class BulkMemoForwardingTest extends TestCase
             ->assertOk()->assertSee($first->serial_number)->assertSee($second->serial_number)->assertDontSee($unselected->serial_number);
     }
 
+    public function test_am_cmc_returns_to_pending_sdms_after_forwarding_an_opened_memo_to_sm_cmc(): void
+    {
+        $amCmc = $this->user(UserRole::ManagerOperations);
+        $smCmc = $this->user(UserRole::CmcTeamLead);
+        $memo = $this->memoAtAmStage('RECEIVED-SINGLE', $amCmc, WorkflowStepType::AmCmcToScrutiny, $smCmc);
+        $memo->update(['created_by' => $amCmc->id]);
+        $other = $this->memoAtAmStage('RECEIVED-OTHER', $amCmc, WorkflowStepType::AmCmcToScrutiny, $smCmc);
+        $pending = route('sdm-memos.index', ['category' => 'received_from_lines']);
+        $detail = route('sdm-memos.show', $memo);
+
+        $this->actingAs($amCmc)->get($pending)->assertOk()->assertSee($memo->serial_number);
+        $this->from($pending)->get($detail)->assertOk()->assertSee('Verify and forward');
+        $this->from($detail)->post(route('sdm-memos.workflow.store', $memo), ['action' => 'forward'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect($pending);
+
+        $currentStep = $memo->fresh()->currentWorkflowStep;
+        $this->assertSame(WorkflowStepType::CmcAssignment, $currentStep->stage);
+        $this->assertSame($smCmc->id, $currentStep->assigned_to);
+        $this->get($pending)->assertOk()->assertSee($other->serial_number)->assertDontSee($memo->serial_number);
+    }
+
     public function test_bulk_forwarding_line_receipts_rejects_memos_outside_the_pending_tab(): void
     {
         $amCmc = $this->user(UserRole::ManagerOperations);
