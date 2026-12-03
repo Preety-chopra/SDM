@@ -41,6 +41,11 @@
 }
 
 @layer components {
+    table.employee-working-record > thead,
+    table.employee-working-record > thead > tr > th {
+        @apply bg-[#e8ebf5] text-gray-950 dark:bg-gray-900 dark:text-gray-100 !important;
+    }
+
     tr[data-cmc-proposal='Final Warning'],
     tr[data-cmc-proposal='Final Warning']:hover {
         background-color: #FAD5A5;

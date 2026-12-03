@@ -69,7 +69,7 @@ class WorkflowRoleDashboardTest extends TestCase
             ->assertSee('Select a bar to view its SDMs.')
             ->assertSee('chartMemosUrl', false)
             ->assertSee('Select an SDM below to open its full details.')
-            ->assertSeeInOrder(['>SDM Serial Number</th>', '>Line</th>', '>Station</th>', '>Proposed Action</th>', '>Status</th>'], false)
+            ->assertSeeInOrder(['SDM Serial Number', 'data-sdm-serial-search', '>Line</th>', '>Station</th>', '>Proposed Action</th>', '>Status</th>'], false)
             ->assertSeeInOrder(['>L-1E</td>', '>Central Station</td>'], false)
             ->assertDontSee('OTHER-AM-CMC')
             ->assertSee($pending->serial_number)

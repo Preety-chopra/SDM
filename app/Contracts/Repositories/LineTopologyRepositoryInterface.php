@@ -15,7 +15,7 @@ interface LineTopologyRepositoryInterface
 
     public function sections(Line $line): Collection;
 
-    public function sectionCodes(): Collection;
+    public function sectionCodes(bool $activeOnly = false): Collection;
 
     public function retireSections(array $lineIds): void;
 

@@ -26,6 +26,76 @@ class CmcMemoDeficiencyFilterTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 
+    #[TestWith([UserRole::Administrator])]
+    #[TestWith([UserRole::StationManager])]
+    #[TestWith([UserRole::AssistantManager])]
+    #[TestWith([UserRole::Aft])]
+    #[TestWith([UserRole::DgmAft])]
+    public function test_non_cmc_users_can_filter_and_clear_deficiencies(UserRole $role): void
+    {
+        $user = $this->user($role);
+        $matching = $this->memo('MATCHING', [DeficiencyType::LateReporting, DeficiencyType::DressCode]);
+        $other = $this->memo('OTHER', [DeficiencyType::DressCode]);
+        foreach ([$matching, $other] as $memo) {
+            $memo->update(['workflow_version' => 1]);
+            $memo->approvals()->create([
+                'role' => UserRole::StationManager->value, 'sequence' => 1,
+                'assigned_to' => $user->id, 'decision' => 'pending',
+            ]);
+        }
+
+        $this->actingAs($user)->get(route('sdm-memos.index', ['deficiency_type' => 'late_reporting']))
+            ->assertOk()
+            ->assertViewHas('memos', fn ($memos): bool => $memos->pluck('id')->all() === [$matching->id])
+            ->assertSee('data-column-filter="SDM deficiency"', false)
+            ->assertSee('form="sdm-filter-form" name="deficiency_type"', false)
+            ->assertSee('value="late_reporting" selected', false)
+            ->assertSee('All deficiencies');
+
+        $this->get(route('sdm-memos.index', ['deficiency_type' => '']))
+            ->assertOk()
+            ->assertViewHas('memos', fn ($memos): bool => $memos->total() === 2);
+    }
+
+    #[TestWith([[]])]
+    #[TestWith([['category' => 'pending_action']])]
+    public function test_station_controller_has_a_deficiency_column_dropdown(array $parameters): void
+    {
+        $this->actingAs($this->user(UserRole::Station))->get(route('sdm-memos.index', $parameters))
+            ->assertOk()
+            ->assertSee('data-column-filter="SDM deficiency"', false)
+            ->assertSee('form="sdm-filter-form" name="deficiency_type"', false)
+            ->assertSee('value="late_reporting"', false)
+            ->assertSee('All deficiencies');
+    }
+
+    public function test_station_controller_deficiency_filter_runs_before_the_recent_limit_and_keeps_ownership(): void
+    {
+        $this->freezeTime();
+        $user = $this->user(UserRole::Station);
+        $matching = $this->memo('OLDER-MATCH', [DeficiencyType::LateReporting, DeficiencyType::DressCode]);
+        $matching->update(['created_by' => $user->id, 'submitted_at' => now()->subDay()]);
+        for ($index = 1; $index <= 10; $index++) {
+            $this->memo('RECENT-OTHER-'.$index, [DeficiencyType::DressCode])
+                ->update(['created_by' => $user->id, 'submitted_at' => now()]);
+        }
+        $this->memo('OTHER-CREATOR', [DeficiencyType::LateReporting])
+            ->update(['created_by' => $this->user(UserRole::Station)->id, 'submitted_at' => now()]);
+        $this->memo('OWN-DRAFT', [DeficiencyType::LateReporting])
+            ->update(['created_by' => $user->id, 'status' => MemoStatus::Draft]);
+
+        $this->actingAs($user)->get(route('sdm-memos.index', ['deficiency_type' => 'late_reporting']))
+            ->assertOk()
+            ->assertViewHas('memos', fn ($memos): bool => $memos->pluck('id')->all() === [$matching->id])
+            ->assertSee('value="late_reporting" selected', false);
+
+        $this->get(route('sdm-memos.index', ['deficiency_type' => '']))
+            ->assertOk()
+            ->assertViewHas('memos', fn ($memos): bool => $memos->count() === 10
+                && ! $memos->contains('id', $matching->id)
+                && $memos->every(fn ($memo): bool => $memo->created_by === $user->id));
+    }
+
     #[TestWith([UserRole::ManagerOperations])]
     #[TestWith([UserRole::CmcTeamLead])]
     #[TestWith([UserRole::CmcStaff])]

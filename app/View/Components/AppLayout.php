@@ -2,7 +2,6 @@
 
 namespace App\View\Components;
 
-use App\Enums\UserRole;
 use Illuminate\Support\Str;
 use Illuminate\View\Component;
 use Illuminate\View\View;
@@ -20,7 +19,6 @@ class AppLayout extends Component
             'backUrl' => $this->backUrl(),
             'showBackButton' => $this->showBackButton(),
             'showSidebar' => $this->showSidebar(),
-            'showSerialSearch' => $this->showSerialSearch(),
         ]);
     }
 
@@ -28,20 +26,6 @@ class AppLayout extends Component
     {
         return ! request()->routeIs('dashboard')
             && ! $this->isStationController();
-    }
-
-    private function showSerialSearch(): bool
-    {
-        if ($this->isStationController()) {
-            return false;
-        }
-
-        return request()->routeIs('sdm-memos.index', 'employee-history.index', 'employee-history.assessments', 'sdm-memos.employee-history')
-            || (request()->routeIs('dashboard') && request()->user()?->hasAnyRole([
-                UserRole::Administrator, UserRole::StationManager, UserRole::AssistantManager,
-                UserRole::ManagerOperations, UserRole::CmcTeamLead, UserRole::CmcStaff,
-                UserRole::DeputyGeneralManager, UserRole::DgmAft,
-            ]));
     }
 
     private function showSidebar(): bool

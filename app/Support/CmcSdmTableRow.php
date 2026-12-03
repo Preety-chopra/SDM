@@ -35,7 +35,7 @@ final class CmcSdmTableRow
             'deficiency' => $memo->deficiencyLabels()->join(', ') ?: null,
             'line' => $memo->line_code ?: $memo->line_name,
             'station' => $memo->station_name,
-            'incident_date' => $memo->incident_date?->format('d M Y'),
+            'incident_date' => IncidentDateTime::format($memo->incident_date, $memo->incident_time),
             'proposed_penalty_amount' => self::formatPenalty($assessment?->proposed_total),
             'cumulative_negative_points' => $memo->contractor_id && filled($memo->employee_number)
                 ? self::formatPoints($memo->cumulative_negative_points)

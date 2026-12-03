@@ -28,9 +28,12 @@ final class LineTopologyRepository implements LineTopologyRepositoryInterface
         return $line->sections()->orderByDesc('id')->get();
     }
 
-    public function sectionCodes(): Collection
+    public function sectionCodes(bool $activeOnly = false): Collection
     {
-        return LineSection::query()->orderBy('code')->orderByDesc('id')->get(['id', 'line_id', 'code', 'name'])->unique('code')->values();
+        return LineSection::query()
+            ->when($activeOnly, fn ($query) => $query->whereNull('retired_at')
+                ->whereHas('line', fn ($query) => $query->where('is_active', true)))
+            ->orderBy('code')->orderByDesc('id')->get(['id', 'line_id', 'code', 'name'])->unique('code')->values();
     }
 
     public function retireSections(array $lineIds): void

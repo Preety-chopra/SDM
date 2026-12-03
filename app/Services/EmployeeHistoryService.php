@@ -49,7 +49,7 @@ final class EmployeeHistoryService
     {
         $agency = $this->history->agencyWithEmployee($contractorId, $employeeNumber);
         $employee = $agency->outsourcedStaff->first();
-        $maskedAadhaar = $employee?->masked_aadhaar;
+        $aadhaar = $employee?->aadhaar_number;
         $records = $this->history->workingRecords($contractorId, $employeeNumber);
         $total = 0;
         $rows = collect();
@@ -69,7 +69,7 @@ final class EmployeeHistoryService
                 'sequence' => $index + 1,
                 'name' => $row['name'] ?: $employee?->name,
                 'number' => $record->employee_number,
-                'aadhaar' => $row['aadhaar'] ?? $maskedAadhaar,
+                'aadhaar' => $row['aadhaar'] ?? $aadhaar,
                 'cumulative' => $total,
             ]);
         }
@@ -79,8 +79,15 @@ final class EmployeeHistoryService
         $agencyName = preg_replace('~^M/s\.?\s+~i', '', $agencyName);
 
         return new EmployeeHistoryReport(
-            "Previous working record of Sh. {$name}, Emp No. {$employeeNumber} of M/s {$agencyName}",
+            'Previous working record',
             filled($serialNumber) ? $rows->whereStrict('memo', $serialNumber)->values() : $rows,
+            [
+                'name' => $name,
+                'number' => $employeeNumber,
+                'aadhaar' => $aadhaar ?? $rows->pluck('aadhaar')->filter()->last(),
+                'contractor' => 'M/s '.$agencyName,
+                'contract' => $agency->serviceContracts->pluck('contract_number')->filter()->unique()->implode("\n"),
+            ],
         );
     }
 
@@ -108,7 +115,7 @@ final class EmployeeHistoryService
             'line' => $record->source_line,
             'station' => $record->source_station,
             'name' => $record->employee_name,
-            'aadhaar' => $record->masked_aadhaar,
+            'aadhaar' => OutsourcedStaffIdentifier::aadhaar($record->aadhaar_number ?? ''),
             'discrepancies' => $record->discrepancies,
             'action' => $record->recommended_action,
             'penalty' => $record->contractor_penalty === null ? null : (int) WholeRupees::format($record->contractor_penalty, false),
@@ -128,6 +135,7 @@ final class EmployeeHistoryService
         return [
             'memo_id' => $memo->id,
             'date' => $memo->incident_date,
+            'incident_time' => $memo->incident_time,
             'memo' => $memo->serial_number ?: 'SDM #'.$memo->id,
             'line' => $memo->line_code ?: $memo->line_name,
             'station' => $memo->station?->code ?: $memo->station_name,

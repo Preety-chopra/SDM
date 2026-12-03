@@ -36,7 +36,7 @@ interface ServiceDeficiencyMemoRepositoryInterface
     public function bulkCmcAssessmentMemos(User $user, array $memoIds): Collection;
 
     /** @return Collection<int, ServiceDeficiencyMemo> */
-    public function recentSubmittedBy(User $user, int $limit = 10): Collection;
+    public function recentSubmittedBy(User $user, int $limit = 10, ?string $deficiencyType = null, ?string $serialNumber = null): Collection;
 
     public function paginateDraftsBy(User $user): LengthAwarePaginator;
 

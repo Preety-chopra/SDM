@@ -68,7 +68,7 @@ final class WorkflowRoleDashboardRepository implements WorkflowRoleDashboardRepo
             ->select(['id', 'service_type', 'station_name', 'line_code', 'status', 'submitted_at', 'created_at']);
 
         if (in_array($role, UserRole::cmcRoles(), true)) {
-            CmcSdmTableQuery::forLiveMemos($query->addSelect(['serial_number', 'line_name', 'incident_date', 'contractor_id', 'employee_number']));
+            CmcSdmTableQuery::forLiveMemos($query->addSelect(['serial_number', 'line_name', 'incident_date', 'incident_time', 'contractor_id', 'employee_number']));
         }
         if (in_array($role, UserRole::cmcReviewers(), true)) {
             CmcSdmTableQuery::withStaffProposal($query);

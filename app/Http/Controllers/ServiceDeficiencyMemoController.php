@@ -60,15 +60,23 @@ class ServiceDeficiencyMemoController extends Controller
         }
 
         $category = $request->category();
+        $filters = $request->filters();
+        $deficiencyOptions = collect(isset($filters['service_type'])
+            ? DeficiencyCatalog::for(SdmType::from($filters['service_type']))
+            : collect(DeficiencyCatalog::grouped())->flatten(1)->all())
+            ->unique('value')
+            ->values()
+            ->all();
 
         if ($request->user()->isStationController() && ! in_array($category, ['pending_action', 'urgent_pending_action'], true)) {
             return view('sdm-memos.station-controller.index', [
-                'memos' => $this->memos->recentSubmittedBy($request->user()),
+                'memos' => $this->memos->recentSubmittedBy($request->user(), deficiencyType: $filters['deficiency_type'] ?? null, serialNumber: $filters['serial_number'] ?? null),
+                'filters' => $filters,
+                'deficiencyOptions' => $deficiencyOptions,
             ]);
         }
 
         $pendingStage = $request->pendingStage();
-        $filters = $request->filters();
         $isStationManager = $request->user()->hasRole(UserRole::StationManager->value);
         $isLineManager = $request->user()->hasRole(UserRole::AssistantManager->value);
         $isAmCmc = $request->user()->hasRole(UserRole::ManagerOperations->value);
@@ -185,15 +193,10 @@ class ServiceDeficiencyMemoController extends Controller
             'cmcSdmTable' => $request->user()->hasAnyRole(UserRole::cmcRoles()),
             'headerFilterTable' => $usesHeaderFilterTable,
             'sdmTypes' => SdmType::cases(),
-            'deficiencyOptions' => $request->user()->hasAnyRole(UserRole::cmcRoles()) ? collect(isset($filters['service_type'])
-                ? DeficiencyCatalog::for(SdmType::from($filters['service_type']))
-                : collect(DeficiencyCatalog::grouped())->flatten(1)->all())
-                ->unique('value')
-                ->values()
-                ->all() : [],
+            'deficiencyOptions' => $deficiencyOptions,
             'statuses' => $statuses,
             'stations' => $this->masterData->stations(),
-            'lines' => $this->lineTopology->filterOptions($this->masterData->lines()),
+            'lines' => $this->lineTopology->filterOptions($this->masterData->lines(true)),
             'bulkCmcActionsEnabled' => $bulkCmcActionsEnabled,
             'bulkCmcActions' => $bulkCmcActions,
             'bulkCmcStaffVerification' => $bulkCmcStaffVerification,

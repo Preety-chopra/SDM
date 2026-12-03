@@ -8,13 +8,27 @@
 
     <div class="py-10">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <form id="sdm-filter-form" method="GET" action="{{ route('sdm-memos.index') }}">
+                @foreach($filters as $name => $value)
+                    @if(! in_array($name, ['deficiency_type', 'serial_number'], true))<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endif
+                @endforeach
+            </form>
             <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50 dark:bg-gray-900">
                             <tr>
                                 @foreach (['S. No.', 'SDM serial number', 'SDM type', 'Deficiency', 'Line', 'Station', 'Submitted on', 'Submitted to', 'Status'] as $heading)
-                                    <th scope="col" class="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $heading }}</th>
+                                    <th scope="col" class="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                                        @if($heading === 'SDM serial number')
+                                            {{ $heading }}
+                                            <x-sdm-serial-search form="sdm-filter-form" />
+                                        @elseif($heading === 'Deficiency')
+                                            <x-sdm-deficiency-column-filter :options="$deficiencyOptions" :selected="$filters['deficiency_type'] ?? null" />
+                                        @else
+                                            {{ $heading }}
+                                        @endif
+                                    </th>
                                 @endforeach
                             </tr>
                         </thead>
@@ -58,7 +72,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="9" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">You have not submitted any SDMs yet.</td>
+                                    <td colspan="9" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : (isset($filters['deficiency_type']) ? 'No SDMs match the selected deficiency.' : 'You have not submitted any SDMs yet.') }}</td>
                                 </tr>
                             @endforelse
                         </tbody>

@@ -43,11 +43,13 @@ class SdmSerialSearchTest extends TestCase
         $match = $this->memo('SDM/CFA/2026/00001', $user);
         $this->memo('SDM/CFA/2026/00002', $user);
 
-        $this->actingAs($user)->get(route('sdm-memos.index', ['serial_number' => $match->serial_number]))
+        $response = $this->actingAs($user)->get(route('sdm-memos.index', ['serial_number' => $match->serial_number]))
             ->assertOk()
             ->assertSee('Search SDM serial number')
-            ->assertSeeInOrder(['data-global-back', 'data-sdm-serial-search'], false)
+            ->assertSeeInOrder(['<thead', 'SDM serial number', 'data-sdm-serial-search', '</thead>'], false)
             ->assertViewHas('memos', fn ($memos) => $memos->pluck('id')->all() === [$match->id]);
+
+        $this->assertSearchesAreInColumnHeaders($response->getContent());
     }
 
     public function test_search_respects_station_manager_assignment_and_does_not_reveal_another_list(): void
@@ -116,10 +118,20 @@ class SdmSerialSearchTest extends TestCase
             ->assertSee('No SDM found in this list');
     }
 
-    public function test_station_controller_has_no_serial_search_control(): void
+    public function test_station_controller_can_search_its_own_submitted_serial_numbers(): void
     {
-        $this->actingAs($this->user(UserRole::Station))->get(route('sdm-memos.index'))
-            ->assertOk()->assertDontSee('data-sdm-serial-search', false);
+        $user = $this->user(UserRole::Station);
+        $match = $this->memo('STATION-MATCH', $user);
+        $this->memo('STATION-OTHER', $user);
+        $foreign = $this->memo('STATION-PRIVATE', $this->user(UserRole::Station));
+
+        $response = $this->actingAs($user)->get(route('sdm-memos.index', ['serial_number' => $match->serial_number]))
+            ->assertOk()->assertSee('data-sdm-serial-search', false)
+            ->assertViewHas('memos', fn ($memos) => $memos->modelKeys() === [$match->id]);
+
+        $this->assertSearchesAreInColumnHeaders($response->getContent());
+        $this->get(route('sdm-memos.index', ['serial_number' => $foreign->serial_number]))
+            ->assertOk()->assertViewHas('memos', fn ($memos) => $memos->isEmpty());
     }
 
     public function test_dashboard_without_an_sdm_list_does_not_show_an_inactive_search(): void
@@ -151,9 +163,11 @@ class SdmSerialSearchTest extends TestCase
             $memo->currentWorkflowStep->update(['stage' => $stage->value, 'role' => $role->value]);
         }
 
-        $this->actingAs($user)->get(route('dashboard', ['serial_number' => $match->serial_number]))
+        $response = $this->actingAs($user)->get(route('dashboard', ['serial_number' => $match->serial_number]))
             ->assertOk()->assertSee('data-sdm-serial-search', false)
             ->assertViewHas($viewKey, fn ($dashboard) => $dashboard['recent_sdms']->pluck('id')->all() === [$match->id]);
+
+        $this->assertSearchesAreInColumnHeaders($response->getContent());
     }
 
     public function test_chart_search_keeps_role_and_selected_bar_constraints(): void
@@ -198,12 +212,15 @@ class SdmSerialSearchTest extends TestCase
         }
         $parameters = ['contractor_id' => $contractor->id, 'employee_number' => '0001', 'serial_number' => $match->serial_number];
 
-        $this->actingAs($user)->get(route('employee-history.index', $parameters))
+        $response = $this->actingAs($user)->get(route('employee-history.index', $parameters))
             ->assertOk()->assertViewHas('records', fn ($records) => $records->pluck('memo')->all() === [$match->serial_number]);
-        $this->get(route('employee-history.assessments', $parameters))
+        $this->assertSearchesAreInColumnHeaders($response->getContent());
+        $response = $this->get(route('employee-history.assessments', $parameters))
             ->assertOk()->assertViewHas('memos', fn ($memos) => $memos->pluck('id')->all() === [$match->id]);
-        $this->get(route('employee-history.index', [...$parameters, 'employee_number' => '9999']))
+        $this->assertSearchesAreInColumnHeaders($response->getContent());
+        $response = $this->get(route('employee-history.index', [...$parameters, 'employee_number' => '9999']))
             ->assertOk()->assertSee('No SDM found in this list');
+        $this->assertSearchesAreInColumnHeaders($response->getContent());
     }
 
     public function test_imported_serial_search_preserves_leading_zeros_and_cumulative_history(): void
@@ -228,6 +245,28 @@ class SdmSerialSearchTest extends TestCase
                 && $records->first()['cumulative'] === 10.0);
         $this->get(route('employee-history.assessments', $parameters))
             ->assertOk()->assertViewHas('historicalRecords', fn ($records) => $records->pluck('memo_number')->all() === ['00047']);
+    }
+
+    private function assertSearchesAreInColumnHeaders(string $html): void
+    {
+        $document = new \DOMDocument;
+        @$document->loadHTML($html);
+        $xpath = new \DOMXPath($document);
+
+        $this->assertGreaterThan(0, $xpath->query('//th//*[@data-sdm-serial-search]')->length);
+        $this->assertSame(0, $xpath->query('//*[@data-sdm-serial-search and not(ancestor::th)]')->length);
+        $this->assertSame(0, $xpath->query('//form[.//button[normalize-space()="Back"]]//input[@type="search"]')->length);
+        foreach ($xpath->query('//th[contains(translate(text(), "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"), "sdm serial number")]') as $header) {
+            $this->assertSame(1, $xpath->query('.//*[@data-sdm-serial-search]', $header)->length);
+        }
+        foreach ($xpath->query('//th//input[@name="serial_number" and @type="search"]') as $input) {
+            $formId = $input->getAttribute('form');
+            $forms = $xpath->query('//form[@id="'.$formId.'"]');
+            $this->assertSame(1, $forms->length, 'Serial search must submit a valid form.');
+            $this->assertSame('GET', $forms->item(0)->getAttribute('method'));
+            $this->assertSame(0, $xpath->query('.//input[@type="hidden" and @name="serial_number"]', $forms->item(0))->length);
+            $this->assertSame(0, $xpath->query('.//input[@name="page" or @name="memos_page" or @name="historical_page"]', $forms->item(0))->length);
+        }
     }
 
     private function user(UserRole $role): User

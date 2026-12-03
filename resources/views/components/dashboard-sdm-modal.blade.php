@@ -27,9 +27,9 @@
             <button x-ref="chartModalClose" type="button" class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 text-xl font-bold text-gray-600 transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700" aria-label="Close SDM list" @click="closeChartModal()">&times;</button>
         </div>
 
-        @unless(auth()->user()->isStationController())
-            <x-sdm-popup-search model="chartSerialNumber" load="loadChartMemos()" back="closeChartModal()" />
-        @endunless
+        <div class="border-b border-gray-200 px-5 py-3 dark:border-gray-700 sm:px-6">
+            <button type="button" @click="closeChartModal()" class="h-10 rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">Back</button>
+        </div>
 
         <div class="min-h-48 overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500"
             @if ($cmcSdmTable) role="region" aria-label="SDMs for the selected chart bar" tabindex="0" @endif>
@@ -39,15 +39,17 @@
 
             <div x-show="!chartModalLoading && !chartModalError && chartMemos.length === 0" class="flex min-h-48 items-center justify-center px-6 py-12 text-sm text-gray-500 dark:text-gray-400" x-text="chartSerialNumber.trim() ? 'No SDM found in this list' : 'No SDMs match the selected chart bar.'">No SDMs match the selected chart bar.</div>
 
-            <table x-show="!chartModalLoading && !chartModalError && chartMemos.length > 0" class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
+            <table class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
                 <thead class="sticky top-0 bg-gray-50 dark:bg-gray-900">
                     <tr class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                        <th scope="col" class="whitespace-nowrap px-5 py-3 sm:px-6">
+                            SDM Serial Number
+                            <x-sdm-popup-search model="chartSerialNumber" load="loadChartMemos()" />
+                        </th>
                         @if ($cmcSdmTable)
-                            <th scope="col" class="whitespace-nowrap px-5 py-3 sm:px-6">SDM Serial Number</th>
                             <th scope="col" class="whitespace-nowrap px-5 py-3">SDM Type</th>
                             <th scope="col" class="min-w-48 px-5 py-3">SDM deficiency</th>
                         @else
-                            <th scope="col" class="px-5 py-3 sm:px-6">Action</th>
                             <th scope="col" class="px-5 py-3">Service</th>
                         @endif
                         <th scope="col" class="px-5 py-3">Line</th>

@@ -26,8 +26,12 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
 
     public function agencyWithEmployee(int $contractorId, string $employeeNumber): Contractor
     {
-        return Contractor::query()->with(['outsourcedStaff' => fn ($query) => $query
-            ->where('employee_id', $employeeNumber)->select('id', 'contractor_id', 'name', 'aadhaar_number')])
+        return Contractor::query()->with([
+            'outsourcedStaff' => fn ($query) => $query
+                ->where('employee_id', $employeeNumber)->select('id', 'contractor_id', 'name', 'aadhaar_number'),
+            'serviceContracts' => fn ($query) => $query->where('status', 'published')
+                ->orderBy('contract_number')->orderBy('id')->select('id', 'contractor_id', 'contract_number'),
+        ])
             ->findOrFail($contractorId, ['id', 'name', 'code']);
     }
 
@@ -40,7 +44,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
         ])->toBase();
         $memos = $this->employeeMemos($contractorId, $employeeNumber)
             ->with(['latestApprovedAssessment', 'deficiencies:id,memo_id,type,remarks', 'cashCheck:id,memo_id,difference_amount,remarks', 'station:id,code'])
-            ->get(['id', 'incident_date', 'serial_number', 'line_code', 'line_name', 'station_id', 'station_name',
+            ->get(['id', 'incident_date', 'incident_time', 'serial_number', 'line_code', 'line_name', 'station_id', 'station_name',
                 'staff_name', 'employee_number', 'service_type', 'status', 'station_record_brief_remarks', 'sm_remarks']);
 
         return $imported->concat($memos)->sortBy(fn (HistoricalSdm|ServiceDeficiencyMemo $record) => [

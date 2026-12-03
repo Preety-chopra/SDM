@@ -25,7 +25,7 @@ final class LineTopologyService
 
     public function filterOptions(Collection $lines): Collection
     {
-        return $lines->concat($this->topology->sectionCodes())->unique('code')->sortBy('code', SORT_NATURAL | SORT_FLAG_CASE)->values();
+        return $lines->concat($this->topology->sectionCodes(activeOnly: true))->unique('code')->sortBy('code', SORT_NATURAL | SORT_FLAG_CASE)->values();
     }
 
     public function replaceSections(Line $line, array $sections, User $actor): void

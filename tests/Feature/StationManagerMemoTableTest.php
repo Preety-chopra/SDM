@@ -47,6 +47,8 @@ class StationManagerMemoTableTest extends TestCase
             'station_name' => $station->name,
             'line_code' => $line->code,
             'line_name' => $line->name,
+            'incident_date' => '2026-09-09',
+            'incident_time' => '14:35:00',
             'status' => MemoStatus::Submitted->value,
             'current_stage' => WorkflowStage::StationManager->value,
             'created_by' => $creator->id,
@@ -91,6 +93,7 @@ class StationManagerMemoTableTest extends TestCase
         );
         $this->assertSame($line->code, $xpath->evaluate('normalize-space(//tbody/tr/td[4])'));
         $this->assertSame($station->name, $xpath->evaluate('normalize-space(//tbody/tr/td[5])'));
+        $this->assertSame('09-09-2026 14:35', $xpath->evaluate('normalize-space(//tbody/tr/td[6])'));
 
         $this->assertDoesNotMatchRegularExpression('/>\s*Action\s*</', $response->getContent());
 

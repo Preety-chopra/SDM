@@ -104,7 +104,7 @@ class StationControllerMemoPortalTest extends TestCase
             ->assertViewHas('memos', fn ($memos): bool => $memos->count() === 10
                 && $memos->every(fn (ServiceDeficiencyMemo $memo): bool => $memo->created_by === $controller->id && $memo->submitted_at !== null))
             ->assertSee('SDM serial number')
-            ->assertSee('Deficiency')
+            ->assertSee('SDM deficiency')
             ->assertSee('Submitted on')
             ->assertSee('Submitted to')
             ->assertSee('Pending')

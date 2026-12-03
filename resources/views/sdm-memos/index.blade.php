@@ -79,8 +79,7 @@
             </div>
         @endif
         @unless($headerFilterTable)
-        <form method="GET" action="{{ route('sdm-memos.index') }}" class="mb-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-            @if(isset($filters['serial_number']))<input type="hidden" name="serial_number" value="{{ $filters['serial_number'] }}">@endif
+        <form id="sdm-filter-form" method="GET" action="{{ route('sdm-memos.index') }}" class="mb-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
             @if ($category)
                 <input type="hidden" name="category" value="{{ $category }}">
             @endif
@@ -101,12 +100,7 @@
 
                 <div>
                     <x-input-label for="station_id" value="Station" />
-                    <select id="station_id" name="station_id" class="mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
-                        <option value="">All stations</option>
-                        @foreach ($stations as $station)
-                            <option value="{{ $station->id }}" @selected((string) ($filters['station_id'] ?? '') === (string) $station->id)>{{ $station->code }} · {{ $station->name }}</option>
-                        @endforeach
-                    </select>
+                    <x-station-line-filter id="station_id" :stations="$stations" :line-code="$filters['line_code'] ?? ''" :station-id="$filters['station_id'] ?? ''" :show-name="true" class="mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" />
                 </div>
 
                 <div>
@@ -155,7 +149,6 @@
         </form>
         @else
             <form id="sdm-filter-form" method="GET" action="{{ route('sdm-memos.index') }}">
-                @if(isset($filters['serial_number']))<input type="hidden" name="serial_number" value="{{ $filters['serial_number'] }}">@endif
                 @if($category)<input type="hidden" name="category" value="{{ $category }}">@endif
                 @if($queueTab)<input type="hidden" name="{{ $queueTabParameter }}" value="{{ $queueTab->value }}">@endif
                 @if($showSdmTypeTabs && isset($filters['service_type']))<input type="hidden" name="service_type" value="{{ $filters['service_type'] }}">@endif
@@ -283,7 +276,10 @@
                                     <x-cmc-sdm-assessment-headings />
                                 @endif
                                 <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                                    @if($headerFilterTable)
+                                    @if($heading === 'SDM serial number')
+                                        {{ $heading }}
+                                        <x-sdm-serial-search form="sdm-filter-form" />
+                                    @elseif($headerFilterTable || $heading === 'SDM deficiency')
                                         @switch($heading)
                                             @case('SDM type')
                                                 @if($showSdmTypeTabs)
@@ -298,16 +294,7 @@
                                                 </x-column-filter-dropdown>
                                                 @break
                                             @case('SDM deficiency')
-                                                @if($deficiencyOptions === [])
-                                                    {{ $heading }}
-                                                    @break
-                                                @endif
-                                                <x-column-filter-dropdown label="SDM deficiency" :active="filled($filters['deficiency_type'] ?? null)" width="w-80">
-                                                    <select x-ref="picker" data-filter-picker form="sdm-filter-form" name="deficiency_type" aria-label="Filter by SDM deficiency" @change="$el.form.requestSubmit()" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
-                                                        <option value="">All deficiencies</option>
-                                                        @foreach($deficiencyOptions as $deficiencyOption)<option value="{{ $deficiencyOption['value'] }}" @selected(($filters['deficiency_type'] ?? '') === $deficiencyOption['value'])>{{ $deficiencyOption['label'] }}</option>@endforeach
-                                                    </select>
-                                                </x-column-filter-dropdown>
+                                                <x-sdm-deficiency-column-filter :options="$deficiencyOptions" :selected="$filters['deficiency_type'] ?? null" />
                                                 @break
                                             @case('Line')
                                                 <x-column-filter-dropdown label="Line" :active="filled($filters['line_code'] ?? null)">
@@ -321,12 +308,7 @@
                                                 @break
                                             @case('Station')
                                                 <x-column-filter-dropdown label="Station" :active="filled($filters['station_id'] ?? null)" width="w-64">
-                                                    <select x-ref="picker" data-filter-picker form="sdm-filter-form" name="station_id" aria-label="Filter by station" @change="$el.form.requestSubmit()" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
-                                                        <option value="">All stations</option>
-                                                        @foreach($stations as $station)
-                                                            <option value="{{ $station->id }}" @selected((string) ($filters['station_id'] ?? '') === (string) $station->id)>{{ $station->code }}</option>
-                                                        @endforeach
-                                                    </select>
+                                                    <x-station-line-filter x-ref="picker" data-filter-picker form="sdm-filter-form" name="station_id" :stations="$stations" :line-code="$filters['line_code'] ?? ''" :station-id="$filters['station_id'] ?? ''" aria-label="Filter by station" @change="$el.form.requestSubmit()" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100" />
                                                 </x-column-filter-dropdown>
                                                 @break
                                             @case('Incident date')
@@ -431,7 +413,7 @@
                                     {{ ($headerFilterTable ? ($memo->line_code ?: $memo->line_name) : ($memo->line_name ?: $memo->line_code)) ?: '—' }}
                                 </td>
                                 <td class="min-w-40 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->station_name ?: '—' }}</td>
-                                <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->incident_date?->format('d-m-Y') ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ \App\Support\IncidentDateTime::format($memo->incident_date, $memo->incident_time, 'd-m-Y') ?? '—' }}</td>
                                 @if($cmcSdmTable)
                                     <x-cmc-sdm-assessment-cells :row="\App\Support\CmcSdmTableRow::fromMemo($memo)" />
                                 @endif

@@ -137,7 +137,7 @@ class CmcStaffSdmTableTest extends TestCase
         $table = '(//table)[1]';
         $this->assertColumns($xpath, $table);
         $this->assertSame(
-            ['CURRENT-SDM', 'CFA', 'Late reporting', 'L-7', 'Central Station', '09-09-2026', '₹4,321', '14.5', '11', 'Final Warning'],
+            ['CURRENT-SDM', 'CFA', 'Late reporting', 'L-7', 'Central Station', '09-09-2026 14:35', '₹4,321', '14.5', '11', 'Final Warning'],
             $this->requiredCells($xpath, $table, 'CURRENT-SDM'),
         );
     }
@@ -156,6 +156,7 @@ class CmcStaffSdmTableTest extends TestCase
         $this->assertColumns($xpath, '(//table[ancestor::*[@role="dialog"]])[1]');
         $cells = $this->requiredCells($xpath, $recentTable, 'DASHBOARD-SDM');
         $this->assertSame('DASHBOARD-SDM', $cells[0]);
+        $this->assertSame('09 Sep 2026 14:35', $cells[5]);
         $this->assertSame(['₹2,500', '0', '8', 'Recall'], array_slice($cells, 6));
     }
 
@@ -178,7 +179,7 @@ class CmcStaffSdmTableTest extends TestCase
             ->assertJsonPath('memos.0.deficiency', 'Late reporting')
             ->assertJsonPath('memos.0.line', 'L-7')
             ->assertJsonPath('memos.0.station', 'Central Station')
-            ->assertJsonPath('memos.0.incident_date', '09 Sep 2026')
+            ->assertJsonPath('memos.0.incident_date', '09 Sep 2026 14:35')
             ->assertJsonPath('memos.0.proposed_penalty_amount', '₹1,750')
             ->assertJsonPath('memos.0.cumulative_negative_points', '2.5')
             ->assertJsonPath('memos.0.proposed_negative_points', null)
@@ -202,6 +203,8 @@ class CmcStaffSdmTableTest extends TestCase
         $importedTable = '//table[caption="Imported employee records, most recent incident first"]';
         $this->assertColumns($xpath, $liveTable);
         $this->assertColumns($xpath, $importedTable);
+        $this->assertSame('09 Sep 2026 14:35', $this->requiredCells($xpath, $liveTable, 'HISTORY-LIVE')[5]);
+        $this->assertSame('01 Jan 2025', $this->requiredCells($xpath, $importedTable, 'HISTORY-IMPORTED')[5]);
         $this->assertSame(['₹0', '3.75', '0', 'Warning'], array_slice($this->requiredCells($xpath, $liveTable, 'HISTORY-LIVE'), 6));
         $importedCells = $this->requiredCells($xpath, $importedTable, 'HISTORY-IMPORTED');
         $this->assertSame(['HISTORY-IMPORTED', '—', 'Left post early', 'L-1', 'Imported Station'], array_slice($importedCells, 0, 5));
@@ -353,6 +356,7 @@ class CmcStaffSdmTableTest extends TestCase
             'staff_name' => 'SDM Table Employee',
             'employee_number' => '009001',
             'incident_date' => '2026-09-09',
+            'incident_time' => '14:35:00',
             'status' => MemoStatus::CmcScrutiny,
             'workflow_version' => 2,
             'cmc_staff_id' => $this->viewer->id,
@@ -428,7 +432,7 @@ class CmcStaffSdmTableTest extends TestCase
     private function columnLabels(DOMXPath $xpath, string $table): array
     {
         return array_map(
-            fn (DOMNode $cell): string => $this->cellText($xpath->query('.//summary/span[1]', $cell)->item(0) ?? $cell),
+            fn (DOMNode $cell): string => $this->cellText($xpath->query('.//summary/span[1] | ./text()[normalize-space()]', $cell)->item(0) ?? $cell),
             iterator_to_array($xpath->query($table.'/thead/tr/th')),
         );
     }

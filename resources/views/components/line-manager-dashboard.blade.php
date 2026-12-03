@@ -114,7 +114,7 @@
                 <table class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
                     <thead class="bg-gray-50 dark:bg-gray-900/60">
                         <tr class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            {{-- <th scope="col" class="px-5 py-3 sm:px-6">SDM</th> --}}
+                            <th scope="col" class="px-5 py-3 sm:px-6">SDM Serial Number<x-sdm-serial-search /></th>
                             <th scope="col" class="px-5 py-3 sm:px-6">Line</th>
                             <th scope="col" class="px-5 py-3 sm:px-6">Station</th>
                             <th scope="col" class="px-5 py-3 sm:px-6">Status</th>
@@ -124,13 +124,14 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                         @forelse ($dashboard['recent_sdms'] as $memo)
                             <tr class="transition hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20">
+                                <td class="whitespace-nowrap px-5 py-4 text-sm sm:px-6"><a href="{{ route('sdm-memos.show', $memo) }}" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Open SDM</a></td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->line_code ?: 'Not recorded' }}</td>
                                 <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->station_name ?: 'Not recorded' }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-200 sm:px-6">{{ $memo->status->label() }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->submitted_at?->format('d M Y') }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">{{ request()->filled('serial_number') ? 'No SDM found in this list' : 'No SDMs match the selected filters.' }}</td></tr>
+                            <tr><td colspan="5" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">{{ request()->filled('serial_number') ? 'No SDM found in this list' : 'No SDMs match the selected filters.' }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -162,7 +163,9 @@
                 <button x-ref="lineModalClose" type="button" class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 text-xl font-bold text-gray-600 transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700" aria-label="Close SDM list" @click="closeLineModal()">&times;</button>
             </div>
 
-            <x-sdm-popup-search model="lineSerialNumber" load="loadLineMemos()" back="closeLineModal()" />
+            <div class="border-b border-gray-200 px-5 py-3 dark:border-gray-700 sm:px-6">
+                <button type="button" @click="closeLineModal()" class="h-10 rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">Back</button>
+            </div>
 
             <div class="min-h-48 overflow-auto">
                 <div x-show="lineModalLoading" class="flex min-h-48 items-center justify-center px-6 py-12 text-sm font-semibold text-gray-500 dark:text-gray-400" role="status">Loading SDMs…</div>
@@ -171,9 +174,10 @@
 
                 <div x-show="!lineModalLoading && !lineModalError && lineMemos.length === 0" class="flex min-h-48 items-center justify-center px-6 py-12 text-sm text-gray-500 dark:text-gray-400" x-text="lineSerialNumber.trim() ? 'No SDM found in this list' : 'No SDMs match the selected dashboard filters.'">No SDMs match the selected dashboard filters.</div>
 
-                <table x-show="!lineModalLoading && !lineModalError && lineMemos.length > 0" class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
+                <table class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
                     <thead class="sticky top-0 bg-gray-50 dark:bg-gray-900">
                         <tr class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                            <th scope="col" class="px-5 py-3 sm:px-6">SDM Serial Number<x-sdm-popup-search model="lineSerialNumber" load="loadLineMemos()" /></th>
                             <th scope="col" class="px-5 py-3 sm:px-6">Service</th>
                             <th scope="col" class="px-5 py-3">Line</th>
                             <th scope="col" class="px-5 py-3">Station</th>
@@ -184,6 +188,7 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                         <template x-for="memo in lineMemos" :key="memo.id">
                             <tr class="transition hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20">
+                                <td class="whitespace-nowrap px-5 py-4 text-sm sm:px-6"><a :href="memo.url" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Open SDM</a></td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300 sm:px-6" x-text="memo.service"></td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300" x-text="memo.line"></td>
                                 <td class="px-5 py-4 text-sm">

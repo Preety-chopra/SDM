@@ -11,11 +11,13 @@ use App\Models\HistoricalSdm;
 use App\Models\HistoricalSdmImport;
 use App\Models\Line;
 use App\Models\OutsourcedStaff;
+use App\Models\ServiceContract;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -87,7 +89,7 @@ class EmployeeHistoryTest extends TestCase
     public function test_search_shows_live_and_imported_records_for_the_exact_employee_and_contractor(): void
     {
         $contractor = Contractor::factory()->create();
-        $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'OLDER-SDM', 'incident_date' => '2026-02-01']);
+        $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'OLDER-SDM', 'incident_date' => '2026-02-01', 'incident_time' => '14:35:00']);
         $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'NEWER-SDM', 'incident_date' => '2026-03-01', 'status' => MemoStatus::Cancelled]);
         $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'PRIVATE-DRAFT', 'status' => MemoStatus::Draft]);
         $this->memo(['serial_number' => 'OTHER-CONTRACTOR']);
@@ -98,9 +100,10 @@ class EmployeeHistoryTest extends TestCase
 
         $this->actingAs($this->user(UserRole::CmcStaff))->get('/employee-history?'.http_build_query([
             'contractor_id' => $contractor->id, 'employee_number' => '009001',
-        ]))->assertOk()->assertSeeInOrder(['IMPORTED-SDM', 'OLDER-SDM', 'NEWER-SDM'])->assertSee('Cancelled')
+        ]))->assertOk()->assertViewHas('report', fn ($report) => $report->rows->pluck('memo')->all() === ['IMPORTED-SDM', 'OLDER-SDM', 'NEWER-SDM'])->assertSee('Cancelled')
             ->assertSee('<script>history()</script>')->assertDontSee('<script>history()</script>', false)
-            ->assertDontSee('123456789012')->assertDontSee('PRIVATE-DRAFT')
+            ->assertSee('01-Feb-26 14:35')
+            ->assertSee('123456789012')->assertDontSee('XXXX XXXX 9012')->assertDontSee('PRIVATE-DRAFT')
             ->assertDontSee('OTHER-CONTRACTOR')->assertDontSee('OTHER-EMPLOYEE')
             ->assertDontSee('UNRELATED-IMPORT')->assertDontSee('OTHER-IMPORTED-EMPLOYEE');
     }
@@ -108,7 +111,10 @@ class EmployeeHistoryTest extends TestCase
     public function test_working_record_uses_the_reference_heading_columns_and_running_awarded_points(): void
     {
         $agency = Contractor::factory()->create(['name' => 'M/s Transit Services', 'is_active' => false]);
-        OutsourcedStaff::factory()->for($agency)->create(['employee_id' => '009001', 'name' => 'Ravi Singh', 'aadhaar_number' => '123456789012']);
+        OutsourcedStaff::factory()->for($agency)->create(['employee_id' => '009001', 'name' => 'Ravi Singh', 'aadhaar_number' => '012345678901']);
+        $this->contract($agency, 'DMRC/TVS-01/2024');
+        $this->contract($agency, 'PRIVATE-DRAFT', 'draft');
+        $this->contract(Contractor::factory()->create(), 'OTHER-AGENCY');
         $this->historical($agency, [
             'memo_number' => '00047', 'source_line' => '2S', 'source_station' => 'HCC',
             'employee_name' => 'Ravi Singh', 'discrepancies' => 'Left post early', 'aadhaar_number' => '123456789012',
@@ -122,34 +128,39 @@ class EmployeeHistoryTest extends TestCase
 
         $filters = ['contractor_id' => $agency->id, 'employee_number' => '009001'];
         $response = $this->actingAs($this->user(UserRole::CmcStaff))->get(route('employee-history.index', $filters))
-            ->assertOk()->assertSee('Previous working record of Sh. Ravi Singh, Emp No. 009001 of M/s Transit Services')
+            ->assertOk()->assertSee('Previous working record')->assertSee('Ravi Singh')->assertSee('009001')
+            ->assertSee('Outsourced staff Name:')->assertSee('Outsourced staff Emp. No:')->assertSee('Aadhaar:')
+            ->assertSee('Contractor Name:')->assertSee('M/s Transit Services')->assertSee('Contract no:')->assertSee('DMRC/TVS-01/2024')
+            ->assertDontSee('PRIVATE-DRAFT')->assertDontSee('OTHER-AGENCY')
             ->assertSee(route('employee-history.download', $filters))->assertSee('Download Excel')
+            ->assertDontSee('Download Word')
             ->assertDontSee(route('employee-history.assessments', $filters))->assertDontSee('Assessment details')
-            ->assertDontSee('123456789012');
+            ->assertSee('012345678901')->assertDontSee('123456789012')->assertDontSee('XXXX XXXX 8901');
         $document = new \DOMDocument;
         $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($document);
-        $cells = fn (string $query) => array_map(fn ($cell) => trim($cell->textContent), iterator_to_array($xpath->query($query)));
+        $cells = fn (string $query) => array_map(fn ($cell) => trim($cell->nodeName === 'th' ? $xpath->evaluate('string(text()[1])', $cell) : $cell->textContent), iterator_to_array($xpath->query($query)));
 
-        $this->assertSame(['Sr.No.', 'Date', 'Memo No', 'Line', 'Station', 'Employee Name', 'Emp No', 'Aadhar Number', 'Discrepancies', 'Recommended Action', 'Penalty (in Rs)', 'Negative Points', 'Cumulative Negative Points'], $cells('//table/thead/tr[last()]/th'));
-        $this->assertSame(['1', '01-Jan-25', '00047', '2S', 'HCC', 'Ravi Singh', '009001', 'XXXX XXXX 9012', 'Left post early', 'Warning', '200', '2.5', '2.5'], $cells('//table/tbody/tr[1]/td'));
-        $this->assertSame(['Warning', '300', '3', '5.5'], array_slice($cells('//table/tbody/tr[2]/td'), 9));
-        $this->assertSame(['3', 'May 2026', 'UNDATED'], array_slice($cells('//table/tbody/tr[3]/td'), 0, 3));
+        $this->assertSame(['Sr.No.', 'SDM serial number', 'Incident Date', 'Line', 'Station', 'Discrepancies', 'Proposed Action on outsourced Staff', 'Proposed Penalty Amount on Contractor', 'Proposed Negative Points on Outsourced staff', 'Cumulative Negative Points on staff'], $cells('//table/thead/tr[last()]/th'));
+        $this->assertSame(['1', '00047', '01-Jan-25', '2S', 'HCC', 'Left post early', 'Warning', '200', '2.5', '2.5'], $cells('//table/tbody/tr[1]/td'));
+        $this->assertSame(['Warning', '300', '3', '5.5'], array_slice($cells('//table/tbody/tr[2]/td'), 6));
+        $this->assertSame(['3', 'UNDATED', 'May 2026'], array_slice($cells('//table/tbody/tr[3]/td'), 0, 3));
         $this->assertSame('5.5', $cells('//table/tbody/tr[3]/td[last()]')[0]);
     }
 
     public function test_excel_download_includes_the_complete_record_with_typed_cells_and_the_same_heading(): void
     {
         $agency = Contractor::factory()->create(['name' => 'NCES (Transit Services)', 'code' => 'NCES']);
+        $this->contract($agency, 'DMRC/TVS-01/2024');
         for ($i = 1; $i <= 26; $i++) {
             $this->historical($agency, ['memo_number' => sprintf('%04d', $i), 'employee_name' => 'Meera Rao',
-                'aadhaar_number' => '123456789012', 'discrepancies' => '=1+1', 'negative_points' => '1.25']);
+                'aadhaar_number' => '012345678901', 'discrepancies' => '=1+1', 'negative_points' => '1.25']);
         }
         $this->historical($agency, ['employee_number' => '9001', 'employee_name' => 'Unrelated']);
         $filters = ['contractor_id' => $agency->id, 'employee_number' => '009001', 'page' => 2];
         $viewer = $this->user(UserRole::ManagerOperations);
         $this->actingAs($viewer)->get(route('employee-history.index', $filters))
-            ->assertOk()->assertSee('0026')->assertDontSee('>0001<', false)->assertSee('32.5');
+            ->assertOk()->assertViewHas('records', fn ($records) => $records->pluck('sequence')->all() === [26])->assertSee('32.5');
 
         $response = $this->get('/employee-history/download?'.http_build_query($filters))->assertOk()
             ->assertDownload('employee-history-009001.xlsx')
@@ -158,19 +169,23 @@ class EmployeeHistoryTest extends TestCase
         try {
             file_put_contents($path, $response->streamedContent());
             $sheet = IOFactory::load($path)->getActiveSheet();
-            $this->assertSame('Previous working record of Sh. Meera Rao, Emp No. 009001 of M/s NCES', $sheet->getCell('A1')->getValue());
-            $this->assertSame('Cumulative Negative Points', $sheet->getCell('M2')->getValue());
-            $this->assertSame('01-Jan-25', $sheet->getCell('B3')->getFormattedValue());
-            $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('B3')->getDataType());
-            $this->assertSame('0001', $sheet->getCell('C3')->getValue());
-            $this->assertSame('009001', $sheet->getCell('G3')->getValue());
-            $this->assertSame('XXXX XXXX 9012', $sheet->getCell('H3')->getValue());
-            $this->assertSame('=1+1', $sheet->getCell('I3')->getValue());
-            $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('I3')->getDataType());
-            $this->assertSame(1.25, $sheet->getCell('L3')->getValue());
-            $this->assertSame(28, $sheet->getHighestDataRow());
-            $this->assertSame('0026', $sheet->getCell('C28')->getValue());
-            $this->assertSame(32.5, $sheet->getCell('M28')->getCalculatedValue());
+            $this->assertSame('Previous working record', $sheet->getCell('A1')->getValue());
+            $this->assertSame('Meera Rao', $sheet->getCell('D2')->getValue());
+            $this->assertSame('009001', $sheet->getCell('D3')->getValue());
+            $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('D3')->getDataType());
+            $this->assertSame('012345678901', $sheet->getCell('D4')->getValue());
+            $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('D4')->getDataType());
+            $this->assertSame('M/s NCES', $sheet->getCell('H2')->getValue());
+            $this->assertSame('DMRC/TVS-01/2024', $sheet->getCell('H3')->getValue());
+            $this->assertSame('Cumulative Negative Points on staff', $sheet->getCell('I6')->getValue());
+            $this->assertSame('01-Jan-25', $sheet->getCell('B7')->getFormattedValue());
+            $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('B7')->getDataType());
+            $this->assertSame('=1+1', $sheet->getCell('E7')->getValue());
+            $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('E7')->getDataType());
+            $this->assertSame(1.25, $sheet->getCell('H7')->getValue());
+            $this->assertSame(32, $sheet->getHighestDataRow());
+            $this->assertSame(26, $sheet->getCell('A32')->getValue());
+            $this->assertSame(32.5, $sheet->getCell('I32')->getCalculatedValue());
             $audit = AuditLog::query()->where('event', 'employee_history.export_requested')->sole();
             $this->assertSame($viewer->id, $audit->actor_id);
             $this->assertSame(['contractor_id' => $agency->id, 'employee_number' => '009001', 'record_count' => 26], $audit->after_values);
@@ -265,7 +280,7 @@ class EmployeeHistoryTest extends TestCase
         $this->assertSame([
             'SDM Serial Number', 'SDM Type', 'SDM Deficiency', 'Line', 'Station', 'Incident Date', 'Proposed Penalty Amount',
             'Cumulative Negative Points', 'Proposed Negative Points', 'Proposed Action', 'SNO', 'ON DUTY STAFF', 'FILE NO', 'Aadhar Number', 'C&P No',
-        ], array_map($cellText, iterator_to_array($xpath->query($table.'/thead/tr/th'))));
+        ], array_map(fn (\DOMNode $cell): string => trim($xpath->evaluate('string(text()[1])', $cell)), iterator_to_array($xpath->query($table.'/thead/tr/th'))));
         $this->assertSame([
             'HISTORY-42', '—', 'Reported late', '8 E', 'TEST STATION', '01 Jan 2025', '₹1,235', '0', '2.5', 'Written warning',
             '1', 'Workbook Staff', '009001', 'XXXX XXXX 9012', 'CP/42',
@@ -348,6 +363,15 @@ class EmployeeHistoryTest extends TestCase
         $user->assignRole($role->value);
 
         return $user;
+    }
+
+    private function contract(Contractor $agency, string $number, string $status = 'published'): ServiceContract
+    {
+        return ServiceContract::query()->create([
+            'contractor_id' => $agency->id, 'contract_group' => (string) Str::ulid(),
+            'contract_number' => $number, 'title' => 'Transit services', 'service_type' => SdmType::Cfs,
+            'effective_from' => '2024-01-01', 'effective_to' => '2027-12-31', 'status' => $status,
+        ]);
     }
 
     private function memo(array $attributes = []): ServiceDeficiencyMemo

@@ -60,7 +60,7 @@
                         <thead class="border-b border-gray-200 text-xs uppercase text-gray-500 dark:border-gray-700 dark:text-gray-400">
                             <tr>
                                 @foreach ($cmcSdmHeadings as $heading)
-                                    <th scope="col" class="whitespace-nowrap px-3 py-3">{{ $heading }}</th>
+                                    <th scope="col" class="whitespace-nowrap px-3 py-3">{{ $heading }}@if($heading === 'SDM Serial Number')<x-sdm-serial-search />@endif</th>
                                 @endforeach
                                 <x-cmc-sdm-assessment-headings />
                                 <th scope="col" class="whitespace-nowrap px-3 py-3">Employee</th>
@@ -106,7 +106,7 @@
                         <thead class="border-b border-gray-200 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
                             <tr>
                                 @foreach($cmcSdmHeadings as $heading)
-                                    <th scope="col" class="whitespace-nowrap px-3 py-3">{{ $heading }}</th>
+                                    <th scope="col" class="whitespace-nowrap px-3 py-3">{{ $heading }}@if($heading === 'SDM Serial Number')<x-sdm-serial-search />@endif</th>
                                 @endforeach
                                 <x-cmc-sdm-assessment-headings />
                                 <th scope="col" class="px-3 py-3">SNO</th>

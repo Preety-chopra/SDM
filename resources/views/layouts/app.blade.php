@@ -33,9 +33,6 @@
                                     <span class="hidden sm:inline">Back</span>
                                 </a>
                             @endif
-                            @if ($showSerialSearch)
-                                <x-sdm-serial-search />
-                            @endif
                         </div>
                     </div>
                 @endisset

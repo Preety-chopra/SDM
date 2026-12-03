@@ -115,12 +115,13 @@
                 <table class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
                     <thead class="bg-gray-50 dark:bg-gray-900/60">
                         <tr class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                            <th scope="col" class="whitespace-nowrap px-5 py-3 sm:px-6">
+                                SDM Serial Number
+                                <x-sdm-serial-search />
+                            </th>
                             @if ($cmcSdmTable)
-                                <th scope="col" class="whitespace-nowrap px-5 py-3 sm:px-6">SDM Serial Number</th>
                                 <th scope="col" class="whitespace-nowrap px-5 py-3">SDM Type</th>
                                 <th scope="col" class="min-w-48 px-5 py-3">SDM deficiency</th>
-                            @else
-                                <th scope="col" class="px-5 py-3 sm:px-6">Open SDM</th>
                             @endif
                             <th scope="col" class="px-5 py-3">Line</th>
                             <th scope="col" class="px-5 py-3">Station</th>

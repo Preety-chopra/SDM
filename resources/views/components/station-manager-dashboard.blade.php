@@ -113,7 +113,7 @@
                 <table class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
                     <thead class="bg-gray-50 dark:bg-gray-900/60">
                         <tr class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            {{-- <th scope="col" class="px-5 py-3 sm:px-6">SDM</th> --}}
+                            <th scope="col" class="px-5 py-3 sm:px-6">SDM Serial Number<x-sdm-serial-search /></th>
                             <th scope="col" class="px-5 py-3 sm:px-6">Line</th>
                             <th scope="col" class="px-5 py-3 sm:px-6">Station</th>
                             <th scope="col" class="px-5 py-3 sm:px-6">Status</th>
@@ -124,6 +124,7 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                         @forelse ($dashboard['recent_sdms'] as $memo)
                             <tr class="transition hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20">
+                                <td class="whitespace-nowrap px-5 py-4 text-sm sm:px-6"><a href="{{ route('sdm-memos.show', $memo) }}" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Open SDM</a></td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->line_code ?: 'Not recorded' }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->station_name ?: 'Not recorded' }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-200 sm:px-6">{{ $memo->status->label() }}</td>
@@ -131,7 +132,7 @@
                                 <td class="px-5 py-4 sm:px-6"><x-memo-priority :memo="$memo" /></td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">{{ request()->filled('serial_number') ? 'No SDM found in this list' : 'No SDMs match the selected filters.' }}</td></tr>
+                            <tr><td colspan="6" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">{{ request()->filled('serial_number') ? 'No SDM found in this list' : 'No SDMs match the selected filters.' }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

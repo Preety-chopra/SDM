@@ -53,7 +53,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         }
 
         $query = ServiceDeficiencyMemo::query()
-            ->select(['id', 'service_type', 'serial_number', 'is_urgent', 'station_name', 'line_code', 'line_name', 'incident_date', 'status', 'cancellation_type', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'cmc_staff_id', 'created_by', 'submitted_at', 'created_at', 'updated_at'])
+            ->select(['id', 'service_type', 'serial_number', 'is_urgent', 'station_name', 'line_code', 'line_name', 'incident_date', 'incident_time', 'status', 'cancellation_type', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'cmc_staff_id', 'created_by', 'submitted_at', 'created_at', 'updated_at'])
             ->with($relations);
 
         if ($user->hasAnyRole(UserRole::cmcRoles())) {
@@ -221,12 +221,15 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         };
     }
 
-    public function recentSubmittedBy(User $user, int $limit = 10): Collection
+    public function recentSubmittedBy(User $user, int $limit = 10, ?string $deficiencyType = null, ?string $serialNumber = null): Collection
     {
         return ServiceDeficiencyMemo::query()
             ->select(['id', 'service_type', 'serial_number', 'is_urgent', 'line_code', 'line_name', 'station_name', 'status', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'created_by', 'submitted_at', 'station_manager_opened_at'])
             ->whereBelongsTo($user, 'creator')
             ->whereNotNull('submitted_at')
+            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->when($deficiencyType, fn (Builder $query, string $type) => $query
+                ->whereHas('deficiencies', fn (Builder $query) => $query->where('type', $type)))
             ->with([
                 'deficiencies:id,memo_id,type',
                 'approvals:id,memo_id,role,decision',
