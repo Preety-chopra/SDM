@@ -310,6 +310,9 @@ class ServiceDeficiencyMemoController extends Controller
             'deficiencyLabels' => $deficiencyLabels,
             'timelineSteps' => $timelineSteps,
             'timelineApprovals' => $timelineApprovals,
+            'legacyTimelineHistory' => $sdmMemo->workflow_version < 2
+                ? $this->timeline->legacyHistory($sdmMemo, $request->user(), $timelineApprovals)
+                : collect(),
             'workflowRemarks' => $this->timeline->remarks(
                 $sdmMemo->workflow_version >= 2 ? $timelineSteps : $timelineApprovals,
                 $sdmMemo->workflow_version < 2

@@ -393,9 +393,7 @@
                                             @if(($stationManagerStatusView || $lineManagerStatusView) && $memo->hasPendingStationManagerCancellationRequest())
                                                 <span class="inline-flex rounded-full bg-orange-100 px-2.5 py-1 text-xs font-semibold text-orange-900 dark:bg-orange-950 dark:text-orange-200">Cancellation requested by SM</span>
                                             @endif
-                                            @if($category === null || $verificationTab)
-                                                <x-memo-revert-remarks :memo="$memo" />
-                                            @endif
+                                            <x-memo-revert-remarks :memo="$memo" />
                                         </div>
                                     @else
                                         <div class="flex items-center gap-2">

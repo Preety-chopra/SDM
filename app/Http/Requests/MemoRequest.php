@@ -194,7 +194,7 @@ abstract class MemoRequest extends FormRequest
                 $validator->errors()->add('deficiencies', 'TOM / CCC Inspection is available only for Ticketing memos.');
             }
 
-            if ($cashSelected && $this->input('service_type') === SdmType::Ticketing->value) {
+            if ($this->requiresCompleteMemo() && $cashSelected && $this->input('service_type') === SdmType::Ticketing->value) {
                 $this->validateCashAmountPresent($validator);
             }
 

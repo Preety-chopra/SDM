@@ -365,25 +365,27 @@ class ServiceDeficiencyMemoTest extends TestCase
     #[TestWith([['amount_type' => 'short']])]
     #[TestWith([['checking_official_name' => 'Checking Officer', 'remarks' => 'Inspection completed.']])]
     #[TestWith([['amount' => '', 'difference_amount' => '-50']])]
-    public function test_cash_mismatch_requires_at_least_one_amount_when_creating_a_memo(?array $cash): void
+    public function test_cash_mismatch_draft_can_be_created_without_any_amount(?array $cash): void
     {
         [$user] = $this->stationUserWithLine();
 
-        $this->actingAs($user)->post(route('sdm-memos.store'), [
+        $response = $this->actingAs($user)->post(route('sdm-memos.store'), [
             'service_type' => SdmType::Ticketing->value,
             'deficiencies' => [DeficiencyType::CashCheck->value],
             ...($cash === null ? [] : ['cash_check' => $cash]),
-        ])->assertSessionHasErrors([
-            'cash_check.amount' => 'Enter an excess amount, a short amount, or a hidden cash amount.',
-        ]);
+        ])->assertSessionHasNoErrors();
 
-        $this->assertDatabaseCount('service_deficiency_memos', 0);
-        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.created']);
+        $memo = ServiceDeficiencyMemo::query()->sole();
+        $response->assertRedirectToRoute('sdm-memos.edit', $memo);
+        $this->assertSame(MemoStatus::Draft, $memo->status);
+        $this->assertNull($memo->cashCheck->difference_amount);
+        $this->assertNull($memo->cashCheck->hidden_cash_amount);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'memo.created', 'auditable_id' => $memo->id]);
     }
 
-    #[TestWith(['sdm-memos.update'])]
+    #[TestWith(['sdm-memos.store-and-submit'])]
     #[TestWith(['sdm-memos.submit'])]
-    public function test_cash_mismatch_amounts_cannot_all_be_cleared_when_updating_or_submitting(string $route): void
+    public function test_cash_mismatch_requires_an_amount_when_submitting(string $route): void
     {
         [$user] = $this->stationUserWithLine();
         $memo = $this->draft($user, SdmType::Ticketing, 'CASH-REQUIRED');
@@ -391,7 +393,7 @@ class ServiceDeficiencyMemoTest extends TestCase
         $memo->cashCheck()->create(['difference_amount' => '-50.00', 'hidden_cash_amount' => '25.00']);
         $contractor = Contractor::query()->create(['name' => 'Metro Services', 'is_active' => true]);
 
-        $this->actingAs($user)->post(route($route, $memo), [
+        $this->actingAs($user)->post(route($route, $route === 'sdm-memos.submit' ? $memo : []), [
             'service_type' => SdmType::Ticketing->value,
             'contractor_id' => $contractor->id,
             'incident_date' => '18-08-2026',
@@ -412,6 +414,29 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->assertSame('25.00', $memo->cashCheck->hidden_cash_amount);
         $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.updated']);
         $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.submitted']);
+    }
+
+    public function test_cash_mismatch_amounts_can_all_be_cleared_when_updating_a_draft(): void
+    {
+        [$user] = $this->stationUserWithLine();
+        $memo = $this->draft($user, SdmType::Ticketing, 'CASH-DRAFT-CLEAR');
+        $memo->deficiencies()->create(['type' => DeficiencyType::CashCheck->value]);
+        $memo->cashCheck()->create(['difference_amount' => '-50.00', 'hidden_cash_amount' => '25.00']);
+
+        $this->actingAs($user)->from(route('sdm-memos.edit', $memo))->post(route('sdm-memos.update', $memo), [
+            'service_type' => SdmType::Ticketing->value,
+            'deficiencies' => [DeficiencyType::CashCheck->value],
+            'cash_check' => ['amount_type' => '', 'amount' => '', 'hidden_cash_amount' => ''],
+        ])->assertSessionHasNoErrors()->assertRedirectToRoute('sdm-memos.edit', $memo);
+
+        $memo->refresh();
+        $this->assertSame(MemoStatus::Draft, $memo->status);
+        $this->assertNull($memo->cashCheck->difference_amount);
+        $this->assertNull($memo->cashCheck->hidden_cash_amount);
+        $audit = $memo->auditLogs()->where('event', 'memo.updated')->sole();
+        $this->assertSame('-50.00', data_get($audit->before_values, 'cash_check.difference_amount'));
+        $this->assertNull(data_get($audit->after_values, 'cash_check.difference_amount'));
+        $this->assertNull(data_get($audit->after_values, 'cash_check.hidden_cash_amount'));
     }
 
     #[TestWith([['amount_type' => 'excess', 'amount' => '25'], '25.00', null])]
@@ -848,7 +873,10 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->actingAs($user)->post(route('sdm-memos.submit', $memo), [
             'service_type' => SdmType::Cfs->value,
             'serial_number' => 'CFS-100',
-        ])->assertSessionHasErrors(['contractor_id', 'incident_date', 'incident_time', 'staff_name', 'employee_number', 'deficiencies']);
+        ])->assertSessionHasErrors([
+            'contractor_id', 'incident_date', 'incident_time', 'staff_name', 'employee_number',
+            'deficiencies', 'outsourced_staff_acknowledged', 'station_manager_employee_number',
+        ]);
     }
 
     public function test_station_controller_can_create_a_draft_without_a_serial_number(): void
@@ -1976,7 +2004,7 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->actingAs($viewer)->get(route('sdm-memos.index'))
             ->assertOk()
             ->assertSee('name="service_type"', false)
-            ->assertDontSee('name="serial_number"', false)
+            ->assertSee('name="serial_number"', false)
             ->assertSee('name="station_id"', false)
             ->assertSee('name="line_code"', false)
             ->assertSee('name="incident_date"', false)

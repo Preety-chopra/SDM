@@ -90,6 +90,15 @@ class LineManagerMemoRevertTest extends TestCase
             ->assertOk()->assertSee($memo->serial_number);
         $this->get(route('sdm-memos.show', $memo))->assertOk()->assertSee($remarks);
         $this->post($url, $forward)->assertSessionHasNoErrors();
+        $this->get(route('sdm-memos.index'))->assertOk()->assertDontSee('Revert remarks:')->assertDontSee($remarks);
+        $this->get(route('sdm-memos.show', $memo))->assertOk()->assertSee($remarks);
+        if ($version === 1) {
+            $history = $this->get(route('sdm-memos.show', $memo))->assertOk()->viewData('legacyTimelineHistory');
+            $this->assertSame([
+                WorkflowStage::StationManager, WorkflowStage::LineManager, WorkflowStage::OperationsManager,
+                WorkflowStage::LineManager, WorkflowStage::OperationsManager, WorkflowStage::DeputyGeneralManager,
+            ], $history->pluck('role')->all());
+        }
 
         $memo->refresh();
         $this->assertSame($version === 2 ? WorkflowStepType::AmCmcToScrutiny : WorkflowStage::OperationsManager,
@@ -129,11 +138,13 @@ class LineManagerMemoRevertTest extends TestCase
         $this->assertSame('Please correct the incident details.', $audit->after_values['remarks']);
 
         $this->actingAs($sm)->get(route('sdm-memos.index', ['category' => 'pending']))
-            ->assertOk()->assertSee($memo->serial_number);
+            ->assertOk()->assertSee($memo->serial_number)->assertSee('Revert remarks:')->assertSee('Please correct the incident details.');
         $this->actingAs($sm)->post(route('sdm-memos.workflow.store', $memo), [
             'action' => 'forward',
             'forward_to_employee_number' => $am->employee_number,
         ])->assertSessionHasNoErrors();
+
+        $this->get(route('sdm-memos.index'))->assertOk()->assertDontSee('Revert remarks:')->assertDontSee('Please correct the incident details.');
 
         $memo->refresh();
         $pending = $version === 2 ? $memo->currentWorkflowStep : $memo->lineManagerApproval;
@@ -156,7 +167,7 @@ class LineManagerMemoRevertTest extends TestCase
         $this->assertSame($version === 2 ? WorkflowStepType::AmCmcToScrutiny : WorkflowStage::OperationsManager,
             $version === 2 ? $memo->currentWorkflowStep->stage : $memo->current_stage);
         $this->actingAs($am)->get(route('sdm-memos.index'))
-            ->assertOk()->assertSee('Please correct the incident details.');
+            ->assertOk()->assertDontSee('Please correct the incident details.');
         if ($version === 2) {
             $this->assertSame($sm->id, $memo->stationManagerWorkflowStep?->acted_by);
         }
@@ -260,12 +271,97 @@ class LineManagerMemoRevertTest extends TestCase
 
         $this->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee(['Initial forwarding remark.', 'First revert remark.', 'Second revert remark.', 'Resent after correction.']);
+            ->assertSee(['Initial forwarding remark.', 'First revert remark.', 'Second revert remark.', 'Resent after correction.'])
+            ->assertSeeInOrder(['Approval history', 'Initial forwarding remark.', 'First revert remark.', 'Resent after correction.', 'Second revert remark.', 'Resent after correction.']);
 
         $this->actingAs($memo->creator)->get(route('sdm-memos.show', $memo))
             ->assertOk()
             ->assertSee('Initial forwarding remark.')
             ->assertDontSee('First revert remark.');
+    }
+
+    public function test_legacy_history_orders_nested_returns_and_resends_even_in_the_same_second(): void
+    {
+        $this->freezeTime();
+        [$memo, $sm, $am] = $this->memoWithLineManager(1);
+        $memo->stationManagerApproval->update(['remarks' => 'Original SM forward.', 'signer_name' => $sm->name]);
+        $url = route('sdm-memos.workflow.store', $memo);
+        $this->actingAs($am)->post($url, ['action' => 'forward', 'remarks' => 'Original line forward.'])->assertSessionHasNoErrors();
+        $cmc = $memo->fresh()->approvals()->where('role', WorkflowStage::OperationsManager->value)->sole()->assignee;
+        $this->actingAs($cmc)->post($url, ['action' => 'return_to_line', 'remarks' => 'CMC return to line.'])->assertSessionHasNoErrors();
+        $this->actingAs($am)->post($url, ['action' => 'return', 'remarks' => 'Line return to SM.'])->assertSessionHasNoErrors();
+        $this->actingAs($sm)->post($url, [
+            'action' => 'forward', 'forward_to_employee_number' => $am->employee_number, 'remarks' => 'SM resend.',
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($am)->post($url, ['action' => 'forward', 'remarks' => 'Line resend.'])->assertSessionHasNoErrors();
+
+        $response = $this->get(route('sdm-memos.show', $memo))->assertOk();
+
+        $history = $response->viewData('legacyTimelineHistory');
+        $this->assertSame([
+            'Original SM forward.', 'Original line forward.', 'CMC return to line.', 'Line return to SM.',
+            'SM resend.', 'Line resend.', null, null,
+        ], $history->pluck('remarks')->all());
+        foreach ($history->whereNotNull('acted_at') as $entry) {
+            $this->assertSame(now()->format('d-m-Y H:i'), $entry->acted_at->format('d-m-Y H:i'));
+        }
+    }
+
+    #[TestWith(['line_penalty_review', 'return'])]
+    #[TestWith(['am_cmc_to_scrutiny', 'return_to_line'])]
+    #[TestWith(['cmc_assessment', 'return_to_cmc_sm'])]
+    #[TestWith(['cmc_verification', 'return'])]
+    #[TestWith(['am_cmc_to_dgm', 'return'])]
+    #[TestWith(['am_cmc_to_dgm', 'return_to_line'])]
+    #[TestWith(['dgm_cmc_approval', 'return'])]
+    public function test_revert_remarks_clear_on_the_next_handoff_at_every_level_and_remain_in_the_timeline(string $stage, string $action): void
+    {
+        $this->freezeTime();
+        [$memo] = $this->memoWithLineManager(2);
+        $step = $memo->workflowSteps()->where('stage', $stage)->sole();
+        foreach ($memo->workflowSteps()->where('sequence', '<', $step->sequence)->get() as $previous) {
+            $previous->update([
+                'decision' => 'forwarded', 'acted_by' => $previous->assigned_to,
+                'actor_name' => $previous->assigned_name, 'acted_at' => now(),
+            ]);
+        }
+        $staffId = $memo->workflowSteps()->where('stage', WorkflowStepType::CmcAssessment->value)->sole()->assigned_to;
+        $memo->update(['current_workflow_step_id' => $step->id, 'cmc_staff_id' => $staffId]);
+        $url = route('sdm-memos.workflow.store', $memo);
+        $remark = 'Recheck <evidence> before forwarding.';
+
+        $this->actingAs($step->assignee)->post($url, ['action' => $action, 'remarks' => $remark])
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $pending = $memo->fresh()->currentWorkflowStep;
+        $this->actingAs($pending->assignee)->get(route('sdm-memos.index'))
+            ->assertOk()->assertSee('Revert remarks:')->assertSee($remark)->assertDontSee($remark, false);
+        $this->get(route('sdm-memos.show', $memo))->assertOk()
+            ->assertViewHas('timelineSteps', fn ($steps): bool => $steps->contains(fn ($item): bool => $item->id === $step->id && $item->decision === 'returned' && $item->remarks === $remark));
+
+        $forward = ['action' => 'forward'];
+        if ($pending->stage === WorkflowStepType::StationManager) {
+            $forward['forward_to_employee_number'] = $step->assignee->employee_number;
+        } elseif ($pending->stage === WorkflowStepType::CmcAssignment) {
+            $forward = ['action' => 'assign', 'cmc_staff_id' => $staffId];
+        } elseif (in_array($pending->stage, [WorkflowStepType::LineReview, WorkflowStepType::CmcAssessment], true)) {
+            $forward['items'] = [['contract_penalty_clause_id' => $memo->serviceContract->penaltyClauses->first()->id, 'proposed_amount' => 100]];
+            $forward['proposed_total'] = 100;
+            $forward['negative_points'] = 1;
+            $forward['staff_action'] = 'warning';
+        }
+        $this->post($url, $forward)->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->get(route('sdm-memos.index'))->assertOk()->assertDontSee('Revert remarks:')->assertDontSee($remark);
+        $response = $this->get(route('sdm-memos.show', $memo))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $returned = $xpath->query('//li[@data-timeline-state="returned"]');
+        $this->assertCount(1, $returned);
+        $this->assertStringContainsString($remark, $returned->item(0)->textContent);
+        $this->assertStringContainsString($step->assignee->name, $returned->item(0)->textContent);
+        $this->assertDatabaseHas('memo_workflow_steps', ['id' => $step->id, 'decision' => 'returned', 'remarks' => $remark]);
     }
 
     private function memoWithLineManager(int $version): array

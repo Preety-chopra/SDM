@@ -79,6 +79,81 @@ final class MemoTimelineService
 
     /**
      * @param  Collection<int, MemoApproval>  $visibleApprovals
+     * @return Collection<int, MemoApproval>
+     */
+    public function legacyHistory(ServiceDeficiencyMemo $memo, User $viewer, Collection $visibleApprovals): Collection
+    {
+        $history = collect();
+        $visibleStages = $visibleApprovals->pluck('role');
+
+        foreach ($memo->legacyWorkflowReturns as $return) {
+            $stage = WorkflowStage::tryFrom($return->after_values['stage'] ?? '');
+            [$previousStage, $snapshotKey] = match ($stage) {
+                WorkflowStage::LineManager => [WorkflowStage::StationManager, 'station_manager_action'],
+                WorkflowStage::OperationsManager => [WorkflowStage::LineManager, 'line_manager_action'],
+                default => [null, null],
+            };
+            if ($previousStage === null) {
+                continue;
+            }
+
+            $snapshot = $return->before_values[$snapshotKey] ?? null;
+            if ($snapshot !== null && $visibleStages->containsStrict($previousStage)) {
+                $this->insertLegacyAction($history, (new MemoApproval([
+                    ...$snapshot,
+                    'role' => $previousStage,
+                    'assigned_name' => $snapshot['signer_name'] ?? 'Unknown user',
+                    'assigned_employee_number' => $snapshot['signer_employee_number'] ?? null,
+                    'acted_at' => isset($snapshot['acted_at'])
+                        ? Carbon::parse($snapshot['acted_at'])->setTimezone(config('app.timezone'))
+                        : null,
+                ]))->setRelation('attachments', collect()));
+            }
+            if ($visibleStages->containsStrict($stage) || ($return->after_values['returned_to'] ?? null) === $viewer->id) {
+                $history->push((new MemoApproval([
+                    'role' => $stage,
+                    'decision' => 'returned',
+                    'assigned_name' => $return->actor?->name ?? 'Unknown user',
+                    'signer_name' => $return->actor?->name ?? 'Unknown user',
+                    'acted_at' => $return->created_at,
+                    'remarks' => $return->after_values['remarks'] ?? null,
+                ]))->setRelation('attachments', collect()));
+            }
+        }
+
+        foreach ($visibleApprovals as $approval) {
+            if ($approval->decision === 'pending') {
+                $history->push($approval);
+            } else {
+                $this->insertLegacyAction($history, $approval);
+            }
+        }
+
+        return $history->values();
+    }
+
+    /** @param Collection<int, MemoApproval> $history */
+    private function insertLegacyAction(Collection $history, MemoApproval $approval): void
+    {
+        $sequence = $approval->role->sequence();
+        $insertAt = 0;
+        // Audit IDs establish return order even when several actions share the same timestamp.
+        foreach ($history as $index => $entry) {
+            if ($entry->decision === 'returned' && $entry->role->sequence() <= $sequence + 1) {
+                $insertAt = $index + 1;
+            }
+        }
+        while (($entry = $history->get($insertAt)) !== null
+            && $entry->decision !== 'returned'
+            && $entry->role->sequence() <= $sequence) {
+            $insertAt++;
+        }
+
+        $history->splice($insertAt, 0, [$approval]);
+    }
+
+    /**
+     * @param  Collection<int, MemoApproval>  $visibleApprovals
      * @return list<array{label: string, author: string, remarks: string, acted_at: \DateTimeInterface|null}>
      */
     public function visibleLegacyRemarks(ServiceDeficiencyMemo $memo, User $viewer, Collection $visibleApprovals): array

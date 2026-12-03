@@ -324,7 +324,7 @@
                             <p class="font-semibold">Submitted by {{ $memo->creator->name }}</p>
                             <p class="text-sm text-gray-500">{{ $memo->submitted_at->format('d-m-Y H:i') }}</p>
                         </li>
-                        @foreach($timelineApprovals as $approval)
+                        @foreach($legacyTimelineHistory as $approval)
                             <li class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <p class="font-semibold text-gray-900 dark:text-white">{{ $approval->role->label() }}</p>

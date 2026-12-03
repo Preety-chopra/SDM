@@ -224,7 +224,13 @@ class ServiceDeficiencyMemo extends Model
     public function latestRevertedWorkflowStep(): HasOne
     {
         return $this->hasOne(MemoWorkflowStep::class, 'memo_id')
-            ->ofMany(['acted_at' => 'max', 'id' => 'max'], fn (Builder $query) => $query->where('decision', 'returned'));
+            ->ofMany(['sequence' => 'max'], fn (Builder $query) => $query->where('decision', 'returned'));
+    }
+
+    public function latestWorkflowHandoffStep(): HasOne
+    {
+        return $this->hasOne(MemoWorkflowStep::class, 'memo_id')
+            ->ofMany(['sequence' => 'max'], fn (Builder $query) => $query->whereIn('decision', ['forwarded', 'approved']));
     }
 
     public function latestLineReturnAudit(): MorphOne
@@ -267,9 +273,24 @@ class ServiceDeficiencyMemo extends Model
 
     public function revertRemarks(): ?string
     {
-        return $this->workflow_version >= 2
-            ? $this->latestRevertedWorkflowStep?->remarks
-            : ($this->latestLineReturnAudit?->after_values['remarks'] ?? null);
+        if ($this->workflow_version >= 2) {
+            $returned = $this->latestRevertedWorkflowStep;
+
+            return $returned !== null && ($this->latestWorkflowHandoffStep?->sequence ?? 0) < $returned->sequence
+                ? $returned->remarks
+                : null;
+        }
+
+        $return = $this->latestLineReturnAudit;
+        $returnedStage = match ($return?->after_values['stage'] ?? null) {
+            WorkflowStage::LineManager->value => WorkflowStage::StationManager,
+            WorkflowStage::OperationsManager->value => WorkflowStage::LineManager,
+            default => null,
+        };
+
+        return $returnedStage !== null && $this->current_stage === $returnedStage
+            ? ($return->after_values['remarks'] ?? null)
+            : null;
     }
 
     public function latestActedApproval(): HasOne

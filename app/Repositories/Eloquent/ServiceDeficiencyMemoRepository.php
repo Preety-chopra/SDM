@@ -32,7 +32,8 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             'deficiencies:id,memo_id,type',
             'latestActedApproval',
             'latestActedWorkflowStep',
-            'latestRevertedWorkflowStep' => fn ($query) => $query->select(['memo_workflow_steps.id', 'memo_workflow_steps.memo_id', 'memo_workflow_steps.remarks', 'memo_workflow_steps.acted_at']),
+            'latestRevertedWorkflowStep' => fn ($query) => $query->select(['memo_workflow_steps.id', 'memo_workflow_steps.memo_id', 'memo_workflow_steps.sequence', 'memo_workflow_steps.remarks', 'memo_workflow_steps.acted_at']),
+            'latestWorkflowHandoffStep:id,memo_id,sequence',
             'latestLineReturnAudit',
             'cmcStaff:id,name',
             'cancellationApproval' => fn ($query) => $query->select(['memo_approvals.id', 'memo_approvals.memo_id', 'memo_approvals.role', 'memo_approvals.decision', 'memo_approvals.acted_at']),
@@ -235,6 +236,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                 'approvals:id,memo_id,role,decision',
                 'currentWorkflowStep:id,stage,decision',
                 'latestRevertedWorkflowStep',
+                'latestWorkflowHandoffStep:id,memo_id,sequence',
                 'latestLineReturnAudit',
                 'stationManagerApproval' => fn ($query) => $query->select([
                     'memo_approvals.id',
