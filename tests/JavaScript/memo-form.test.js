@@ -4,6 +4,45 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createMemoForm } from '../../resources/js/memo-form.js';
 
+test('cash mismatch requires an amount only when the deficiency is selected and hidden cash is blank', () => {
+    const template = readFileSync(new URL('../../resources/views/sdm-memos/form.blade.php', import.meta.url), 'utf8');
+    const input = template.match(/<x-text-input\b[^>]*id="cash_check_amount"[^>]*>/)[0];
+    const required = input.match(/::required="([^"]+)"/)?.[1];
+    assert.ok(required, 'A mismatch or hidden cash amount must be required');
+
+    for (const [serviceType, selected, hiddenCashAmount, expected] of [
+        ['ticketing', true, '', true],
+        ['ticketing', true, '25', false],
+        ['ticketing', false, '', false],
+        ['token_vending', true, '', false],
+    ]) {
+        const actual = runInNewContext(required, { serviceType, hiddenCashAmount, has: () => selected });
+        assert.equal(actual, expected);
+    }
+    const hidden = template.match(/<x-text-input\b[^>]*id="cash_check_hidden_cash_amount"[^>]*>/)[0];
+    assert.match(hidden, /x-model="hiddenCashAmount"/);
+});
+
+for (const type of ['excess', 'short']) {
+    test(`clearing the ${type} cash mismatch deselects the radios and clears only the mismatch amount`, () => {
+        const template = readFileSync(new URL('../../resources/views/sdm-memos/form.blade.php', import.meta.url), 'utf8');
+        const button = template.match(/<button\b[^>]*@click="[^"]*cashAmountType[^>]*>/)?.[0];
+        assert.ok(button, 'The cash mismatch needs a clear selection button');
+        assert.match(button, /type="button"/);
+        const handler = button.match(/@click="([^"]+)"/)[1];
+        const model = { cashAmountType: type };
+        const refs = { cashMismatchAmount: { value: '50' }, hiddenCashAmount: { value: '25' } };
+
+        runInNewContext(`with ($data) { ${handler} }`, { $data: model, $refs: refs });
+
+        assert.equal(model.cashAmountType, '');
+        assert.equal(refs.cashMismatchAmount.value, '');
+        assert.equal(refs.hiddenCashAmount.value, '25');
+        const radio = template.match(/<input\b[^>]*name="cash_check\[amount_type\]"[^>]*>/)[0];
+        assert.match(radio, /x-model="cashAmountType"/);
+    });
+}
+
 for (const [start, end] of [['09:15', '18:15'], ['00:00', '09:00'], ['15:00', '00:00'], ['23:45', '08:45'], ['09:15:00', '18:15']]) {
     test(`entering booked shift from ${start} fills booked shift to ${end}`, () => {
         const form = createMemoForm();

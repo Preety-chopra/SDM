@@ -24,6 +24,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -472,10 +473,12 @@ class SdmWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_station_controller_can_change_the_forwarded_station_manager_within_two_days_and_the_change_is_audited(): void
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_creator_can_change_the_forwarded_station_manager_after_two_days_with_or_without_a_station_and_the_change_is_audited(bool $hasStation): void
     {
         Carbon::setTestNow('2026-09-01 10:00:00');
-        [$stationUser, $originalStationManager] = $this->workflowUsers();
+        [$stationUser, $originalStationManager, , , , $station] = $this->workflowUsers();
         $replacementStationManager = $this->user(UserRole::StationManager, [
             'employee_number' => 'SM-REPLACEMENT',
         ]);
@@ -486,13 +489,18 @@ class SdmWorkflowTest extends TestCase
         ]);
         $memo = ServiceDeficiencyMemo::query()->sole();
 
-        $this->actingAs($stationUser)->get(route('sdm-memos.show', $memo))
+        if (! $hasStation) {
+            $stationUser->update(['station_id' => null]);
+        }
+        Carbon::setTestNow('2026-09-10 10:00:00');
+
+        $this->actingAs($stationUser)->withSession(['auth.station_id' => $station->id])->get(route('sdm-memos.show', $memo))
             ->assertOk()
             ->assertSee('Change forwarded SM')
+            ->assertSee('You can change the Station Manager while the SDM is pending with the assigned SM, provided they have not opened it.')
             ->assertSee('name="station_manager_employee_number"', false)
             ->assertSee($replacementStationManager->employee_number.' - '.$replacementStationManager->name);
 
-        Carbon::setTestNow('2026-09-03 09:59:59');
         $this->actingAs($stationUser)->patch(route('sdm-memos.station-manager.update', $memo), [
             'station_manager_employee_number' => $replacementStationManager->employee_number,
         ])->assertRedirect(route('sdm-memos.show', $memo));
@@ -517,7 +525,7 @@ class SdmWorkflowTest extends TestCase
         ], $audit->after_values);
     }
 
-    public function test_station_controller_cannot_change_the_forwarded_station_manager_after_two_days_or_after_sm_action(): void
+    public function test_station_controller_cannot_change_the_forwarded_station_manager_after_sm_action(): void
     {
         Carbon::setTestNow('2026-09-01 10:00:00');
         [$stationUser, $stationManager, $lineManager] = $this->workflowUsers();
@@ -529,11 +537,6 @@ class SdmWorkflowTest extends TestCase
             'station_manager_employee_number' => $stationManager->employee_number,
         ]);
         $memo = ServiceDeficiencyMemo::query()->sole();
-
-        Carbon::setTestNow('2026-09-03 10:00:01');
-        $this->actingAs($stationUser)->patch(route('sdm-memos.station-manager.update', $memo), [
-            'station_manager_employee_number' => $replacementStationManager->employee_number,
-        ])->assertForbidden();
 
         Carbon::setTestNow('2026-09-01 11:00:00');
         $this->actingAs($stationManager)->post(route('sdm-memos.workflow.store', $memo), [
@@ -549,7 +552,9 @@ class SdmWorkflowTest extends TestCase
         $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.station_manager.reassigned']);
     }
 
-    public function test_station_controller_can_change_the_forwarded_station_manager_for_contract_workflow_memos(): void
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_creator_can_change_the_forwarded_station_manager_for_old_contract_workflow_memos_with_or_without_a_station(bool $hasStation): void
     {
         Carbon::setTestNow('2026-09-01 10:00:00');
         [$stationUser, $originalStationManager, , , , $station] = $this->workflowUsers();
@@ -582,7 +587,12 @@ class SdmWorkflowTest extends TestCase
         ]);
         $memo->update(['current_workflow_step_id' => $stationManagerStep->id]);
 
-        $this->actingAs($stationUser)->patch(route('sdm-memos.station-manager.update', $memo), [
+        if (! $hasStation) {
+            $stationUser->update(['station_id' => null]);
+        }
+        Carbon::setTestNow('2026-09-10 10:00:00');
+
+        $this->actingAs($stationUser)->withSession(['auth.station_id' => $station->id])->patch(route('sdm-memos.station-manager.update', $memo), [
             'station_manager_employee_number' => $replacementStationManager->employee_number,
         ])->assertRedirect(route('sdm-memos.show', $memo));
 

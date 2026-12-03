@@ -15,10 +15,15 @@ import { createFeedbackForm } from './feedback-form';
 import { createRecallLetterEmployee, createRecallLetterNumber } from './recall-letter-form';
 import { preventInputWheelChanges } from './input-wheel-guard';
 import { createLoginStationSelect } from './login-station-select';
+import { attachCharacterCount } from './character-count';
 
 preventInputWheelChanges();
 
 window.Alpine = Alpine;
+
+Alpine.directive('character-count', (element, bindings, { cleanup }) => {
+    cleanup(attachCharacterCount(element));
+});
 
 Alpine.data('loginStationSelect', () => createLoginStationSelect());
 Alpine.data('feedbackForm', () => createFeedbackForm());

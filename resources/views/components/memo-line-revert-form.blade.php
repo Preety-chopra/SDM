@@ -26,7 +26,7 @@
             <x-input-error :messages="old('action') === $action ? $errors->get('action') : []" />
             <div>
                 <x-input-label :for="$modalName.'-remarks'" value="Revert remark (mandatory)" required />
-                <textarea id="{{ $modalName }}-remarks" name="remarks" rows="3" maxlength="5000" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">{{ old('action') === $action ? old('remarks') : '' }}</textarea>
+                <x-remarks-input id="{{ $modalName }}-remarks" name="remarks" rows="3" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100" :value="old('action') === $action ? old('remarks') : ''" />
                 <x-input-error :messages="old('action') === $action ? $errors->get('remarks') : []" class="mt-2" />
             </div>
             <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

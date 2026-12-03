@@ -359,7 +359,7 @@
             @unless($assignmentStage)
                 <div>
                     <x-input-label for="workflow-remarks" :value="$remarksLabel" :required="$dgmStage || $cmcVerificationStage || $amCmcToDgmStage"/>
-                    <textarea id="workflow-remarks" name="remarks" rows="3" class="{{ $inputClass }}"></textarea>
+                    <x-remarks-input id="workflow-remarks" name="remarks" rows="3" class="{{ $inputClass }}" />
                     <x-input-error :messages="$errors->get('remarks')" class="mt-2"/>
                 </div>
             @endunless
@@ -582,7 +582,7 @@
                     </div>
                     <div>
                         <x-input-label value="Objection remarks" required/>
-                        <textarea name="remarks" rows="3" class="{{ $inputClass }}" required></textarea>
+                        <x-remarks-input name="remarks" rows="3" class="{{ $inputClass }}" required />
                     </div>
                     <div>
                         <x-input-label value="Supporting attachment (optional)"/>

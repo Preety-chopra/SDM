@@ -427,8 +427,7 @@ final class ServiceDeficiencyMemoService
             if (! $lockedMemo->submitted_at
                 || ! $isAwaitingStationManager
                 || ! $assignment
-                || (! $isAssignedStationManager && ($lockedMemo->station_manager_opened_at !== null
-                    || $lockedMemo->submitted_at->lt(now()->subDays(2))))) {
+                || (! $isAssignedStationManager && $lockedMemo->station_manager_opened_at !== null)) {
                 throw ValidationException::withMessages([
                     'station_manager_employee_number' => 'The Station Manager can no longer be changed for this SDM.',
                 ]);

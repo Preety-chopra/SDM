@@ -138,7 +138,7 @@
                 @unless($isStationManagerViewer)
                     <section class="rounded-2xl border border-amber-200 bg-amber-50 p-6 shadow-sm dark:border-amber-900 dark:bg-amber-950/40">
                         <h3 class="font-semibold text-amber-950 dark:text-amber-100">Change forwarded SM</h3>
-                        <p class="mt-1 text-sm text-amber-800 dark:text-amber-200">You can change the Station Manager until {{ $memo->submitted_at->addDays(2)->format('d-m-Y H:i') }}, provided the assigned SM has not opened the SDM.</p>
+                        <p class="mt-1 text-sm text-amber-800 dark:text-amber-200">You can change the Station Manager while the SDM is pending with the assigned SM, provided they have not opened it.</p>
                         <form method="POST" action="{{ route('sdm-memos.station-manager.update', $memo) }}" class="mt-5 flex flex-col gap-4">
                             @csrf
                             @method('PATCH')
@@ -228,10 +228,10 @@
                             @csrf
                             @method('PATCH')
                             <x-input-label for="sm_remarks" value="SM remarks" />
-                            <textarea id="sm_remarks" name="sm_remarks" rows="3" maxlength="5000"
-                                @error('sm_remarks') aria-invalid="true" aria-describedby="sm_remarks_error" @enderror
+                            <x-remarks-input id="sm_remarks" name="sm_remarks" rows="3" :value="is_string($remarks) ? $remarks : $memo->sm_remarks"
+                                :aria-invalid="$errors->has('sm_remarks') ? 'true' : null" :aria-describedby="$errors->has('sm_remarks') ? 'sm_remarks_error' : null"
                                 class="block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-                            >{{ is_string($remarks) ? $remarks : $memo->sm_remarks }}</textarea>
+                            />
                             <x-input-error id="sm_remarks_error" :messages="$errors->get('sm_remarks')" />
                             <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">Save remarks</button>
                         </form>
@@ -396,7 +396,7 @@
                                 }"
                                 :required="$memo->current_stage !== \App\Enums\WorkflowStage::StationManager"
                             />
-                            <textarea id="remarks" name="remarks" rows="4" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white">{{ $isLegacyStationManagerConfirmation && old('action') === 'request_cancellation' ? '' : old('remarks') }}</textarea>
+                            <x-remarks-input id="remarks" name="remarks" rows="4" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white" :value="$isLegacyStationManagerConfirmation && old('action') === 'request_cancellation' ? '' : old('remarks')" />
                             <x-input-error :messages="$errors->get('remarks')" class="mt-2"/>
                         </div>
                         @if($memo->current_stage === \App\Enums\WorkflowStage::StationManager)

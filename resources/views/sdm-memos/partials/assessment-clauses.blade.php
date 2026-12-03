@@ -39,7 +39,7 @@
                 <div><x-input-label :for="$itemId.'-additional-cost'" value="Loss/damage cost"/><input id="{{ $itemId }}-additional-cost" name="{{ $itemName }}[calculation_inputs][additional_cost]" type="number" min="0" step="1" value="{{ old("$itemKey.calculation_inputs.additional_cost", $wholeAmountInput(data_get($prefillItem, 'calculation_inputs.additional_cost'))) }}" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')"></div>
             @endif
             <div><x-input-label :for="$itemId.'-amount'" value="Proposed amount" required/><input id="{{ $itemId }}-amount" name="{{ $itemName }}[proposed_amount]" type="number" min="0" step="1" value="{{ old("$itemKey.proposed_amount", $wholeAmountInput($prefillAmount)) }}" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')" :required="selectedClauses.includes('{{ $clause->id }}')"></div>
-            <div class="md:col-span-3"><x-input-label :for="$itemId.'-remarks'" value="Remarks (optional)"/><textarea id="{{ $itemId }}-remarks" name="{{ $itemName }}[justification]" rows="2" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')">{{ old("$itemKey.justification", data_get($prefillItem, 'justification')) }}</textarea></div>
+            <div class="md:col-span-3"><x-input-label :for="$itemId.'-remarks'" value="Remarks (optional)"/><x-remarks-input id="{{ $itemId }}-remarks" name="{{ $itemName }}[justification]" rows="2" class="{{ $inputClass }}" ::disabled="!selectedClauses.includes('{{ $clause->id }}')" :value="old($itemKey.'.justification', data_get($prefillItem, 'justification'))" /></div>
         </div>
     </article>
 @endforeach

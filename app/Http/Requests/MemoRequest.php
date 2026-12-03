@@ -141,11 +141,11 @@ abstract class MemoRequest extends FormRequest
             'cash_check.check_date' => ['nullable', 'required_with:cash_check.check_time', 'date_format:Y-m-d', 'before_or_equal:today'],
             'cash_check.check_time' => ['nullable', 'required_with:cash_check.check_date', 'date_format:H:i'],
             'cash_check.difference_amount' => ['nullable', 'numeric', 'between:-9999999999.99,9999999999.99'],
-            'cash_check.excess_amount' => ['nullable', 'numeric', 'between:0,9999999999.99'],
-            'cash_check.short_amount' => ['nullable', 'numeric', 'between:0,9999999999.99'],
+            'cash_check.excess_amount' => ['bail', 'nullable', 'integer', 'min:1', 'max:9999999999'],
+            'cash_check.short_amount' => ['bail', 'nullable', 'integer', 'min:1', 'max:9999999999'],
             'cash_check.amount_type' => ['nullable', 'required_with:cash_check.amount', 'string', Rule::in(['excess', 'short'])],
-            'cash_check.amount' => ['nullable', 'numeric', 'between:0,9999999999.99'],
-            'cash_check.hidden_cash_amount' => ['nullable', 'numeric', 'between:0,9999999999.99'],
+            'cash_check.amount' => ['bail', 'nullable', 'integer', 'min:1', 'max:9999999999'],
+            'cash_check.hidden_cash_amount' => ['bail', 'nullable', 'integer', 'min:1', 'max:9999999999'],
             'cash_check.checking_official_name' => ['nullable', 'string', 'max:255'],
             'cash_check.checking_official_designation' => ['nullable', 'string', 'max:100'],
             'cash_check.checking_official_employee_number' => ['nullable', 'string', 'max:100'],
@@ -169,6 +169,8 @@ abstract class MemoRequest extends FormRequest
             'shortfall_count.required' => 'Enter the number of staff shortfalls.',
             'shortfall_count.integer' => 'Enter a positive whole number for the staff shortfall.',
             'shortfall_count.min' => 'Enter a positive whole number for the staff shortfall.',
+            'cash_check.*.integer' => 'Enter a whole number greater than 0.',
+            'cash_check.*.min' => 'Enter a whole number greater than 0.',
         ];
     }
 
@@ -177,6 +179,8 @@ abstract class MemoRequest extends FormRequest
         return [function (Validator $validator): void {
             $types = $this->input('deficiencies', []);
             $cashSelected = in_array(DeficiencyType::CashCheck->value, $types, true);
+
+            $this->validateActualReportingTime($validator);
 
             if (! $validator->errors()->hasAny(['cash_check.excess_amount', 'cash_check.short_amount'])
                 && (float) $this->input('cash_check.excess_amount', 0) > 0
@@ -190,8 +194,8 @@ abstract class MemoRequest extends FormRequest
                 $validator->errors()->add('deficiencies', 'TOM / CCC Inspection is available only for Ticketing memos.');
             }
 
-            if ($this->requiresCompleteMemo() && $cashSelected && collect($this->input('cash_check', []))->filter(fn ($value) => filled($value))->isEmpty()) {
-                $validator->errors()->add('cash_check', 'Enter at least one TOM / CCC cash-check detail or remark.');
+            if ($cashSelected && $this->input('service_type') === SdmType::Ticketing->value) {
+                $this->validateCashAmountPresent($validator);
             }
 
             if ($this->requiresContractWorkflow()
@@ -250,6 +254,53 @@ abstract class MemoRequest extends FormRequest
                 $validator->errors()->add('attachments', 'A memo can contain no more than five attachments.');
             }
         }];
+    }
+
+    private function validateCashAmountPresent(Validator $validator): void
+    {
+        if ($validator->errors()->hasAny([
+            'cash_check', 'cash_check.amount', 'cash_check.hidden_cash_amount',
+            'cash_check.excess_amount', 'cash_check.short_amount', 'cash_check.difference_amount',
+        ])) {
+            return;
+        }
+
+        // Match the service's input precedence so ignored legacy values cannot satisfy the requirement.
+        $mismatchFields = match (true) {
+            $this->hasAny(['cash_check.amount', 'cash_check.amount_type']) => ['amount'],
+            $this->hasAny(['cash_check.excess_amount', 'cash_check.short_amount']) => ['excess_amount', 'short_amount'],
+            default => ['difference_amount'],
+        };
+        $hasAmount = collect([...$mismatchFields, 'hidden_cash_amount'])
+            ->contains(fn (string $field): bool => (float) $this->input('cash_check.'.$field, 0) !== 0.0);
+
+        if (! $hasAmount) {
+            $validator->errors()->add('cash_check.amount', 'Enter an excess amount, a short amount, or a hidden cash amount.');
+        }
+    }
+
+    private function validateActualReportingTime(Validator $validator): void
+    {
+        if (! in_array(DeficiencyType::LateReporting->value, (array) $this->input('deficiencies', []), true)) {
+            return;
+        }
+
+        foreach (['booked_shift_from', 'booked_shift_to', 'actual_reporting_time'] as $field) {
+            if ($validator->errors()->has('late_reporting.'.$field) || ! $this->filled('late_reporting.'.$field)) {
+                return;
+            }
+        }
+
+        $start = $this->input('late_reporting.booked_shift_from');
+        $end = $this->input('late_reporting.booked_shift_to');
+        $actual = $this->input('late_reporting.actual_reporting_time');
+        $withinShift = $start <= $end
+            ? $actual >= $start && $actual <= $end
+            : $actual >= $start || $actual <= $end;
+
+        if (! $withinShift) {
+            $validator->errors()->add('late_reporting.actual_reporting_time', 'Actual reporting time must be between the shift start and end times.');
+        }
     }
 
     private function requiresCompleteMemo(): bool

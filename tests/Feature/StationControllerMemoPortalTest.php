@@ -271,9 +271,14 @@ class StationControllerMemoPortalTest extends TestCase
             ->assertDontSee(route('sdm-memos.edit', $memo), false);
         $this->actingAs($controller)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertDontSee(route('sdm-memos.edit', $memo), false);
+            ->assertDontSee(route('sdm-memos.edit', $memo), false)
+            ->assertDontSee('Change forwarded SM');
         $this->actingAs($controller)->get(route('sdm-memos.edit', $memo))->assertForbidden();
         $this->actingAs($controller)->post(route('sdm-memos.update', $memo), ['staff_name' => 'Stale form edit'])->assertForbidden();
+        $this->actingAs($controller)->patch(route('sdm-memos.station-manager.update', $memo), [
+            'station_manager_employee_number' => $stationManager->employee_number,
+        ])->assertForbidden();
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.station_manager.reassigned']);
         $this->assertNull($memo->refresh()->staff_name);
     }
 

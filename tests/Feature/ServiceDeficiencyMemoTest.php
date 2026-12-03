@@ -22,6 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -80,6 +81,33 @@ class ServiceDeficiencyMemoTest extends TestCase
         $response->assertSee('data-contractor-contracts=', false)
             ->assertSee('data-contractor-ids-by-service-type=', false)
             ->assertSee('x-model="contractorId"', false);
+    }
+
+    #[TestWith([false, false])]
+    #[TestWith([false, true])]
+    #[TestWith([true, false])]
+    #[TestWith([true, true])]
+    public function test_create_and_edit_forms_render_remarks_as_textareas(bool $stationManager, bool $editing): void
+    {
+        [$user, , $station] = $this->stationUserWithLine();
+        if ($stationManager) {
+            $user->syncRoles([UserRole::StationManager->value]);
+        }
+        $this->actingAs($user)->withSession(['auth.station_id' => $station->id]);
+        $url = $editing
+            ? route('sdm-memos.edit', $this->draft($user, SdmType::Cfs, 'REMARKS-TEST'))
+            : route('sdm-memos.create');
+        $remarksName = $stationManager ? 'deficiency_remarks[other]' : 'station_record_brief_remarks';
+
+        $response = $this->get($url)->assertOk();
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $fields = (new \DOMXPath($document))->query('//textarea[@name="'.$remarksName.'"]');
+        $this->assertSame(1, $fields->length, 'The remarks field must render as an editable textarea.');
+        $this->assertSame('5000', $fields->item(0)->getAttribute('maxlength'));
+        $response->assertSee('Maximum 5,000 characters.')
+            ->assertDontSee('<x-remarks-input', false);
     }
 
     public function test_station_role_receives_memo_permissions_and_administrator_receives_all_permissions(): void
@@ -294,11 +322,207 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->assertSame(2, $xpath->query('//input[@type="radio" and @name="cash_check[amount_type]"]')->length);
         $this->assertSame(0, $xpath->query('//input[@name="cash_check[amount_type]" and @checked]')->length);
         $this->assertSame(1, $xpath->query('//input[@type="number" and @name="cash_check[amount]"]')->length);
+        $this->assertSame(1, $xpath->query('//button[@type="button" and normalize-space(.)="Clear selection"]')->length);
+        foreach (['amount', 'hidden_cash_amount'] as $field) {
+            $input = $xpath->query('//input[@name="cash_check['.$field.']"]')->item(0);
+            $this->assertSame('1', $input->getAttribute('min'));
+            $this->assertSame('1', $input->getAttribute('step'));
+            $this->assertSame('9999999999', $input->getAttribute('max'));
+        }
     }
 
-    #[TestWith(['excess', '50.25', '50.25', '50.25', '', '50.25'])]
-    #[TestWith(['short', '50.25', '-50.25', '', '50.25', '50.25'])]
-    #[TestWith(['excess', '0', '0.00', '0.00', '', '0.00'])]
+    #[DataProvider('invalidPositiveWholeCashAmounts')]
+    public function test_cash_amounts_reject_values_other_than_positive_whole_numbers(string $field, string $amount): void
+    {
+        [$user] = $this->stationUserWithLine();
+
+        $this->actingAs($user)->post(route('sdm-memos.store'), [
+            'service_type' => SdmType::Ticketing->value,
+            'deficiencies' => [DeficiencyType::CashCheck->value],
+            'cash_check' => ['amount_type' => 'short', $field => $amount],
+        ])->assertSessionHasErrors('cash_check.'.$field);
+
+        $this->assertDatabaseCount('service_deficiency_memos', 0);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.created']);
+    }
+
+    public static function invalidPositiveWholeCashAmounts(): array
+    {
+        $cases = [];
+        foreach (['amount', 'hidden_cash_amount', 'excess_amount', 'short_amount'] as $field) {
+            foreach (['0', '-1', '1.5', '1.0', '1e2', 'invalid', '10000000000'] as $amount) {
+                $cases[$field.' = '.$amount] = [$field, $amount];
+            }
+        }
+
+        return $cases;
+    }
+
+    #[TestWith([null])]
+    #[TestWith([[]])]
+    #[TestWith([['amount' => '', 'hidden_cash_amount' => '']])]
+    #[TestWith([['amount_type' => 'excess']])]
+    #[TestWith([['amount_type' => 'short']])]
+    #[TestWith([['checking_official_name' => 'Checking Officer', 'remarks' => 'Inspection completed.']])]
+    #[TestWith([['amount' => '', 'difference_amount' => '-50']])]
+    public function test_cash_mismatch_requires_at_least_one_amount_when_creating_a_memo(?array $cash): void
+    {
+        [$user] = $this->stationUserWithLine();
+
+        $this->actingAs($user)->post(route('sdm-memos.store'), [
+            'service_type' => SdmType::Ticketing->value,
+            'deficiencies' => [DeficiencyType::CashCheck->value],
+            ...($cash === null ? [] : ['cash_check' => $cash]),
+        ])->assertSessionHasErrors([
+            'cash_check.amount' => 'Enter an excess amount, a short amount, or a hidden cash amount.',
+        ]);
+
+        $this->assertDatabaseCount('service_deficiency_memos', 0);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.created']);
+    }
+
+    #[TestWith(['sdm-memos.update'])]
+    #[TestWith(['sdm-memos.submit'])]
+    public function test_cash_mismatch_amounts_cannot_all_be_cleared_when_updating_or_submitting(string $route): void
+    {
+        [$user] = $this->stationUserWithLine();
+        $memo = $this->draft($user, SdmType::Ticketing, 'CASH-REQUIRED');
+        $memo->deficiencies()->create(['type' => DeficiencyType::CashCheck->value]);
+        $memo->cashCheck()->create(['difference_amount' => '-50.00', 'hidden_cash_amount' => '25.00']);
+        $contractor = Contractor::query()->create(['name' => 'Metro Services', 'is_active' => true]);
+
+        $this->actingAs($user)->post(route($route, $memo), [
+            'service_type' => SdmType::Ticketing->value,
+            'contractor_id' => $contractor->id,
+            'incident_date' => '18-08-2026',
+            'incident_time' => '09:25',
+            'staff_name' => 'Test Staff',
+            'employee_number' => 'EMP-CASH',
+            'station_manager_employee_number' => User::query()->role(UserRole::StationManager->value)->value('employee_number'),
+            'outsourced_staff_acknowledged' => '1',
+            'deficiencies' => [DeficiencyType::CashCheck->value],
+            'cash_check' => ['amount' => '', 'hidden_cash_amount' => '', 'remarks' => 'Inspection completed.'],
+        ])->assertSessionHasErrors([
+            'cash_check.amount' => 'Enter an excess amount, a short amount, or a hidden cash amount.',
+        ]);
+
+        $memo->refresh();
+        $this->assertSame(MemoStatus::Draft, $memo->status);
+        $this->assertSame('-50.00', $memo->cashCheck->difference_amount);
+        $this->assertSame('25.00', $memo->cashCheck->hidden_cash_amount);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.updated']);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.submitted']);
+    }
+
+    #[TestWith([['amount_type' => 'excess', 'amount' => '25'], '25.00', null])]
+    #[TestWith([['amount_type' => 'short', 'amount' => '25'], '-25.00', null])]
+    #[TestWith([['hidden_cash_amount' => '25'], null, '25.00'])]
+    #[TestWith([['amount' => '', 'hidden_cash_amount' => '25'], null, '25.00'])]
+    #[TestWith([['excess_amount' => '25'], '25.00', null])]
+    #[TestWith([['short_amount' => '25'], '-25.00', null])]
+    public function test_cash_mismatch_accepts_any_one_cash_amount(array $cash, ?string $difference, ?string $hidden): void
+    {
+        [$user] = $this->stationUserWithLine();
+
+        $this->actingAs($user)->post(route('sdm-memos.store'), [
+            'service_type' => SdmType::Ticketing->value,
+            'deficiencies' => [DeficiencyType::CashCheck->value],
+            'cash_check' => $cash,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $memo = ServiceDeficiencyMemo::query()->sole();
+        $this->assertSame($difference, $memo->cashCheck->difference_amount);
+        $this->assertSame($hidden, $memo->cashCheck->hidden_cash_amount);
+        $audit = AuditLog::query()->where('event', 'memo.created')->sole();
+        $this->assertSame($difference, data_get($audit->after_values, 'cash_check.difference_amount'));
+        $this->assertSame($hidden, data_get($audit->after_values, 'cash_check.hidden_cash_amount'));
+    }
+
+    public function test_invalid_cash_amount_errors_are_displayed_beside_the_amount_fields(): void
+    {
+        [$user] = $this->stationUserWithLine();
+
+        $response = $this->actingAs($user)->followingRedirects()->from(route('sdm-memos.create'))->post(route('sdm-memos.store'), [
+            'service_type' => SdmType::Ticketing->value,
+            'deficiencies' => [DeficiencyType::CashCheck->value],
+            'cash_check' => ['amount_type' => 'excess', 'amount' => '1.5', 'hidden_cash_amount' => '0'],
+        ])->assertOk()->assertViewHas('errors', fn ($errors): bool => $errors->has('cash_check.amount') && $errors->has('cash_check.hidden_cash_amount'));
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        foreach (['cash_check_amount_error', 'cash_check_hidden_cash_amount_error'] as $id) {
+            $error = $xpath->query('//*[@id="'.$id.'"]')->item(0);
+            $this->assertInstanceOf(\DOMElement::class, $error);
+            $this->assertSame('Enter a whole number greater than 0.', trim($error->textContent));
+        }
+    }
+
+    public function test_clearing_a_saved_cash_mismatch_removes_its_type_and_amount_and_preserves_hidden_cash(): void
+    {
+        [$user] = $this->stationUserWithLine();
+        $memo = $this->draft($user, SdmType::Ticketing, 'CASH-CLEAR');
+        $memo->cashCheck()->create(['difference_amount' => '-50.00', 'hidden_cash_amount' => '25.00']);
+
+        $this->actingAs($user)->post(route('sdm-memos.update', $memo), [
+            'service_type' => SdmType::Ticketing->value,
+            'deficiencies' => [DeficiencyType::CashCheck->value],
+            'cash_check' => ['amount' => '', 'hidden_cash_amount' => '25'],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $memo->refresh();
+        $this->assertNull($memo->cashCheck->difference_amount);
+        $this->assertNull($memo->cashCheck->amount_type);
+        $this->assertSame('25.00', $memo->cashCheck->hidden_cash_amount);
+        $audit = AuditLog::query()->where('event', 'memo.updated')->where('auditable_id', $memo->id)->sole();
+        $this->assertSame('-50.00', data_get($audit->before_values, 'cash_check.difference_amount'));
+        $this->assertNull(data_get($audit->after_values, 'cash_check.difference_amount'));
+        $this->assertSame('25.00', data_get($audit->after_values, 'cash_check.hidden_cash_amount'));
+
+        $response = $this->get(route('sdm-memos.edit', $memo))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(0, $xpath->query('//input[@name="cash_check[amount_type]" and @checked]')->length);
+        $this->assertSame('', $xpath->query('//input[@name="cash_check[amount]"]')->item(0)->getAttribute('value'));
+    }
+
+    #[TestWith(['sdm-memos.update', 'amount'])]
+    #[TestWith(['sdm-memos.update', 'hidden_cash_amount'])]
+    #[TestWith(['sdm-memos.submit', 'amount'])]
+    #[TestWith(['sdm-memos.submit', 'hidden_cash_amount'])]
+    public function test_invalid_cash_amounts_cannot_update_or_submit_an_existing_memo(string $route, string $field): void
+    {
+        [$user] = $this->stationUserWithLine();
+        $memo = $this->draft($user, SdmType::Ticketing, 'CASH-INVALID');
+        $memo->deficiencies()->create(['type' => DeficiencyType::CashCheck->value]);
+        $memo->cashCheck()->create(['difference_amount' => '-50.00', 'hidden_cash_amount' => '25.00']);
+        $contractor = Contractor::query()->create(['name' => 'Metro Services', 'is_active' => true]);
+
+        $this->actingAs($user)->post(route($route, $memo), [
+            'service_type' => SdmType::Ticketing->value,
+            'contractor_id' => $contractor->id,
+            'incident_date' => '18-08-2026',
+            'incident_time' => '09:25',
+            'staff_name' => 'Test Staff',
+            'employee_number' => 'EMP-CASH',
+            'station_manager_employee_number' => User::query()->role(UserRole::StationManager->value)->value('employee_number'),
+            'outsourced_staff_acknowledged' => '1',
+            'deficiencies' => [DeficiencyType::CashCheck->value],
+            'cash_check' => ['amount_type' => 'short', 'amount' => '50', 'hidden_cash_amount' => '25', $field => '1.5'],
+        ])->assertSessionHasErrors(['cash_check.'.$field => 'Enter a whole number greater than 0.']);
+
+        $memo->refresh();
+        $this->assertSame(MemoStatus::Draft, $memo->status);
+        $this->assertSame('-50.00', $memo->cashCheck->difference_amount);
+        $this->assertSame('25.00', $memo->cashCheck->hidden_cash_amount);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.updated']);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.submitted']);
+    }
+
+    #[TestWith(['excess', '50', '50.00', '50.00', '', '50'])]
+    #[TestWith(['short', '50', '-50.00', '', '50.00', '50'])]
+    #[TestWith(['excess', '1', '1.00', '1.00', '', '1'])]
+    #[TestWith(['short', '9999999999', '-9999999999.00', '', '9999999999.00', '9999999999'])]
     public function test_cash_amount_and_radio_choice_are_saved_audited_and_restored_on_edit(string $type, ?string $amount, ?string $difference, string $savedExcess, string $savedShort, string $savedAmount): void
     {
         [$user] = $this->stationUserWithLine();
@@ -306,16 +530,16 @@ class ServiceDeficiencyMemoTest extends TestCase
         $response = $this->actingAs($user)->post(route('sdm-memos.store'), [
             'service_type' => SdmType::Ticketing->value,
             'deficiencies' => [DeficiencyType::CashCheck->value],
-            'cash_check' => ['amount_type' => $type, 'amount' => $amount, 'hidden_cash_amount' => '25.75'],
+            'cash_check' => ['amount_type' => $type, 'amount' => $amount, 'hidden_cash_amount' => '25'],
         ]);
 
         $response->assertSessionHasNoErrors()->assertRedirect();
         $memo = ServiceDeficiencyMemo::query()->sole();
         $this->assertSame($difference, $memo->cashCheck->difference_amount);
-        $this->assertSame('25.75', $memo->cashCheck->hidden_cash_amount);
+        $this->assertSame('25.00', $memo->cashCheck->hidden_cash_amount);
         $audit = AuditLog::query()->where('auditable_type', ServiceDeficiencyMemo::class)->where('auditable_id', $memo->id)->latest('id')->firstOrFail();
         $this->assertSame($difference, data_get($audit->after_values, 'cash_check.difference_amount'));
-        $this->assertSame('25.75', data_get($audit->after_values, 'cash_check.hidden_cash_amount'));
+        $this->assertSame('25.00', data_get($audit->after_values, 'cash_check.hidden_cash_amount'));
         $this->assertSame($savedExcess === '' ? null : $savedExcess, data_get($audit->after_values, 'cash_check.excess_amount'));
         $this->assertSame($savedShort === '' ? null : $savedShort, data_get($audit->after_values, 'cash_check.short_amount'));
 
@@ -323,7 +547,7 @@ class ServiceDeficiencyMemoTest extends TestCase
         $document = new \DOMDocument;
         @$document->loadHTML($edit->getContent());
         $xpath = new \DOMXPath($document);
-        foreach (['amount' => $savedAmount, 'hidden_cash_amount' => '25.75'] as $field => $expected) {
+        foreach (['amount' => $savedAmount, 'hidden_cash_amount' => '25'] as $field => $expected) {
             $input = $xpath->query(sprintf('//input[@name="cash_check[%s]"]', $field))->item(0);
             $this->assertInstanceOf(\DOMElement::class, $input);
             $this->assertSame($expected, $input->getAttribute('value'));
@@ -342,12 +566,12 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->actingAs($user)->post(route('sdm-memos.store'), [
             'service_type' => SdmType::Ticketing->value,
             'deficiencies' => [DeficiencyType::CashCheck->value],
-            'cash_check' => ['amount' => $amount, 'hidden_cash_amount' => '25.75'],
+            'cash_check' => ['amount' => $amount, 'hidden_cash_amount' => '25'],
         ])->assertSessionHasNoErrors()->assertRedirect();
 
         $memo = ServiceDeficiencyMemo::query()->sole();
         $this->assertNull($memo->cashCheck->difference_amount);
-        $this->assertSame('25.75', $memo->cashCheck->hidden_cash_amount);
+        $this->assertSame('25.00', $memo->cashCheck->hidden_cash_amount);
         $response = $this->get(route('sdm-memos.edit', $memo))->assertOk();
         $document = new \DOMDocument;
         @$document->loadHTML($response->getContent());
@@ -397,19 +621,19 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->actingAs($user)->post(route('sdm-memos.update', $memo), [
             'service_type' => SdmType::Ticketing->value,
             'deficiencies' => [DeficiencyType::CashCheck->value],
-            'cash_check' => ['amount_type' => 'excess', 'amount' => '12.50', 'hidden_cash_amount' => null],
+            'cash_check' => ['amount_type' => 'excess', 'amount' => '12', 'hidden_cash_amount' => null],
         ])->assertSessionHasNoErrors()->assertRedirect();
 
         $memo->refresh();
-        $this->assertSame('12.50', $memo->cashCheck->difference_amount);
+        $this->assertSame('12.00', $memo->cashCheck->difference_amount);
         $this->assertNull($memo->cashCheck->hidden_cash_amount);
         $audit = AuditLog::query()->where('event', 'memo.updated')->where('auditable_id', $memo->id)->sole();
         $this->assertSame('50.25', data_get($audit->before_values, 'cash_check.short_amount'));
-        $this->assertSame('12.50', data_get($audit->after_values, 'cash_check.excess_amount'));
+        $this->assertSame('12.00', data_get($audit->after_values, 'cash_check.excess_amount'));
         $this->assertNull(data_get($audit->after_values, 'cash_check.short_amount'));
 
         $this->get(route('sdm-memos.show', $memo))->assertOk()
-            ->assertSeeInOrder(['Excess amount', '12.50', 'Short amount', 'Hidden cash amount']);
+            ->assertSeeInOrder(['Excess amount', '12.00', 'Short amount', 'Hidden cash amount']);
     }
 
     public function test_invalid_cash_amount_submission_preserves_the_amount_radio_choice_and_hidden_cash(): void
@@ -444,7 +668,7 @@ class ServiceDeficiencyMemoTest extends TestCase
     #[TestWith([null, '0', 'cash_check.amount_type'])]
     #[TestWith(['', '10', 'cash_check.amount_type'])]
     #[TestWith([['excess', 'short'], '10', 'cash_check.amount_type'])]
-    public function test_cash_amount_requires_a_valid_single_type_and_nonnegative_amount(string|array|null $type, string $amount, string $error): void
+    public function test_cash_amount_requires_a_valid_single_type_and_positive_whole_amount(string|array|null $type, string $amount, string $error): void
     {
         [$user] = $this->stationUserWithLine();
 
@@ -1093,7 +1317,7 @@ class ServiceDeficiencyMemoTest extends TestCase
                 'check_date' => '2026-08-17',
                 'check_time' => '21:35',
                 'difference_amount' => '-50.00',
-                'hidden_cash_amount' => '100.00',
+                'hidden_cash_amount' => '100',
                 'checking_official_name' => 'Checking Officer',
                 'checking_official_designation' => 'Manager',
                 'checking_official_employee_number' => 'EMP-55',
@@ -1518,6 +1742,135 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->get(route('sdm-memos.edit', $memo))->assertOk()
             ->assertSee('data-booked-shift-from="'.$start.'"', false)
             ->assertSee('data-booked-shift-to="'.$end.'"', false);
+    }
+
+    #[TestWith(['09:00', '17:00', '08:59'])]
+    #[TestWith(['09:00', '17:00', '17:01'])]
+    #[TestWith(['22:00', '06:00', '21:59'])]
+    #[TestWith(['22:00', '06:00', '06:01'])]
+    public function test_late_reporting_rejects_actual_reporting_times_outside_the_shift(string $start, string $end, string $actual): void
+    {
+        [$user] = $this->stationUserWithLine();
+
+        $this->actingAs($user)->post(route('sdm-memos.store'), [
+            'service_type' => SdmType::Cfs->value,
+            'deficiencies' => [DeficiencyType::LateReporting->value],
+            'late_reporting' => [
+                'booked_shift_from' => $start,
+                'booked_shift_to' => $end,
+                'actual_reporting_time' => $actual,
+            ],
+        ])->assertSessionHasErrors([
+            'late_reporting.actual_reporting_time' => 'Actual reporting time must be between the shift start and end times.',
+        ]);
+
+        $this->assertDatabaseCount('service_deficiency_memos', 0);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.created']);
+    }
+
+    #[TestWith(['09:00', '17:00', '17:00'])]
+    #[TestWith(['22:00', '06:00', '22:30'])]
+    #[TestWith(['22:00', '06:00', '00:30'])]
+    #[TestWith(['22:00', '06:00', '06:00'])]
+    public function test_late_reporting_accepts_actual_reporting_times_within_the_shift(string $start, string $end, string $actual): void
+    {
+        [$user] = $this->stationUserWithLine();
+
+        $this->actingAs($user)->post(route('sdm-memos.store'), [
+            'service_type' => SdmType::Cfs->value,
+            'deficiencies' => [DeficiencyType::LateReporting->value],
+            'late_reporting' => [
+                'booked_shift_from' => $start,
+                'booked_shift_to' => $end,
+                'actual_reporting_time' => $actual,
+            ],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $memo = ServiceDeficiencyMemo::query()->sole();
+        $this->assertSame($actual, $memo->deficiencies()->sole()->lateReporting->actual_reporting_time);
+        $this->assertSame($actual, AuditLog::query()->where('event', 'memo.created')->sole()->after_values['deficiencies'][0]['late_reporting']['actual_reporting_time']);
+    }
+
+    #[TestWith(['sdm-memos.update'])]
+    #[TestWith(['sdm-memos.submit'])]
+    public function test_late_reporting_outside_the_shift_cannot_update_or_submit_an_existing_memo(string $route): void
+    {
+        [$user] = $this->stationUserWithLine();
+        $contractor = Contractor::query()->create(['name' => 'Metro Services', 'is_active' => true]);
+        $memo = $this->draft($user, SdmType::Cfs, 'CFS-INVALID-REPORTING');
+        $deficiency = $memo->deficiencies()->create(['type' => DeficiencyType::LateReporting->value]);
+        $detail = $deficiency->lateReporting()->create([
+            'booked_shift_from' => '09:00', 'booked_shift_to' => '17:00', 'actual_reporting_time' => '09:25',
+        ]);
+
+        $this->actingAs($user)->post(route($route, $memo), [
+            'service_type' => SdmType::Cfs->value,
+            'contractor_id' => $contractor->id,
+            'incident_date' => '18-08-2026',
+            'incident_time' => '09:25',
+            'staff_name' => 'Test Staff',
+            'employee_number' => 'EMP-LATE',
+            'station_manager_employee_number' => User::query()->role(UserRole::StationManager->value)->value('employee_number'),
+            'outsourced_staff_acknowledged' => '1',
+            'deficiencies' => [DeficiencyType::LateReporting->value],
+            'late_reporting' => [
+                'booked_shift_from' => '09:00', 'booked_shift_to' => '17:00', 'actual_reporting_time' => '17:01',
+            ],
+        ])->assertSessionHasErrors('late_reporting.actual_reporting_time');
+
+        $this->assertSame(MemoStatus::Draft, $memo->fresh()->status);
+        $this->assertSame('09:25', $detail->fresh()->actual_reporting_time);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.updated']);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.submitted']);
+    }
+
+    public function test_late_reporting_drafts_can_still_be_saved_without_reporting_times(): void
+    {
+        [$user] = $this->stationUserWithLine();
+
+        $this->actingAs($user)->post(route('sdm-memos.store'), [
+            'service_type' => SdmType::Cfs->value,
+            'deficiencies' => [DeficiencyType::LateReporting->value],
+            'late_reporting' => [],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(MemoStatus::Draft, ServiceDeficiencyMemo::query()->sole()->status);
+    }
+
+    public function test_late_reporting_rejects_malformed_times_before_comparing_the_shift(): void
+    {
+        [$user] = $this->stationUserWithLine();
+
+        $this->actingAs($user)->post(route('sdm-memos.store'), [
+            'service_type' => SdmType::Cfs->value,
+            'deficiencies' => [DeficiencyType::LateReporting->value],
+            'late_reporting' => [
+                'booked_shift_from' => 'invalid', 'booked_shift_to' => '17:00', 'actual_reporting_time' => '09:25',
+            ],
+        ])->assertSessionHasErrors('late_reporting.booked_shift_from')
+            ->assertSessionDoesntHaveErrors('late_reporting.actual_reporting_time');
+
+        $this->assertDatabaseCount('service_deficiency_memos', 0);
+    }
+
+    public function test_late_reporting_validation_error_is_displayed_beside_the_actual_reporting_time(): void
+    {
+        [$user] = $this->stationUserWithLine();
+
+        $this->actingAs($user)->from(route('sdm-memos.create'))->post(route('sdm-memos.store'), [
+            'service_type' => SdmType::Cfs->value,
+            'deficiencies' => [DeficiencyType::LateReporting->value],
+            'late_reporting' => [
+                'booked_shift_from' => '09:00', 'booked_shift_to' => '17:00', 'actual_reporting_time' => '17:01',
+            ],
+        ])->assertRedirect(route('sdm-memos.create'));
+
+        $this->get(route('sdm-memos.create'))->assertOk()->assertSeeInOrder([
+            'id="actual_reporting_time"',
+            'aria-invalid="true" aria-describedby="actual_reporting_time_error"',
+            'id="actual_reporting_time_error"',
+            'Actual reporting time must be between the shift start and end times.',
+        ], false);
     }
 
     public function test_late_reporting_uses_custom_times_and_displays_the_calculated_delay(): void

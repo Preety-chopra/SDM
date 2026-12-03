@@ -8,6 +8,8 @@
     $complaintStationId = old('public_complaint.station_id', $memo?->publicComplaint?->station_id ?? $defaultComplaintStationId);
     $incidentTime = substr((string) old('incident_time', $memo?->incident_time ?? now('Asia/Kolkata')->format('H:i')), 0, 5);
     $cashAmountType = old('cash_check.amount_type', $memo?->cashCheck?->amount_type);
+    $cashInputAmount = fn (?string $amount) => $amount === null ? null : preg_replace('/\.0+$/', '', $amount);
+    $hiddenCashAmount = old('cash_check.hidden_cash_amount', $cashInputAmount($memo?->cashCheck?->hidden_cash_amount));
     $inputClass = 'mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100';
     $isDraft = ! $memo || $memo->status === \App\Enums\MemoStatus::Draft;
     $useDeficiencyRemarks = request()->user()->hasRole(\App\Enums\UserRole::StationManager->value)
@@ -246,7 +248,8 @@
                                 <input id="booked_shift_to" type="time" name="late_reporting[booked_shift_to]" value="{{ $lateTime('booked_shift_to') }}" x-model="bookedShiftTo" class="{{ $inputClass }}">
                             </div>
                             <div><x-input-label for="actual_reporting_time" value="Actual reporting time" required/>
-                                <input id="actual_reporting_time" type="time" name="late_reporting[actual_reporting_time]" value="{{ $lateTime('actual_reporting_time') }}" x-model="actualReportingTime" class="{{ $inputClass }}">
+                                <input id="actual_reporting_time" type="time" name="late_reporting[actual_reporting_time]" value="{{ $lateTime('actual_reporting_time') }}" x-model="actualReportingTime" @error('late_reporting.actual_reporting_time') aria-invalid="true" aria-describedby="actual_reporting_time_error" @enderror class="{{ $inputClass }}">
+                                <x-input-error id="actual_reporting_time_error" :messages="$errors->get('late_reporting.actual_reporting_time')"/>
                                 <p x-cloak x-show="delayLabel" class="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-300">Delay: <span x-text="delayLabel"></span></p>
                             </div>
                         </div>
@@ -271,6 +274,7 @@
                                 $field = 'deficiency_remarks.'.$type;
                                 $fieldId = 'deficiency_remarks_'.$type;
                                 $isOther = $type === \App\Enums\DeficiencyType::Other->value;
+                                $remarksRequired = $isOther ? "has('{$type}')" : 'false';
                                 $value = old($field, $memo?->deficiencies->first(fn ($deficiency) => $deficiency->type->value === $type)?->remarks);
                                 $messages = $isOther ? array_merge($errors->get($field), $errors->get('station_record_brief_remarks')) : $errors->get($field);
                             @endphp
@@ -278,10 +282,10 @@
                                 <x-input-label :for="$fieldId" :required="$isOther">
                                     <span x-text="labelFor('{{ $type }}') + ' remarks'"></span>
                                 </x-input-label>
-                                <textarea id="{{ $fieldId }}" name="deficiency_remarks[{{ $type }}]" rows="3" maxlength="5000"
-                                    :disabled="!has('{{ $type }}')" @if($isOther) :required="has('{{ $type }}')" @endif
-                                    @if($messages) aria-invalid="true" aria-describedby="{{ $fieldId }}_error" @endif
-                                    class="{{ $inputClass }}">{{ is_string($value) ? $value : '' }}</textarea>
+                                <x-remarks-input :id="$fieldId" name="deficiency_remarks[{{ $type }}]" rows="3" :value="$value"
+                                    ::disabled="!has('{{ $type }}')" ::required="{{ $remarksRequired }}"
+                                    :aria-invalid="$messages ? 'true' : null" :aria-describedby="$messages ? $fieldId.'_error' : null"
+                                    class="{{ $inputClass }}" />
                                 <x-input-error :id="$fieldId.'_error'" :messages="$messages" />
                             </div>
                         @endforeach
@@ -290,7 +294,7 @@
                             <x-input-label for="station_record_brief_remarks">
                                 Remarks <span x-text="has('{{ \App\Enums\DeficiencyType::Other->value }}') ? '(required for Other Discrepancy)' : '(optional)'">(optional)</span>
                             </x-input-label>
-                            <textarea id="station_record_brief_remarks" name="station_record_brief_remarks" rows="4" :required="has('{{ \App\Enums\DeficiencyType::Other->value }}')" @error('station_record_brief_remarks') aria-invalid="true" aria-describedby="station_record_brief_remarks_error" @enderror class="{{ $inputClass }}">{{ old('station_record_brief_remarks', $memo?->station_record_brief_remarks) }}</textarea>
+                            <x-remarks-input id="station_record_brief_remarks" name="station_record_brief_remarks" rows="4" ::required="has('{{ \App\Enums\DeficiencyType::Other->value }}')" :aria-invalid="$errors->has('station_record_brief_remarks') ? 'true' : null" :aria-describedby="$errors->has('station_record_brief_remarks') ? 'station_record_brief_remarks_error' : null" class="{{ $inputClass }}" :value="old('station_record_brief_remarks', $memo?->station_record_brief_remarks)" />
                             <x-input-error id="station_record_brief_remarks_error" :messages="$errors->get('station_record_brief_remarks')"/>
                         </div>
                     @endif
@@ -313,29 +317,33 @@
                             <x-input-label for="cash_check_time" value="Time of check (24 hour) in hh:mm format"/>
                             <input id="cash_check_time" type="time" name="cash_check[check_time]" value="{{ old('cash_check.check_time', $memo?->cashCheck?->checked_at?->format('H:i') ?? now('Asia/Kolkata')->format('H:i')) }}" class="{{ $inputClass }}">
                         </div>
-                        <div class="flex flex-col gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50 md:col-span-2">
+                        <div x-data="{ cashAmountType: @js($cashAmountType), hiddenCashAmount: @js($hiddenCashAmount) }" class="flex flex-col gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50 md:col-span-2">
                             <fieldset>
                                 <legend class="sr-only">Cash mismatch type</legend>
                                 <div class="flex flex-wrap gap-3">
                                     @foreach(['excess' => 'Excess amount', 'short' => 'Short amount'] as $value => $label)
                                         <label for="cash_check_{{ $value }}" class="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:border-emerald-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:border-emerald-500">
-                                            <input id="cash_check_{{ $value }}" type="radio" name="cash_check[amount_type]" value="{{ $value }}" @checked($cashAmountType === $value) class="border-gray-300 text-emerald-700 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900">
+                                            <input id="cash_check_{{ $value }}" type="radio" name="cash_check[amount_type]" value="{{ $value }}" x-model="cashAmountType" @checked($cashAmountType === $value) class="border-gray-300 text-emerald-700 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900">
                                             <span>{{ $label }}</span>
                                         </label>
                                     @endforeach
+                                    <button type="button" @click="cashAmountType = ''; $refs.cashMismatchAmount.value = ''" class="rounded-lg px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-300 dark:hover:bg-gray-800">Clear selection</button>
                                 </div>
                             </fieldset>
+                            <x-input-error :messages="$errors->get('cash_check.amount_type')"/>
                             <div class="grid gap-4 md:grid-cols-2">
                                 <div class="flex flex-col gap-1">
                                     <x-input-label for="cash_check_amount" value="Mismatch amount"/>
-                                    <x-text-input id="cash_check_amount" type="number" min="0" step="0.01" name="cash_check[amount]" class="block w-full" :value="old('cash_check.amount', $memo?->cashCheck?->amount)"/>
+                                    <x-text-input id="cash_check_amount" type="number" min="1" max="9999999999" step="1" inputmode="numeric" x-ref="cashMismatchAmount" name="cash_check[amount]" ::required="serviceType === 'ticketing' && has('cash_check') && !hiddenCashAmount" class="block w-full" aria-describedby="cash_check_amount_error" :aria-invalid="$errors->has('cash_check.amount') ? 'true' : null" :value="old('cash_check.amount', $cashInputAmount($memo?->cashCheck?->amount))"/>
+                                    <x-input-error id="cash_check_amount_error" :messages="$errors->get('cash_check.amount')"/>
                                 </div>
                                 <div class="flex flex-col gap-1">
                                     <x-input-label for="cash_check_hidden_cash_amount" value="Hidden cash amount"/>
-                                    <x-text-input id="cash_check_hidden_cash_amount" type="number" min="0" step="0.01" name="cash_check[hidden_cash_amount]" class="block w-full" :value="old('cash_check.hidden_cash_amount', $memo?->cashCheck?->hidden_cash_amount)"/>
+                                    <x-text-input id="cash_check_hidden_cash_amount" type="number" min="1" max="9999999999" step="1" inputmode="numeric" x-model="hiddenCashAmount" name="cash_check[hidden_cash_amount]" class="block w-full" aria-describedby="cash_check_hidden_cash_amount_error" :aria-invalid="$errors->has('cash_check.hidden_cash_amount') ? 'true' : null" :value="$hiddenCashAmount"/>
+                                    <x-input-error id="cash_check_hidden_cash_amount_error" :messages="$errors->get('cash_check.hidden_cash_amount')"/>
                                 </div>
                             </div>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">Select Excess or Short when entering a mismatch amount. Hidden cash is recorded separately.</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">Enter at least one amount: Excess, Short, or Hidden cash. Select Excess or Short for a mismatch amount. Use whole rupees greater than 0.</p>
                         </div>
                         @foreach(['checking_official_name'=>'Checking official name','checking_official_designation'=>'Checking official designation','checking_official_employee_number'=>'Checking official employee number'] as $name=>$label)
                             <div>
@@ -345,7 +353,7 @@
                         @endforeach
                         <div class="md:col-span-2">
                             <x-input-label value="Cash-check remarks (if any)"/>
-                            <textarea name="cash_check[remarks]" rows="3" class="{{ $inputClass }}">{{ old('cash_check.remarks',$memo?->cashCheck?->remarks) }}</textarea>
+                            <x-remarks-input name="cash_check[remarks]" rows="3" class="{{ $inputClass }}" :value="old('cash_check.remarks', $memo?->cashCheck?->remarks)" />
                         </div>
                     </div>
                 </section>

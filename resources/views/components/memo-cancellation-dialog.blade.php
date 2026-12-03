@@ -58,14 +58,14 @@
 
                         <div class="mt-5">
                             <label for="{{ $dialogId }}-remarks" class="block text-sm font-semibold text-gray-700 dark:text-gray-200">{{ $remarksLabel }}</label>
-                            <textarea
+                            <x-remarks-input
                                 x-ref="cancellationRemarks"
                                 id="{{ $dialogId }}-remarks"
                                 name="remarks"
                                 rows="4"
                                 required
                                 class="mt-2 block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-rose-500 focus:ring-rose-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
-                            ></textarea>
+                            />
                         </div>
 
                         <div class="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

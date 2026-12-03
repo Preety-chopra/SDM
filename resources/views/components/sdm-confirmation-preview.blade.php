@@ -34,13 +34,14 @@
             <template x-if="show && isCancellationRequest">
                 <div class="mt-6">
                     <x-input-label for="sdm-cancellation-remarks" value="Cancellation remarks" required />
-                    <textarea
+                    <x-remarks-input
                         id="sdm-cancellation-remarks"
                         rows="4"
                         required
                         maxlength="5000"
                         class="mt-1 block w-full rounded-md border-gray-300 focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-                    >{{ is_string($oldCancellationRemarks) ? $oldCancellationRemarks : '' }}</textarea>
+                        :value="$oldCancellationRemarks"
+                    />
                 </div>
             </template>
         @endif

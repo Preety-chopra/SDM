@@ -204,9 +204,7 @@ class ServiceDeficiencyMemoPolicy
             && $user->can(UserPermission::SubmitOwnDraftMemos->value)
             && ! $user->hasRole(UserRole::StationManager->value)
             && ! $user->hasRole(UserRole::Administrator->value)
-            && $user->station_id !== null
             && $memo->created_by === $user->id
-            && $memo->submitted_at?->gte(now()->subDays(2))
             && $this->isEditableSubmittedMemo($memo);
     }
 

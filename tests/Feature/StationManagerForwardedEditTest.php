@@ -131,7 +131,7 @@ class StationManagerForwardedEditTest extends TestCase
                 'service_type' => SdmType::Ticketing->value,
                 'deficiencies' => [DeficiencyType::CashCheck->value],
                 'cash_check' => [],
-            ], ['cash_check' => 'Enter at least one TOM / CCC cash-check detail or remark.']],
+            ], ['cash_check.amount' => 'Enter an excess amount, a short amount, or a hidden cash amount.']],
             'complaint station' => [[
                 'deficiencies' => [DeficiencyType::PublicComplaint->value],
                 'public_complaint' => ['number' => 'COMPLAINT-1', 'station_id' => ''],
@@ -293,7 +293,7 @@ class StationManagerForwardedEditTest extends TestCase
             'service_type' => SdmType::Ticketing->value,
             'deficiencies' => [$type],
             'late_reporting' => ['booked_shift_from' => '08:00', 'booked_shift_to' => '16:00', 'actual_reporting_time' => '08:15'],
-            'cash_check' => ['remarks' => 'Cash check completed.'],
+            'cash_check' => ['hidden_cash_amount' => '25', 'remarks' => 'Cash check completed.'],
         ];
 
         $this->actingAs($sm)->post(route('sdm-memos.update', $memo), $data)
