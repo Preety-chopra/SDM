@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 
 interface EmployeeHistoryRepositoryInterface
 {
-    /** @return array{points: float, final_warnings: int} */
+    /** @return array{points: float, final_warnings: int, final_warning_level: int} */
     public function priorTotalsForMemo(int $memoId): array;
 
     public function agencyWithEmployee(int $contractorId, string $employeeNumber): Contractor;

@@ -41,6 +41,8 @@ class BulkForwardMemosRequest extends FormRequest
                 'date_format:Y-m-d',
                 Rule::when($this->filled('incident_date_from'), ['after_or_equal:incident_date_from']),
             ],
+            'submitted_date_from' => ['nullable', 'date_format:Y-m-d'],
+            'submitted_date_to' => ['nullable', 'date_format:Y-m-d', Rule::when($this->filled('submitted_date_from'), ['after_or_equal:submitted_date_from'])],
             'status' => ['nullable', Rule::enum(MemoStatus::class)],
         ];
     }
@@ -79,6 +81,8 @@ class BulkForwardMemosRequest extends FormRequest
                 'incident_date',
                 'incident_date_from',
                 'incident_date_to',
+                'submitted_date_from',
+                'submitted_date_to',
                 'status',
             ]),
             fn (mixed $value): bool => filled($value),

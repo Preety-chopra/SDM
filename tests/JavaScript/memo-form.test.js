@@ -4,6 +4,22 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createMemoForm } from '../../resources/js/memo-form.js';
 
+test('deficiency dropdown numbers increase by one even when deficiencies share a penalty clause', () => {
+    const template = readFileSync(new URL('../../resources/views/sdm-memos/form.blade.php', import.meta.url), 'utf8');
+    const dropdown = template.match(/<template x-for="[^"]*availableDeficiencies"[^>]*>([\s\S]*?)<\/template>/)[0];
+    const numberExpression = dropdown.match(/x-text="(`[^`]+\. `)"/)[1];
+    const indexName = dropdown.match(/x-for="\(option, (\w+)\) in availableDeficiencies"/)?.[1];
+    const clauses = [1, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 14, 15, 16, 17, 18, null];
+
+    const numbers = clauses.map((serial_number, index) => runInNewContext(numberExpression, {
+        option: { serial_number },
+        ...(indexName ? { [indexName]: index } : {}),
+    }));
+
+    assert.deepEqual(numbers, Array.from({ length: 21 }, (_, index) => `${index + 1}. `));
+    assert.doesNotMatch(dropdown, /x-show="option\.serial_number"/);
+});
+
 test('cash mismatch requires an amount only when the deficiency is selected and hidden cash is blank', () => {
     const template = readFileSync(new URL('../../resources/views/sdm-memos/form.blade.php', import.meta.url), 'utf8');
     const input = template.match(/<x-text-input\b[^>]*id="cash_check_amount"[^>]*>/)[0];

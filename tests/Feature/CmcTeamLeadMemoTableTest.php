@@ -62,7 +62,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
             ->assertSee('aria-label="Open Submitted on filter"', false)
             ->assertSee('aria-label="Open Current status filter"', false)
             ->assertSee('data-column-filter="SDM type"', false)
-            ->assertSee('@click.prevent.stop="openPicker($el)"', false)
+            ->assertDontSee('@click.prevent.stop="openPicker($el)"', false)
             ->assertSee('x-ref="picker"', false)
             ->assertSee('aria-label="Submitted date range" class="grid gap-3"', false)
             ->assertDontSee('<tr class="border-t border-gray-200 align-top dark:border-gray-700">', false)
@@ -71,7 +71,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
             ->assertDontSee('Select page')
             ->assertDontSee('id="bulk-cmc-form"', false)
             ->assertSee('YL')
-            ->assertDontSee('Yellow Line')
+            ->assertDontSeeText('Yellow Line')
             ->assertSee('aria-label="Open SDM '.$assignmentMemo->serial_number.'"', false)
             ->assertSee('href="'.route('sdm-memos.show', $assignmentMemo).'"', false)
             ->assertDontSee('>Open</a>', false)
@@ -80,6 +80,22 @@ class CmcTeamLeadMemoTableTest extends TestCase
 
         $this->assertDoesNotMatchRegularExpression('/>\s*Serial number\s*</', $response->getContent());
         $this->assertDoesNotMatchRegularExpression('/>\s*Action\s*<\/th>/', $response->getContent());
+    }
+
+    public function test_submitted_on_suggestions_filter_by_the_displayed_submission_date(): void
+    {
+        $cmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-DATE');
+        $matching = $this->memoAtStage('CMC-DATE-MATCH', $cmcSm, WorkflowStepType::CmcAssignment);
+        $matching->update(['submitted_at' => '2026-12-01 23:59:00', 'incident_date' => '2026-11-30']);
+        $other = $this->memoAtStage('CMC-DATE-OTHER', $cmcSm, WorkflowStepType::CmcAssignment);
+        $other->update(['submitted_at' => '2026-12-02 00:00:00', 'incident_date' => '2026-12-01']);
+
+        $this->actingAs($cmcSm)->get(route('sdm-memos.index', [
+            'submitted_date_from' => '2026-12-01', 'submitted_date_to' => '2026-12-01',
+        ]))->assertOk()
+            ->assertViewHas('memos', fn ($memos): bool => $memos->pluck('id')->all() === [$matching->id])
+            ->assertSee('data-from="submitted_date_from" data-to="submitted_date_to"', false)
+            ->assertSee('>01-12-2026</option>', false);
     }
 
     public function test_am_line_and_cmc_workflow_roles_use_the_cmc_sm_header_filter_table(): void

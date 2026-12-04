@@ -8,6 +8,7 @@ use App\Enums\CmcTeamLeadMemoCategory;
 use App\Enums\CmcVerificationSdmTab;
 use App\Enums\MemoStatus;
 use App\Enums\SdmType;
+use App\Enums\StationControllerMemoStatus;
 use App\Enums\StationManagerMemoStatus;
 use App\Enums\UserPermission;
 use App\Enums\UserRole;
@@ -61,18 +62,19 @@ class ServiceDeficiencyMemoController extends Controller
 
         $category = $request->category();
         $filters = $request->filters();
-        $deficiencyOptions = collect(isset($filters['service_type'])
-            ? DeficiencyCatalog::for(SdmType::from($filters['service_type']))
-            : collect(DeficiencyCatalog::grouped())->flatten(1)->all())
-            ->unique('value')
-            ->values()
-            ->all();
+        $deficiencyOptions = DeficiencyCatalog::filterOptions(
+            isset($filters['service_type']) ? SdmType::from($filters['service_type']) : null,
+        );
 
         if ($request->user()->isStationController() && ! in_array($category, ['pending_action', 'urgent_pending_action'], true)) {
             return view('sdm-memos.station-controller.index', [
-                'memos' => $this->memos->recentSubmittedBy($request->user(), deficiencyType: $filters['deficiency_type'] ?? null, serialNumber: $filters['serial_number'] ?? null),
+                'memos' => $this->memos->recentSubmittedBy($request->user(), filters: $filters),
                 'filters' => $filters,
                 'deficiencyOptions' => $deficiencyOptions,
+                'sdmTypes' => SdmType::cases(),
+                'statuses' => StationControllerMemoStatus::cases(),
+                'stations' => $this->masterData->stations(),
+                'lines' => $this->lineTopology->filterOptions($this->masterData->lines(true)),
             ]);
         }
 
@@ -321,6 +323,9 @@ class ServiceDeficiencyMemoController extends Controller
             ),
             'stationManagerConfirmationPreview' => $stationManagerConfirmationPreview,
             'staffAssessmentTotals' => $employeeHistory->staffAssessmentTotals($sdmMemo, $request->user()),
+            'proposedStaffAction' => $sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::CmcAssessment
+                ? $this->assessments->proposedStaffAction($sdmMemo)
+                : null,
             'showContractAssessment' => ! $request->user()->isStationController()
                 && ! $request->user()->hasRole(UserRole::StationManager->value),
             'showCmcStaffDetails' => $request->user()->hasAnyRole([

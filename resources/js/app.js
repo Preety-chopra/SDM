@@ -17,6 +17,8 @@ import { preventInputWheelChanges } from './input-wheel-guard';
 import { createLoginStationSelect } from './login-station-select';
 import { createStationLineFilter } from './station-line-filter';
 import { attachCharacterCount } from './character-count';
+import { createColumnFilterDropdown } from './column-filter-dropdown';
+import { createSdmTextSuggestions } from './sdm-text-suggestions';
 
 preventInputWheelChanges();
 
@@ -28,6 +30,8 @@ Alpine.directive('character-count', (element, bindings, { cleanup }) => {
 
 Alpine.data('loginStationSelect', () => createLoginStationSelect());
 Alpine.data('stationLineFilter', () => createStationLineFilter());
+Alpine.data('columnFilterDropdown', () => createColumnFilterDropdown());
+Alpine.data('sdmTextSuggestions', createSdmTextSuggestions);
 Alpine.data('feedbackForm', () => createFeedbackForm());
 Alpine.data('recallLetterNumber', createRecallLetterNumber);
 Alpine.data('recallLetterEmployee', createRecallLetterEmployee);

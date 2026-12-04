@@ -74,6 +74,55 @@ class CmcStaffSdmTableTest extends TestCase
         $this->assertActionHistory($current, '10.75', '2');
     }
 
+    public function test_numbered_imported_and_legacy_final_warnings_advance_the_proposed_action(): void
+    {
+        $this->importedRecord('IMPORTED-POINTS', ['negative_points' => '100.50']);
+        $this->importedRecord('IMPORTED-FINAL', ['negative_points' => 0, 'recommended_action' => ' FINAL Warning 1 ']);
+        $prior = $this->memo('PRIOR');
+        $this->assessment($prior, 1, 0, 'approved', ['staff_action' => 'final_warning']);
+        $current = $this->memoForStaffAssessment();
+
+        $this->get(route('sdm-memos.show', $current))->assertOk()
+            ->assertSee('value="Final Warning 3"', false);
+        $this->assertActionHistory($current, '100.5', '2');
+    }
+
+    #[TestWith([2, 'Final Warning 3'])]
+    #[TestWith([3, 'Recall'])]
+    public function test_imported_final_warning_number_is_respected_when_earlier_warnings_are_missing(int $number, string $expected): void
+    {
+        $this->importedRecord('IMPORTED-FINAL', [
+            'negative_points' => '100.50', 'recommended_action' => ' FINAL Warning '.$number.' ',
+        ]);
+        $current = $this->memoForStaffAssessment();
+
+        $this->get(route('sdm-memos.show', $current))->assertOk()
+            ->assertSee('value="'.$expected.'"', false);
+    }
+
+    #[TestWith(['final_warning_1', 'Final Warning 1'])]
+    #[TestWith(['final_warning_2', 'Final Warning 2'])]
+    #[TestWith(['final_warning_3', 'Final Warning 3'])]
+    public function test_reviewers_see_numbered_final_warning_proposals_in_the_list_and_chart(string $action, string $label): void
+    {
+        $reviewer = User::factory()->create();
+        $reviewer->assignRole(UserRole::CmcTeamLead->value);
+        $memo = $this->memo('NUMBERED-WARNING');
+        $this->assessment($memo, 1, 3, 'proposed', ['staff_action' => $action]);
+        $memo->workflowSteps()->create([
+            'round' => 1, 'sequence' => 7, 'stage' => WorkflowStepType::CmcAssignment,
+            'role' => UserRole::CmcTeamLead->value, 'assigned_to' => $reviewer->id,
+            'assigned_name' => $reviewer->name,
+        ]);
+
+        $response = $this->actingAs($reviewer)->get(route('sdm-memos.index'))->assertOk();
+
+        $this->assertHighlightedRow($this->xpath($response), $memo, $label);
+        $this->getJson(route('dashboard.chart-sdms', $this->dashboardDates()))->assertOk()
+            ->assertJsonPath('memos.0.proposed_action', $label)
+            ->assertJsonPath('memos.0.highlighted_proposal', $label);
+    }
+
     #[TestWith(['009001', '0'])]
     #[TestWith([null, 'Unavailable'])]
     public function test_cmc_staff_action_required_distinguishes_empty_history_from_missing_identity(?string $number, string $expected): void
@@ -432,7 +481,7 @@ class CmcStaffSdmTableTest extends TestCase
     private function columnLabels(DOMXPath $xpath, string $table): array
     {
         return array_map(
-            fn (DOMNode $cell): string => $this->cellText($xpath->query('.//summary/span[1] | ./text()[normalize-space()]', $cell)->item(0) ?? $cell),
+            fn (DOMNode $cell): string => $this->cellText($xpath->query('.//button[@popovertarget]/span[1] | .//summary/span[1] | ./text()[normalize-space()]', $cell)->item(0) ?? $cell),
             iterator_to_array($xpath->query($table.'/thead/tr/th')),
         );
     }

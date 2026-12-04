@@ -411,6 +411,7 @@ final class MemoWorkflowService
                 'round' => $assessment->round,
                 'proposed_total' => $assessment->proposed_total,
                 'negative_points' => $assessment->negative_points,
+                'staff_action' => $assessment->staff_action,
                 'assessment_pdf_attachment_id' => $assessmentAttachment?->id,
             ]);
         }

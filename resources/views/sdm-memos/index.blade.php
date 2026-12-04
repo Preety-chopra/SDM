@@ -10,6 +10,13 @@
             $queueTabs = $verificationTab ? $verificationTabs : $receivedTabs;
             $queueTabParameter = $verificationTab ? 'verification_tab' : 'received_tab';
             $queueTabParameters = $queueTab ? [$queueTabParameter => $queueTab->value] : [];
+            $canSeeAllSerials = auth()->user()->canAny([
+                \App\Enums\UserPermission::ViewAllMemos->value,
+                \App\Enums\UserPermission::ViewRoutedMemos->value,
+            ]);
+            $serialSuggestions = $memos->getCollection()
+                ->filter(fn ($memo) => ($canSeeAllSerials || $memo->created_by === auth()->id()) && filled($memo->serial_number))
+                ->mapWithKeys(fn ($memo) => [$memo->serial_number => $memo->serial_number]);
         @endphp
         @can(\App\Enums\UserPermission::ActOnRoutedMemos->value)
         <nav aria-label="SDM categories" class="mb-5 overflow-x-auto">
@@ -153,6 +160,9 @@
                 @if($queueTab)<input type="hidden" name="{{ $queueTabParameter }}" value="{{ $queueTab->value }}">@endif
                 @if($showSdmTypeTabs && isset($filters['service_type']))<input type="hidden" name="service_type" value="{{ $filters['service_type'] }}">@endif
                 @if($pendingStage)<input type="hidden" name="pending_stage" value="{{ $pendingStage->value }}">@endif
+                @foreach(['incident_date_from', 'incident_date_to'] as $name)
+                    @isset($filters[$name])<input type="hidden" name="{{ $name }}" value="{{ $filters[$name] }}">@endisset
+                @endforeach
             </form>
         @endunless
         @php
@@ -278,7 +288,7 @@
                                 <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                                     @if($heading === 'SDM serial number')
                                         {{ $heading }}
-                                        <x-sdm-serial-search form="sdm-filter-form" />
+                                        <x-sdm-serial-search form="sdm-filter-form" :suggestions="$serialSuggestions" />
                                     @elseif($headerFilterTable || $heading === 'SDM deficiency')
                                         @switch($heading)
                                             @case('SDM type')
@@ -289,7 +299,7 @@
                                                 <x-column-filter-dropdown label="SDM type" :active="filled($filters['service_type'] ?? null)">
                                                     <select x-ref="picker" data-filter-picker form="sdm-filter-form" name="service_type" aria-label="Filter by SDM type" @change="$el.form.requestSubmit()" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
                                                         <option value="">All types</option>
-                                                        @foreach($sdmTypes as $sdmType)<option value="{{ $sdmType->value }}" @selected(($filters['service_type'] ?? '') === $sdmType->value)>{{ $sdmType->code() }}</option>@endforeach
+                                                        @foreach($sdmTypes as $sdmType)<option value="{{ $sdmType->value }}" data-search-label="{{ $sdmType->label() }}" @selected(($filters['service_type'] ?? '') === $sdmType->value)>{{ $sdmType->code() }}</option>@endforeach
                                                     </select>
                                                 </x-column-filter-dropdown>
                                                 @break
@@ -301,26 +311,28 @@
                                                     <select x-ref="picker" data-filter-picker form="sdm-filter-form" name="line_code" aria-label="Filter by line" @change="$el.form.requestSubmit()" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
                                                         <option value="">All lines</option>
                                                         @foreach($lines as $line)
-                                                            <option value="{{ $line->code }}" @selected(($filters['line_code'] ?? '') === $line->code)>{{ $line->code }}</option>
+                                                            <option value="{{ $line->code }}" data-search-label="{{ $line->name }}" data-option-detail="{{ $line->name }}" @selected(($filters['line_code'] ?? '') === $line->code)>{{ $line->code }}</option>
                                                         @endforeach
                                                     </select>
                                                 </x-column-filter-dropdown>
                                                 @break
                                             @case('Station')
-                                                <x-column-filter-dropdown label="Station" :active="filled($filters['station_id'] ?? null)" width="w-64">
+                                                <x-column-filter-dropdown label="Station" :active="filled($filters['station_id'] ?? null)" width="w-96">
                                                     <x-station-line-filter x-ref="picker" data-filter-picker form="sdm-filter-form" name="station_id" :stations="$stations" :line-code="$filters['line_code'] ?? ''" :station-id="$filters['station_id'] ?? ''" aria-label="Filter by station" @change="$el.form.requestSubmit()" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100" />
                                                 </x-column-filter-dropdown>
                                                 @break
                                             @case('Incident date')
                                                 <x-column-filter-dropdown label="Incident date" :active="filled($filters['incident_date'] ?? null)">
+                                                    <x-sdm-date-suggestions :dates="$memos->pluck('incident_date')" from="incident_date" />
                                                     <input x-ref="picker" data-filter-picker form="sdm-filter-form" name="incident_date" type="date" value="{{ $filters['incident_date'] ?? '' }}" aria-label="Filter by incident date" @change="$el.form.requestSubmit()" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
                                                 </x-column-filter-dropdown>
                                                 @break
                                             @case('Submitted on')
-                                                <x-column-filter-dropdown label="Submitted on" :active="filled($filters['incident_date_from'] ?? null) || filled($filters['incident_date_to'] ?? null)" width="w-72">
+                                                <x-column-filter-dropdown label="Submitted on" :active="filled($filters['submitted_date_from'] ?? null) || filled($filters['submitted_date_to'] ?? null)">
+                                                    <x-sdm-date-suggestions :dates="$memos->pluck('submitted_at')" from="submitted_date_from" to="submitted_date_to" />
                                                     <fieldset aria-label="Submitted date range" class="grid gap-3">
-                                                        <label class="grid min-w-0 gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300">From<input x-ref="picker" data-filter-picker form="sdm-filter-form" name="incident_date_from" type="date" value="{{ $filters['incident_date_from'] ?? '' }}" aria-label="Submitted from" class="block min-w-0 w-full rounded-md border-gray-300 text-sm font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"></label>
-                                                        <label class="grid min-w-0 gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300">Till<input form="sdm-filter-form" name="incident_date_to" type="date" value="{{ $filters['incident_date_to'] ?? '' }}" aria-label="Submitted till" class="block min-w-0 w-full rounded-md border-gray-300 text-sm font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"></label>
+                                                        <label class="grid min-w-0 gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300">From<input form="sdm-filter-form" name="submitted_date_from" type="date" value="{{ $filters['submitted_date_from'] ?? '' }}" aria-label="Submitted from" class="block min-w-0 w-full rounded-md border-gray-300 text-sm font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"></label>
+                                                        <label class="grid min-w-0 gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300">Till<input form="sdm-filter-form" name="submitted_date_to" type="date" value="{{ $filters['submitted_date_to'] ?? '' }}" aria-label="Submitted till" class="block min-w-0 w-full rounded-md border-gray-300 text-sm font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"></label>
                                                     </fieldset>
                                                     <button form="sdm-filter-form" type="submit" class="mt-3 w-full rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Apply date range</button>
                                                 </x-column-filter-dropdown>
@@ -355,10 +367,7 @@
                                 $isDirectCancellationStage = $memo->workflow_version >= 2
                                     ? $memo->currentWorkflowStep?->stage === \App\Enums\WorkflowStepType::LineReview
                                     : $memo->current_stage === \App\Enums\WorkflowStage::LineManager;
-                                $canSeeSerial = auth()->user()->canAny([
-                                    \App\Enums\UserPermission::ViewAllMemos->value,
-                                    \App\Enums\UserPermission::ViewRoutedMemos->value,
-                                ]) || $memo->created_by === auth()->id();
+                                $canSeeSerial = $canSeeAllSerials || $memo->created_by === auth()->id();
                             @endphp
                             <tr class="align-top" @if($highlightedProposal) data-cmc-proposal="{{ $highlightedProposal }}" @endif>
                                 @if($bulkFormId)

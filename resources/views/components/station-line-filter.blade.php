@@ -10,6 +10,8 @@
         @php($matchesLine = blank($lineCode) || $station->metroLine?->code === $lineCode || $station->lineSection?->code === $lineCode)
         <option
             value="{{ $station->id }}"
+            data-search-label="{{ $station->name }}"
+            @unless($showName) data-option-detail="{{ $station->name }}" @endunless
             data-line-code="{{ $station->metroLine?->code }}"
             data-section-code="{{ $station->lineSection?->code }}"
             @selected($matchesLine && (string) $stationId === (string) $station->id)

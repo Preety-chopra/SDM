@@ -830,12 +830,16 @@ class ServiceDeficiencyMemoTest extends TestCase
 
     public function test_station_user_can_save_a_draft_with_every_available_deficiency(): void
     {
-        [$user] = $this->stationUserWithLine();
+        Storage::fake('local');
+        [$user, , $station] = $this->stationUserWithLine();
         $types = DeficiencyCatalog::valuesFor(SdmType::Ticketing);
 
         $response = $this->actingAs($user)->post(route('sdm-memos.store'), [
             'service_type' => SdmType::Ticketing->value,
             'deficiencies' => $types,
+            'public_complaint' => ['number' => 'PC-6', 'station_id' => $station->id],
+            'attachments' => [UploadedFile::fake()->create('complaint.pdf', 10, 'application/pdf')],
+            'overcharge_amount' => '25.50',
         ]);
 
         $response->assertSessionHasNoErrors();
@@ -1048,7 +1052,8 @@ class ServiceDeficiencyMemoTest extends TestCase
 
     public function test_submission_and_updates_keep_the_selected_deficiencies(): void
     {
-        [$user] = $this->stationUserWithLine();
+        Storage::fake('local');
+        [$user, , $station] = $this->stationUserWithLine();
         $contractor = Contractor::query()->create(['name' => 'Metro Services', 'is_active' => true]);
         $deficiencies = [
             DeficiencyType::PublicComplaint->value => 'Proved Public complaint on any account',
@@ -1065,9 +1070,13 @@ class ServiceDeficiencyMemoTest extends TestCase
             'station_manager_employee_number' => User::query()->role(UserRole::StationManager->value)->value('employee_number'),
             'outsourced_staff_acknowledged' => '1',
             'deficiencies' => array_keys($deficiencies),
+            'public_complaint' => ['number' => 'PC-6', 'station_id' => $station->id],
+            'overcharge_amount' => '25.50',
         ];
 
-        $draft = $this->actingAs($user)->post(route('sdm-memos.store'), $data)->assertSessionHasNoErrors();
+        $draft = $this->actingAs($user)->post(route('sdm-memos.store'), [
+            ...$data, 'attachments' => [UploadedFile::fake()->create('complaint.pdf', 10, 'application/pdf')],
+        ])->assertSessionHasNoErrors();
         $memo = ServiceDeficiencyMemo::query()->sole();
         $edit = route('sdm-memos.edit', $memo);
         $draft->assertRedirect($edit);
@@ -1642,6 +1651,131 @@ class ServiceDeficiencyMemoTest extends TestCase
             ->assertSee('name="station_manager_employee_number"', false);
     }
 
+    #[DataProvider('missingTicketingClauseFields')]
+    public function test_ticketing_clause_fields_are_required_before_creation(string $route, array $fields, array $errors): void
+    {
+        [$user, , $station] = $this->stationUserWithLine();
+        Storage::fake('local');
+        $contractor = Contractor::query()->create(['name' => 'Ticketing Partner', 'is_active' => true]);
+
+        $this->actingAs($user)->post(route($route), [
+            'service_type' => SdmType::Ticketing->value,
+            'contractor_id' => $contractor->id,
+            'incident_date' => '2026-08-18',
+            'incident_time' => '10:30',
+            'staff_name' => 'Test Staff',
+            'employee_number' => 'EMP-CLAUSE',
+            'station_manager_employee_number' => User::query()->role(UserRole::StationManager->value)->value('employee_number'),
+            'outsourced_staff_acknowledged' => '1',
+            ...$fields,
+            'public_complaint' => ['station_id' => $station->id, ...($fields['public_complaint'] ?? [])],
+        ])->assertRedirect()->assertSessionHasErrors($errors);
+
+        $this->assertDatabaseCount('service_deficiency_memos', 0);
+        $this->assertDatabaseCount('memo_attachments', 0);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.created']);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.submitted']);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public static function missingTicketingClauseFields(): array
+    {
+        $cases = [];
+        foreach (['sdm-memos.store', 'sdm-memos.store-and-submit'] as $route) {
+            $cases[$route.' complaint fields'] = [$route, ['deficiencies' => ['public_complaint']], [
+                'public_complaint.number' => 'Enter the Public Complaint No. for Clause No. 6.',
+                'attachments' => 'Attach at least one supporting document for Clause No. 6.',
+            ]];
+            $cases[$route.' whitespace complaint number'] = [$route, [
+                'deficiencies' => ['public_complaint'], 'public_complaint' => ['number' => '   '],
+            ], ['public_complaint.number']];
+            $cases[$route.' complaint number without an attachment'] = [$route, [
+                'deficiencies' => ['public_complaint'], 'public_complaint' => ['number' => 'PC-6'], 'attachments' => [],
+            ], ['attachments' => 'Attach at least one supporting document for Clause No. 6.']];
+            $cases[$route.' overcharged amount'] = [$route, ['deficiencies' => ['overcharging']], [
+                'overcharge_amount' => 'Enter the Overcharged Amount for Clause No. 12.',
+            ]];
+            $cases[$route.' blank overcharged amount'] = [$route, [
+                'deficiencies' => ['overcharging'], 'overcharge_amount' => '',
+            ], ['overcharge_amount']];
+        }
+
+        return $cases;
+    }
+
+    #[TestWith(['sdm-memos.update'])]
+    #[TestWith(['sdm-memos.submit'])]
+    public function test_ticketing_clause_fields_are_required_when_updating_or_submitting_a_draft(string $route): void
+    {
+        [$user] = $this->stationUserWithLine();
+        $memo = $this->draft($user, SdmType::Ticketing, 'CLAUSE-DRAFT');
+        $contractor = Contractor::query()->create(['name' => 'Ticketing Partner', 'is_active' => true]);
+
+        $this->post(route($route, $memo), [
+            'service_type' => SdmType::Ticketing->value,
+            'contractor_id' => $contractor->id,
+            'incident_date' => '2026-08-18',
+            'incident_time' => '10:30',
+            'staff_name' => 'Test Staff',
+            'employee_number' => 'EMP-CLAUSE',
+            'station_manager_employee_number' => User::query()->role(UserRole::StationManager->value)->value('employee_number'),
+            'outsourced_staff_acknowledged' => '1',
+            'deficiencies' => ['public_complaint', 'overcharging'],
+        ])->assertRedirect()->assertSessionHasErrors(['public_complaint.number', 'attachments', 'overcharge_amount']);
+
+        $this->assertSame(MemoStatus::Draft, $memo->refresh()->status);
+        $this->assertDatabaseCount('memo_deficiencies', 0);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.updated']);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.submitted']);
+    }
+
+    public function test_ticketing_public_complaint_accepts_an_existing_attachment_on_update_and_submission(): void
+    {
+        [$user, , $station] = $this->stationUserWithLine();
+        Storage::fake('local');
+        $contractor = Contractor::query()->create(['name' => 'Ticketing Partner', 'is_active' => true]);
+        $data = [
+            'service_type' => SdmType::Ticketing->value,
+            'contractor_id' => $contractor->id,
+            'incident_date' => '2026-08-18',
+            'incident_time' => '10:30',
+            'staff_name' => 'Test Staff',
+            'employee_number' => 'EMP-CLAUSE',
+            'station_manager_employee_number' => User::query()->role(UserRole::StationManager->value)->value('employee_number'),
+            'outsourced_staff_acknowledged' => '1',
+            'deficiencies' => ['public_complaint', 'overcharging'],
+            'public_complaint' => ['number' => 'PC-6', 'station_id' => $station->id],
+            'overcharge_amount' => '25.50',
+        ];
+
+        $this->actingAs($user)->post(route('sdm-memos.store'), [
+            ...$data, 'attachments' => [UploadedFile::fake()->create('complaint.pdf', 10, 'application/pdf')],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $memo = ServiceDeficiencyMemo::query()->sole();
+        $this->post(route('sdm-memos.update', $memo), $data)->assertSessionHasNoErrors()->assertRedirect();
+        $this->post(route('sdm-memos.submit', $memo), $data)->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame(MemoStatus::Submitted, $memo->refresh()->status);
+        $this->assertSame('PC-6', $memo->publicComplaint->complaint_serial_number);
+        $this->assertSame('25.50', $memo->deficiencies()->where('type', 'overcharging')->sole()->overcharge_amount);
+        Storage::disk('local')->assertExists($memo->attachments()->sole()->storage_path);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'memo.submitted', 'auditable_id' => $memo->id]);
+    }
+
+    #[TestWith(['customer_facilitation'])]
+    #[TestWith(['watch_and_ward'])]
+    #[TestWith(['marshal'])]
+    public function test_non_ticketing_public_complaints_do_not_require_ticketing_clause_fields(string $type): void
+    {
+        [$user] = $this->stationUserWithLine();
+
+        $this->actingAs($user)->post(route('sdm-memos.store'), [
+            'service_type' => $type, 'deficiencies' => ['public_complaint'],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertDatabaseCount('service_deficiency_memos', 1);
+    }
+
     public function test_overcharging_exposes_a_conditional_amount_text_field(): void
     {
         [$user] = $this->stationUserWithLine();
@@ -1651,6 +1785,20 @@ class ServiceDeficiencyMemoTest extends TestCase
             ->assertSee('Overcharged amount (₹)')
             ->assertSee('name="overcharge_amount"', false)
             ->assertSee(':disabled="!has(\'overcharging\')"', false);
+    }
+
+    public function test_ticketing_clause_fields_have_conditional_browser_validation(): void
+    {
+        [$user] = $this->stationUserWithLine();
+
+        $response = $this->actingAs($user)->get(route('sdm-memos.create'))->assertOk();
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertSame("has('overcharging')", $xpath->evaluate('string(//input[@name="overcharge_amount"]/@*[name()=":required"])'));
+        $this->assertSame("serviceType === 'token_vending' && has('public_complaint')", $xpath->evaluate('string(//input[@name="public_complaint[number]"]/@*[name()=":required"])'));
+        $this->assertSame("serviceType === 'token_vending' && has('public_complaint')", $xpath->evaluate('string(//input[@name="attachments[]"]/@*[name()=":required"])'));
     }
 
     #[TestWith(['125.50', '125.50'])]
@@ -1718,7 +1866,7 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->assertSame('25.75', AuditLog::query()->where('event', 'memo.submitted')->sole()->after_values['deficiencies'][0]['overcharge_amount']);
     }
 
-    public function test_overcharged_amount_can_be_edited_cleared_and_removed_with_its_deficiency(): void
+    public function test_overcharged_amount_can_be_edited_and_only_cleared_by_removing_its_deficiency(): void
     {
         [$user] = $this->stationUserWithLine();
         $data = ['service_type' => SdmType::Ticketing->value, 'deficiencies' => ['overcharging']];
@@ -1727,10 +1875,10 @@ class ServiceDeficiencyMemoTest extends TestCase
 
         $this->post(route('sdm-memos.update', $memo), [...$data, 'overcharge_amount' => '50.75'])->assertSessionHasNoErrors();
         $this->assertSame('50.75', $memo->deficiencies()->sole()->overcharge_amount);
-        $this->post(route('sdm-memos.update', $memo), $data)->assertSessionHasNoErrors();
+        $this->post(route('sdm-memos.update', $memo), $data)->assertSessionHasErrors('overcharge_amount');
         $this->assertSame('50.75', $memo->deficiencies()->sole()->overcharge_amount);
-        $this->post(route('sdm-memos.update', $memo), [...$data, 'overcharge_amount' => ''])->assertSessionHasNoErrors();
-        $this->assertNull($memo->deficiencies()->sole()->overcharge_amount);
+        $this->post(route('sdm-memos.update', $memo), [...$data, 'overcharge_amount' => ''])->assertSessionHasErrors('overcharge_amount');
+        $this->assertSame('50.75', $memo->deficiencies()->sole()->overcharge_amount);
         $this->post(route('sdm-memos.update', $memo), [
             'service_type' => SdmType::Ticketing->value, 'deficiencies' => ['overcharging', 'other'], 'overcharge_amount' => '25',
         ])->assertSessionHasNoErrors();

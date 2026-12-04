@@ -44,10 +44,13 @@ final class ServiceDeficiencyMemoService
         return $this->memos->paginateFor($user, $filters, $pendingStage, $category, $receivedTab, $verificationTab);
     }
 
-    /** @return Collection<int, ServiceDeficiencyMemo> */
-    public function recentSubmittedBy(User $user, int $limit = 10, ?string $deficiencyType = null, ?string $serialNumber = null): Collection
+    /**
+     * @param  array<string, int|string>  $filters
+     * @return Collection<int, ServiceDeficiencyMemo>
+     */
+    public function recentSubmittedBy(User $user, int $limit = 10, array $filters = []): Collection
     {
-        return $this->memos->recentSubmittedBy($user, $limit, $deficiencyType, $serialNumber);
+        return $this->memos->recentSubmittedBy($user, $limit, $filters);
     }
 
     public function paginateDraftsBy(User $user): LengthAwarePaginator

@@ -9,6 +9,7 @@ use App\Enums\CmcVerificationSdmTab;
 use App\Enums\DeficiencyType;
 use App\Enums\MemoStatus;
 use App\Enums\SdmType;
+use App\Enums\StationControllerMemoStatus;
 use App\Enums\StationManagerMemoStatus;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
@@ -28,6 +29,12 @@ class ListMemosRequest extends FormRequest
     /** @return array<string, list<mixed>> */
     public function rules(): array
     {
+        $statusEnum = match (true) {
+            $this->user()?->isStationController() && ! in_array($this->input('category'), ['pending_action', 'urgent_pending_action'], true) => StationControllerMemoStatus::class,
+            $this->isStationManager() => StationManagerMemoStatus::class,
+            default => MemoStatus::class,
+        };
+
         return [
             'serial_number' => ['nullable', 'string', 'max:100'],
             'pending_stage' => ['nullable', Rule::enum(WorkflowStage::class)],
@@ -49,7 +56,10 @@ class ListMemosRequest extends FormRequest
                 'date_format:Y-m-d',
                 Rule::when($this->filled('incident_date_from'), ['after_or_equal:incident_date_from']),
             ],
-            'status' => ['nullable', Rule::enum($this->isStationManager() ? StationManagerMemoStatus::class : MemoStatus::class)],
+            'submitted_date_from' => ['nullable', 'date_format:Y-m-d'],
+            'submitted_date_to' => ['nullable', 'date_format:Y-m-d', Rule::when($this->filled('submitted_date_from'), ['after_or_equal:submitted_date_from'])],
+            'submitted_to' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::enum($statusEnum)],
             'acknowledge_notifications' => ['nullable', 'boolean'],
         ];
     }
@@ -104,6 +114,9 @@ class ListMemosRequest extends FormRequest
                 'incident_date',
                 'incident_date_from',
                 'incident_date_to',
+                'submitted_date_from',
+                'submitted_date_to',
+                'submitted_to',
                 'status',
             ]),
             fn (mixed $value): bool => filled($value),

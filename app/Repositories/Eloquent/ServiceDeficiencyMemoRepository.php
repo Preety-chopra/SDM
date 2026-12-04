@@ -8,6 +8,7 @@ use App\Enums\AmCmcReceivedSdmTab;
 use App\Enums\CmcTeamLeadMemoCategory;
 use App\Enums\CmcVerificationSdmTab;
 use App\Enums\MemoStatus;
+use App\Enums\StationControllerMemoStatus;
 use App\Enums\StationManagerMemoStatus;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
@@ -80,6 +81,8 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->when($filters['incident_date'] ?? null, fn ($query, $incidentDate) => $query->whereDate('incident_date', $incidentDate))
             ->when($filters['incident_date_from'] ?? null, fn ($query, $incidentDateFrom) => $query->whereDate('incident_date', '>=', $incidentDateFrom))
             ->when($filters['incident_date_to'] ?? null, fn ($query, $incidentDateTo) => $query->whereDate('incident_date', '<=', $incidentDateTo))
+            ->when($filters['submitted_date_from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '>=', $date))
+            ->when($filters['submitted_date_to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '<=', $date))
             ->when(! $isStationManager && $statusFilter, fn (Builder $query) => $query->where('status', $statusFilter))
             ->when($isStationManager && $statusFilter, fn (Builder $query) => $this->scopeToStationManagerStatus($query, $user, StationManagerMemoStatus::from($statusFilter)))
             ->when($pendingStage, fn ($query) => $query
@@ -107,6 +110,8 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->when($filters['incident_date'] ?? null, fn (Builder $query, string $incidentDate) => $query->whereDate('incident_date', $incidentDate))
             ->when($filters['incident_date_from'] ?? null, fn (Builder $query, string $incidentDateFrom) => $query->whereDate('incident_date', '>=', $incidentDateFrom))
             ->when($filters['incident_date_to'] ?? null, fn (Builder $query, string $incidentDateTo) => $query->whereDate('incident_date', '<=', $incidentDateTo))
+            ->when($filters['submitted_date_from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '>=', $date))
+            ->when($filters['submitted_date_to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '<=', $date))
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
             ->where('workflow_version', '>=', 2)
             ->whereHas('currentWorkflowStep', fn (Builder $query) => $query
@@ -222,15 +227,27 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         };
     }
 
-    public function recentSubmittedBy(User $user, int $limit = 10, ?string $deficiencyType = null, ?string $serialNumber = null): Collection
+    /** @param array<string, int|string> $filters */
+    public function recentSubmittedBy(User $user, int $limit = 10, array $filters = []): Collection
     {
         return ServiceDeficiencyMemo::query()
             ->select(['id', 'service_type', 'serial_number', 'is_urgent', 'line_code', 'line_name', 'station_name', 'status', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'created_by', 'submitted_at', 'station_manager_opened_at'])
             ->whereBelongsTo($user, 'creator')
             ->whereNotNull('submitted_at')
-            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
-            ->when($deficiencyType, fn (Builder $query, string $type) => $query
+            ->when(isset($filters['serial_number']), fn (Builder $query) => $query->where('serial_number', $filters['serial_number']))
+            ->when($filters['deficiency_type'] ?? null, fn (Builder $query, string $type) => $query
                 ->whereHas('deficiencies', fn (Builder $query) => $query->where('type', $type)))
+            ->when($filters['service_type'] ?? null, fn (Builder $query, string $type) => $query->where('service_type', $type))
+            ->when($filters['line_code'] ?? null, fn (Builder $query, string $line) => $query->where('line_code', $line))
+            ->when($filters['station_id'] ?? null, fn (Builder $query, int|string $station) => $query->where('station_id', $station))
+            ->when($filters['submitted_date_from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '>=', $date))
+            ->when($filters['submitted_date_to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '<=', $date))
+            ->when($filters['submitted_to'] ?? null, fn (Builder $query, string $recipient) => $this->scopeToSubmissionRecipient($query, $recipient))
+            ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->whereIn(
+                'status',
+                [MemoStatus::Submitted->value, MemoStatus::AwaitingStationManager->value],
+                not: $status === StationControllerMemoStatus::ProcessedBySm->value,
+            ))
             ->with([
                 'deficiencies:id,memo_id,type',
                 'approvals:id,memo_id,role,decision',
@@ -255,6 +272,19 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->latest('id')
             ->limit($limit)
             ->get();
+    }
+
+    private function scopeToSubmissionRecipient(Builder $query, string $recipient): Builder
+    {
+        $matchesRecipient = fn (Builder $query) => $query->where(fn (Builder $query) => $query
+            ->where('assigned_name', 'like', '%'.$recipient.'%')
+            ->orWhere('assigned_employee_number', 'like', '%'.$recipient.'%'));
+
+        return $query->where(fn (Builder $query) => $query
+            ->where(fn (Builder $query) => $query->where('workflow_version', '<', 2)
+                ->whereHas('stationManagerApproval', $matchesRecipient))
+            ->orWhere(fn (Builder $query) => $query->where('workflow_version', '>=', 2)
+                ->whereHas('stationManagerWorkflowStep', $matchesRecipient)));
     }
 
     public function paginateDraftsBy(User $user): LengthAwarePaginator

@@ -131,9 +131,9 @@ class StationControllerMemoPortalTest extends TestCase
         $document = new \DOMDocument;
         @$document->loadHTML($response->getContent());
         $xpath = new \DOMXPath($document);
-        $lineHeader = '//thead/tr/th[normalize-space(.) = "Line"]';
+        $lineHeader = '//thead/tr/th[normalize-space(.) = "Line" or .//button/span[normalize-space(.) = "Line"]]';
 
-        $this->assertSame('Station', $xpath->evaluate('normalize-space('.$lineHeader.'/following-sibling::th[1])'));
+        $this->assertSame(1, $xpath->query($lineHeader.'/following-sibling::th[1][normalize-space(.) = "Station" or .//button/span[normalize-space(.) = "Station"]]')->length);
         $lineColumn = (int) $xpath->evaluate('count('.$lineHeader.'/preceding-sibling::th)') + 1;
         $this->assertSame($expectedLine, $xpath->evaluate("normalize-space(//tbody/tr/td[{$lineColumn}])"));
         $stationColumn = $lineColumn + 1;

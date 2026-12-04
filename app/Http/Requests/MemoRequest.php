@@ -97,6 +97,10 @@ abstract class MemoRequest extends FormRequest
             && in_array(DeficiencyType::Other->value, (array) $types, true)
             && ! $hasLegacyOtherRemarks;
         $serviceType = SdmType::tryFrom($this->string('service_type')->toString());
+        $requiresPublicComplaint = $serviceType === SdmType::Ticketing
+            && in_array(DeficiencyType::PublicComplaint->value, (array) $types, true);
+        $requiresOverchargeAmount = $serviceType === SdmType::Ticketing
+            && in_array(DeficiencyType::Overcharging->value, (array) $types, true);
         $memo = $this->route('sdm_memo');
         $deficiencyValues = DeficiencyCatalog::valuesFor($serviceType, $memo instanceof ServiceDeficiencyMemo && $memo->hasLegacyTomDeficiency());
         $isStationController = $this->isStationControllerUser();
@@ -118,7 +122,7 @@ abstract class MemoRequest extends FormRequest
             'outsourced_staff_acknowledged' => [$strict ? 'accepted' : 'nullable', 'boolean'],
             'deficiency_remarks' => ['nullable', 'array'],
             'deficiency_remarks.*' => ['nullable', 'string', 'max:5000'],
-            'overcharge_amount' => [Rule::excludeIf(! in_array(DeficiencyType::Overcharging->value, (array) $types, true)), 'nullable', 'numeric', 'decimal:0,2', 'between:0,9999999999.99'],
+            'overcharge_amount' => [Rule::excludeIf(! in_array(DeficiencyType::Overcharging->value, (array) $types, true)), Rule::requiredIf($requiresOverchargeAmount), 'nullable', 'numeric', 'decimal:0,2', 'between:0,9999999999.99'],
             'shortfall_count' => [
                 Rule::excludeIf(! $shortDeploymentSelected),
                 'bail',
@@ -133,7 +137,7 @@ abstract class MemoRequest extends FormRequest
             'late_reporting.booked_shift_to' => [Rule::requiredIf($strict && in_array(DeficiencyType::LateReporting->value, $types, true)), 'nullable', 'date_format:H:i'],
             'late_reporting.actual_reporting_time' => [Rule::requiredIf($strict && in_array(DeficiencyType::LateReporting->value, $types, true)), 'nullable', 'date_format:H:i'],
             'public_complaint' => ['nullable', 'array'],
-            'public_complaint.number' => ['nullable', 'string', 'max:100'],
+            'public_complaint.number' => [Rule::requiredIf($requiresPublicComplaint), 'nullable', 'string', 'max:100'],
             'public_complaint.station_id' => ['nullable', 'required_with:public_complaint.number', Rule::exists(Station::class, 'id')->where(fn (Builder $query) => $query->where('is_active', true))],
             'cash_check' => ['nullable', 'array'],
             'cash_check.tom_ccc_number' => ['nullable', 'string', 'max:100'],
@@ -150,7 +154,11 @@ abstract class MemoRequest extends FormRequest
             'cash_check.checking_official_designation' => ['nullable', 'string', 'max:100'],
             'cash_check.checking_official_employee_number' => ['nullable', 'string', 'max:100'],
             'cash_check.remarks' => ['nullable', 'string', 'max:5000'],
-            'attachments' => ['nullable', 'array', 'max:5'],
+            'attachments' => [
+                Rule::requiredIf(fn (): bool => $requiresPublicComplaint
+                    && ! ($memo instanceof ServiceDeficiencyMemo && $memo->attachments()->exists())),
+                'nullable', 'array', 'max:5',
+            ],
             'attachments.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'mimetypes:application/pdf,image/jpeg,image/png', 'max:10240'],
         ];
 
@@ -166,6 +174,9 @@ abstract class MemoRequest extends FormRequest
         return [
             'outsourced_staff_acknowledged.accepted' => 'Confirm that you have received acknowledgement from outsourced staff.',
             'station_record_brief_remarks.required' => 'Enter remarks for Other Discrepancy.',
+            'public_complaint.number.required' => 'Enter the Public Complaint No. for Clause No. 6.',
+            'attachments.required' => 'Attach at least one supporting document for Clause No. 6.',
+            'overcharge_amount.required' => 'Enter the Overcharged Amount for Clause No. 12.',
             'shortfall_count.required' => 'Enter the number of staff shortfalls.',
             'shortfall_count.integer' => 'Enter a positive whole number for the staff shortfall.',
             'shortfall_count.min' => 'Enter a positive whole number for the staff shortfall.',

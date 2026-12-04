@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\StaffAction;
 use App\Models\HistoricalSdm;
 use App\Models\ServiceDeficiencyMemo;
 use Illuminate\Support\Str;
@@ -19,6 +20,7 @@ final class CmcSdmTableRow
     {
         return match ($memo->cmc_staff_proposal ?? null) {
             'final_warning' => 'Final Warning',
+            'final_warning_1', 'final_warning_2', 'final_warning_3' => StaffAction::from($memo->cmc_staff_proposal)->label(),
             'recall' => 'Recall',
             default => null,
         };

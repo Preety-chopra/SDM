@@ -16,6 +16,7 @@ use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class CmcStaffBulkVerificationTest extends TestCase
@@ -96,7 +97,7 @@ class CmcStaffBulkVerificationTest extends TestCase
         }
         $this->assertSame('100.00', $first->latestAssessment()->sole()->proposed_total);
         $this->assertSame('200.00', $second->latestAssessment()->sole()->proposed_total);
-        $this->assertSame('final_warning', $second->latestAssessment()->sole()->staff_action);
+        $this->assertSame('warning', $second->latestAssessment()->sole()->staff_action);
         $this->assertSame(WorkflowStepType::CmcAssessment, $unselected->fresh()->currentWorkflowStep->stage);
 
         $this->post(route('sdm-memos.bulk-verify.store'), $payload)->assertSessionHasErrors('memo_ids');
@@ -152,6 +153,90 @@ class CmcStaffBulkVerificationTest extends TestCase
         $this->actingAs($this->cmcStaff)->post(route('sdm-memos.bulk-verify.store'), ['memo_ids' => [$memo->id]])
             ->assertRedirect($pendingUrl)->assertSessionHasErrors('memo_ids');
         $this->assertSame(WorkflowStepType::CmcAssessment, $memo->fresh()->currentWorkflowStep->stage);
+    }
+
+    #[TestWith([0, 0, 'warning'])]
+    #[TestWith([100, 0, 'warning'])]
+    #[TestWith([100, 3, 'warning'])]
+    #[TestWith([101, 0, 'final_warning_1'])]
+    #[TestWith([101, 1, 'final_warning_2'])]
+    #[TestWith([101, 2, 'final_warning_3'])]
+    #[TestWith([101, 3, 'recall'])]
+    #[TestWith([101, 4, 'recall'])]
+    public function test_bulk_verification_calculates_staff_action_from_approved_history(int $points, int $warnings, string $expected): void
+    {
+        $memo = $this->memoWithApprovedHistory($points, $warnings);
+        $this->existingAssessment($memo, points: 200, action: 'recall');
+
+        $this->actingAs($this->cmcStaff)->post(route('sdm-memos.bulk-verify.store'), ['memo_ids' => [$memo->id]])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame($expected, $memo->latestAssessment()->sole()->staff_action);
+        $audit = $memo->auditLogs()->where('event', 'memo.assessment.created')->sole();
+        $this->assertSame($expected, $audit->after_values['staff_action']);
+    }
+
+    #[TestWith(['recall'])]
+    #[TestWith(['final_warning_2'])]
+    public function test_single_verification_displays_and_enforces_the_calculated_staff_action(string $submittedAction): void
+    {
+        $memo = $this->memoWithApprovedHistory(101, 1);
+        $this->existingAssessment($memo);
+
+        $this->actingAs($this->cmcStaff)->get(route('sdm-memos.show', $memo))->assertOk()
+            ->assertSee('value="Final Warning 2"', false)
+            ->assertSee('name="staff_action" value="final_warning_2"', false);
+        $this->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'forward',
+            'items' => [['contract_penalty_clause_id' => $this->clauseId, 'proposed_amount' => 100]],
+            'proposed_total' => 100, 'negative_points' => 200, 'staff_action' => $submittedAction,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('final_warning_2', $memo->latestAssessment()->sole()->staff_action);
+    }
+
+    public function test_approved_final_warning_three_leads_to_recall_with_incomplete_earlier_history(): void
+    {
+        $memo = $this->memoWithApprovedHistory(101, 0);
+        $prior = ServiceDeficiencyMemo::query()->where('serial_number', 'PRIOR-POINTS')->sole();
+        $prior->assessments()->where('status', 'approved')->update(['staff_action' => 'final_warning_3']);
+        $this->existingAssessment($memo);
+
+        $this->actingAs($this->cmcStaff)->post(route('sdm-memos.bulk-verify.store'), ['memo_ids' => [$memo->id]])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('recall', $memo->latestAssessment()->sole()->staff_action);
+    }
+
+    private function memoWithApprovedHistory(int $points, int $warnings): ServiceDeficiencyMemo
+    {
+        $this->travelTo('2026-10-15 09:00:00');
+        $prior = $this->pendingMemo('PRIOR-POINTS');
+        $prior->update([
+            'contractor_id' => $this->contract->contractor_id, 'employee_number' => 'EMP-1',
+            'submitted_at' => '2026-10-01 09:00:00',
+        ]);
+        $this->existingAssessment($prior, points: $points);
+        $prior->assessments()->update(['status' => 'approved']);
+        // Pending revisions do not replace the last approved points or add warnings.
+        $prior->assessments()->create([
+            'round' => 1, 'version' => 2, 'source_stage' => WorkflowStepType::CmcAssessment->value,
+            'proposed_by' => $this->cmcStaff->id, 'proposed_total' => 100,
+            'negative_points' => 500, 'staff_action' => 'final_warning_3', 'status' => 'proposed',
+        ]);
+        for ($number = 1; $number <= $warnings; $number++) {
+            $warning = $this->pendingMemo('PRIOR-WARNING-'.$number);
+            $warning->update([
+                'contractor_id' => $this->contract->contractor_id, 'employee_number' => 'EMP-1',
+                'submitted_at' => '2026-10-02 09:00:00',
+            ]);
+            $this->existingAssessment($warning, points: 0, action: $number <= 3 ? 'final_warning_'.$number : 'final_warning');
+            $warning->assessments()->update(['status' => 'approved']);
+        }
+        $memo = $this->pendingMemo('CURRENT');
+        $memo->update(['contractor_id' => $this->contract->contractor_id, 'employee_number' => 'EMP-1']);
+
+        return $memo;
     }
 
     private function existingAssessment(ServiceDeficiencyMemo $memo, int $amount = 100, int $points = 1, string $action = 'warning'): void

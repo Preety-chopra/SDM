@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Contracts\Repositories\EmployeeHistoryRepositoryInterface;
 use App\Enums\DeficiencyType;
 use App\Enums\PenaltyCalculationType;
+use App\Enums\StaffAction;
 use App\Enums\WorkflowStepType;
 use App\Models\ContractPenaltyClause;
 use App\Models\MemoAssessment;
@@ -16,10 +18,33 @@ use App\Support\NegativePointCatalog;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 final class MemoAssessmentService
 {
+    public function __construct(private EmployeeHistoryRepositoryInterface $history) {}
+
+    public function proposedStaffAction(ServiceDeficiencyMemo $memo): StaffAction
+    {
+        if (! $memo->contractor_id || blank($memo->employee_number)) {
+            return StaffAction::Warning;
+        }
+
+        $history = $this->history->priorTotalsForMemo($memo->id);
+
+        if ($history['points'] <= 100) {
+            return StaffAction::Warning;
+        }
+
+        return match ($history['final_warning_level']) {
+            0 => StaffAction::FinalWarning1,
+            1 => StaffAction::FinalWarning2,
+            2 => StaffAction::FinalWarning3,
+            default => StaffAction::Recall,
+        };
+    }
+
     public function bulkVerificationData(ServiceDeficiencyMemo $memo): array
     {
         $latest = $memo->latestAssessment;
@@ -33,7 +58,7 @@ final class MemoAssessmentService
             ])->values()->all(),
             'proposed_total' => $latest?->proposed_total ?? $items->sum('proposed_amount'),
             'negative_points' => $latest?->negative_points ?? $this->negativePointsPrefill($memo),
-            'staff_action' => $latest?->staff_action ?? 'warning',
+            'staff_action' => $this->proposedStaffAction($memo)->value,
             'bill_month' => $latest?->bill_month?->format('Y-m'),
             'monthly_bill_value' => $latest?->monthly_bill_value,
         ];
@@ -44,7 +69,7 @@ final class MemoAssessmentService
             'items.*.proposed_amount' => ['required', 'numeric', 'min:0', 'multiple_of:1'],
             'proposed_total' => ['required', 'numeric', 'min:0', 'multiple_of:1'],
             'negative_points' => ['required', 'integer', 'min:0'],
-            'staff_action' => ['required', 'in:warning,final_warning,recall'],
+            'staff_action' => ['required', Rule::enum(StaffAction::class)],
         ])->validate();
 
         $clauseIds = $memo->serviceContract?->penaltyClauses->modelKeys() ?? [];
@@ -186,7 +211,9 @@ final class MemoAssessmentService
             'source_stage' => $stage->value,
             'proposed_by' => $actor->id,
             'negative_points' => $data['negative_points'] ?? null,
-            'staff_action' => $data['staff_action'] ?? null,
+            'staff_action' => $stage === WorkflowStepType::CmcAssessment
+                ? $this->proposedStaffAction($memo)->value
+                : ($data['staff_action'] ?? null),
             'bill_month' => isset($data['bill_month']) ? Carbon::createFromFormat('Y-m', $data['bill_month'])->startOfMonth() : null,
             'monthly_bill_value' => $monthlyBill,
             'proposed_total' => $total,

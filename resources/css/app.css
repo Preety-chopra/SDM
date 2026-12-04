@@ -41,13 +41,52 @@
 }
 
 @layer components {
+    .column-filter-panel {
+        max-width: calc(100vw - 2rem);
+        max-height: min(28rem, calc(100dvh - 2rem));
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+
+    .column-filter-panel :is(input, select, option, textarea, button) {
+        font-family: inherit;
+        font-size: inherit;
+        line-height: inherit;
+    }
+
+    .column-filter-panel[data-enhanced-select] .column-filter-controls select {
+        display: none;
+    }
+
+    .column-filter-controls > fieldset {
+        margin-top: 0.75rem;
+    }
+
+    @supports (top: anchor(bottom)) {
+        .column-filter-panel {
+            position: fixed;
+            position-anchor: auto;
+            inset: auto;
+            top: calc(anchor(bottom) + 0.5rem);
+            left: anchor(left);
+            margin: 0;
+            position-try-fallbacks: flip-inline, flip-block, flip-inline flip-block, --column-filter-viewport;
+        }
+    }
+
+    @position-try --column-filter-viewport {
+        left: 1rem;
+        right: 1rem;
+        margin-inline: auto;
+    }
+
     table.employee-working-record > thead,
     table.employee-working-record > thead > tr > th {
         @apply bg-[#e8ebf5] text-gray-950 dark:bg-gray-900 dark:text-gray-100 !important;
     }
 
-    tr[data-cmc-proposal='Final Warning'],
-    tr[data-cmc-proposal='Final Warning']:hover {
+    tr[data-cmc-proposal^='Final Warning'],
+    tr[data-cmc-proposal^='Final Warning']:hover {
         background-color: #FAD5A5;
         @apply text-orange-950;
     }
@@ -67,7 +106,7 @@
         @apply underline underline-offset-2;
     }
 
-    tr[data-cmc-proposal='Final Warning'] > td:first-child {
+    tr[data-cmc-proposal^='Final Warning'] > td:first-child {
         @apply shadow-[inset_6px_0_0_0] shadow-orange-900;
     }
 
@@ -75,7 +114,7 @@
         @apply shadow-[inset_6px_0_0_0] shadow-red-950;
     }
 
-    tr[data-cmc-proposal='Final Warning'] .cmc-proposal-label {
+    tr[data-cmc-proposal^='Final Warning'] .cmc-proposal-label {
         @apply bg-orange-950 text-orange-100;
     }
 

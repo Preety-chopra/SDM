@@ -17,10 +17,12 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
     {
         $query = ServiceDeficiencyMemo::query()->select('id')->whereKey($memoId);
         $history = CmcSdmTableQuery::withLiveMemoHistory($query, countFinalWarnings: true)->toBase()->firstOrFail();
+        $warnings = (int) $history->live_final_warnings + (int) $history->imported_final_warnings;
 
         return [
             'points' => (float) $history->cumulative_negative_points,
-            'final_warnings' => (int) $history->live_final_warnings + (int) $history->imported_final_warnings,
+            'final_warnings' => $warnings,
+            'final_warning_level' => max($warnings, (int) $history->live_final_warning_level, (int) $history->imported_final_warning_level),
         ];
     }
 

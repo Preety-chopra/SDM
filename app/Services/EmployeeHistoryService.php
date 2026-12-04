@@ -18,7 +18,7 @@ final class EmployeeHistoryService
 {
     public function __construct(private EmployeeHistoryRepositoryInterface $history, private AuditService $audit) {}
 
-    /** @return array{points: float|null, final_warnings: int|null}|null */
+    /** @return array{points: float|null, final_warnings: int|null, final_warning_level: int|null}|null */
     public function staffAssessmentTotals(ServiceDeficiencyMemo $memo, User $viewer): ?array
     {
         if ($memo->currentWorkflowStep?->stage !== WorkflowStepType::CmcAssessment
@@ -28,7 +28,7 @@ final class EmployeeHistoryService
         }
 
         if (! $memo->contractor_id || blank($memo->employee_number)) {
-            return ['points' => null, 'final_warnings' => null];
+            return ['points' => null, 'final_warnings' => null, 'final_warning_level' => null];
         }
 
         return $this->history->priorTotalsForMemo($memo->id);

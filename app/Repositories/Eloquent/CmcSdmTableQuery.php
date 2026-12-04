@@ -3,6 +3,7 @@
 namespace App\Repositories\Eloquent;
 
 use App\Enums\MemoStatus;
+use App\Enums\StaffAction;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStepType;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,8 +51,19 @@ final class CmcSdmTableQuery
 
         if ($countFinalWarnings) {
             $query->addSelect([
-                'live_final_warnings' => (clone $live)->where('awarded.staff_action', 'final_warning')->selectRaw('COUNT(*)'),
-                'imported_final_warnings' => (clone $historical)->whereRaw('LOWER(TRIM(prior_imports.recommended_action)) = ?', ['final warning'])->selectRaw('COUNT(*)'),
+                'live_final_warnings' => (clone $live)->whereIn('awarded.staff_action', StaffAction::FINAL_WARNINGS)->selectRaw('COUNT(*)'),
+                'imported_final_warnings' => (clone $historical)->whereIn(
+                    $query->getConnection()->raw('LOWER(TRIM(prior_imports.recommended_action))'),
+                    array_map(fn (string $action): string => str_replace('_', ' ', $action), StaffAction::FINAL_WARNINGS),
+                )->selectRaw('COUNT(*)'),
+                'live_final_warning_level' => (clone $live)->selectRaw(
+                    'MAX(CASE awarded.staff_action WHEN ? THEN 1 WHEN ? THEN 2 WHEN ? THEN 3 ELSE 0 END)',
+                    [StaffAction::FinalWarning1->value, StaffAction::FinalWarning2->value, StaffAction::FinalWarning3->value],
+                ),
+                'imported_final_warning_level' => (clone $historical)->selectRaw(
+                    'MAX(CASE LOWER(TRIM(prior_imports.recommended_action)) WHEN ? THEN 1 WHEN ? THEN 2 WHEN ? THEN 3 ELSE 0 END)',
+                    ['final warning 1', 'final warning 2', 'final warning 3'],
+                ),
             ]);
         }
 

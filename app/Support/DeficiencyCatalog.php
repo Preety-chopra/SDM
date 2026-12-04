@@ -7,6 +7,17 @@ use App\Enums\SdmType;
 
 final class DeficiencyCatalog
 {
+    /** @return list<array{value: string, label: string}> */
+    public static function filterOptions(?SdmType $type = null): array
+    {
+        $options = $type === null ? collect(self::grouped())->flatten(1) : collect(self::for($type));
+
+        return $options->unique('value')->map(fn (array $option): array => [
+            'value' => $option['value'],
+            'label' => $option['label'],
+        ])->values()->all();
+    }
+
     /** @return array<string, list<array{value: string, label: string, serial_number: int|null}>> */
     public static function grouped(bool $includeLegacyTomDeficiency = false): array
     {

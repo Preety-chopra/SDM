@@ -19,6 +19,10 @@ class UserActivityTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config([
+            'trustedproxy.proxies' => [],
+            'services.ip_location.enabled' => true,
+        ]);
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 
@@ -189,6 +193,24 @@ class UserActivityTest extends TestCase
         $this->assertSame($ip, $log->ip_address);
         $this->assertSame($location, $log->location);
         Http::assertNothingSent();
+    }
+
+    public function test_activity_captures_the_forwarded_client_ip_from_a_trusted_proxy(): void
+    {
+        config(['trustedproxy.proxies' => ['192.168.1.24']]);
+        Http::preventStrayRequests();
+        Http::fake(['https://ipwho.is/8.8.8.8*' => Http::response([
+            'success' => true, 'city' => 'New Delhi', 'region' => 'Delhi', 'country' => 'India',
+        ])]);
+
+        $this->actingAs($this->user(UserRole::AssistantManager))
+            ->withServerVariables(['REMOTE_ADDR' => '192.168.1.24'])
+            ->withHeader('X-Forwarded-For', '8.8.8.8')->get('/profile')->assertOk();
+
+        $log = AuditLog::query()->where('event', 'activity.request')->sole();
+        $this->assertSame('8.8.8.8', $log->ip_address);
+        $this->assertSame('New Delhi, Delhi, India', $log->location);
+        Http::assertSentCount(1);
     }
 
     #[TestWith(['8.8.8.8'])]

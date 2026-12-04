@@ -50,7 +50,7 @@
     <x-slot name="header">
         <div>
             <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ $pageTitle }}</h2>
-            <p class="text-sm text-gray-500 dark:text-gray-400"><span aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span> Mandatory when the memo is submitted.</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400"><span aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span> Mandatory when the memo is submitted. Ticketing Clause No. 6 and Clause No. 12 requirements also apply when saving drafts.</p>
         </div>
     </x-slot>
     <div class="py-10">
@@ -231,10 +231,10 @@
                         </div>
                         <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Select as many deficiencies as needed. Use × to remove a selection.</p>
                         <div id="deficiencies-options" x-cloak x-show="deficiencyOpen && serviceType" class="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-md border border-gray-200 bg-white p-2 shadow-xl dark:border-gray-700 dark:bg-gray-900">
-                            <template x-for="option in availableDeficiencies" :key="option.value">
+                            <template x-for="(option, index) in availableDeficiencies" :key="option.value">
                                 <label class="flex cursor-pointer items-start gap-3 rounded px-3 py-2 hover:bg-gray-50 dark:hover:bg-gray-800">
                                     <input type="checkbox" name="deficiencies[]" :value="option.value" :data-preview-value="option.label" x-model="selected" @change="deficiencyOpen=false; $nextTick(() => $refs.deficienciesControl.focus())" class="mt-0.5 rounded border-gray-300 text-emerald-700 focus:ring-emerald-500">
-                                    <span class="text-sm text-gray-700 dark:text-gray-200"><span x-show="option.serial_number" class="font-semibold" x-text="`${option.serial_number}. `"></span><span x-text="option.label"></span></span>
+                                    <span class="text-sm text-gray-700 dark:text-gray-200"><span class="font-semibold" x-text="`${index + 1}. `"></span><span x-text="option.label"></span></span>
                                 </label>
                             </template>
                         </div>
@@ -255,8 +255,8 @@
                         </div>
                     </div>
                     <div x-cloak x-show="has('overcharging')" class="mt-6 flex flex-col gap-2 rounded-xl bg-gray-50 p-4 dark:bg-gray-900">
-                        <x-input-label for="overcharge_amount" value="Overcharged amount (₹)"/>
-                        <input id="overcharge_amount" type="text" name="overcharge_amount" inputmode="decimal" maxlength="13" value="{{ $overchargeAmount }}" :disabled="!has('overcharging')" aria-describedby="overcharge_amount_error" class="{{ $inputClass }}">
+                        <x-input-label for="overcharge_amount" value="Overcharged amount (₹)" required/>
+                        <input id="overcharge_amount" type="text" name="overcharge_amount" inputmode="decimal" maxlength="13" value="{{ $overchargeAmount }}" :disabled="!has('overcharging')" :required="has('overcharging')" aria-describedby="overcharge_amount_error" @error('overcharge_amount') aria-invalid="true" @enderror class="{{ $inputClass }}">
                         <x-input-error id="overcharge_amount_error" :messages="$errors->get('overcharge_amount')"/>
                     </div>
                     <div x-cloak x-show="has('short_deployment')" class="mt-6 flex flex-col gap-2 rounded-xl bg-gray-50 p-4 dark:bg-gray-900">
@@ -362,8 +362,12 @@
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Complaint and supporting documents</h3>
                     <div class="mt-5 grid gap-5 md:grid-cols-2">
                         <div>
-                            <x-input-label value="Public complaint number"/>
-                            <x-text-input name="public_complaint[number]" class="mt-1 block w-full" :value="old('public_complaint.number',$memo?->publicComplaint?->complaint_serial_number)"/>
+                            <x-input-label for="public_complaint_number">
+                                Public complaint number
+                                <span x-cloak x-show="serviceType === 'token_vending'" data-required-marker aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span>
+                            </x-input-label>
+                            <x-text-input id="public_complaint_number" name="public_complaint[number]" ::required="serviceType === 'token_vending' && has('public_complaint')" aria-describedby="public_complaint_number_error" :aria-invalid="$errors->has('public_complaint.number') ? 'true' : null" class="mt-1 block w-full" :value="old('public_complaint.number',$memo?->publicComplaint?->complaint_serial_number)"/>
+                            <x-input-error id="public_complaint_number_error" :messages="$errors->get('public_complaint.number')"/>
                         </div>
                         <div>
                             <x-input-label for="public_complaint_station_id" value="Public complaint station"/>
@@ -375,8 +379,13 @@
                             </select>
                         </div>
                         <div class="md:col-span-2">
-                            <x-input-label value="Attachments (PDF/JPG/PNG, maximum 5 files, 10 MB each)"/>
-                            <input type="file" name="attachments[]" multiple accept=".pdf,.jpg,.jpeg,.png" class="{{ $inputClass }} p-2">
+                            <x-input-label for="attachments">
+                                Attachments (PDF/JPG/PNG, maximum 5 files, 10 MB each)
+                                <span x-cloak x-show="serviceType === 'token_vending'" data-required-marker aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span>
+                            </x-input-label>
+                            <input id="attachments" type="file" name="attachments[]" multiple accept=".pdf,.jpg,.jpeg,.png" @if(! $memo?->attachments->isNotEmpty()) :required="serviceType === 'token_vending' && has('public_complaint')" @endif aria-describedby="attachments_error complaint_requirements" @error('attachments') aria-invalid="true" @enderror class="{{ $inputClass }} p-2">
+                            <x-input-error id="attachments_error" :messages="array_merge($errors->get('attachments'), collect($errors->get('attachments.*'))->flatten()->all())"/>
+                            <p id="complaint_requirements" x-cloak x-show="serviceType === 'token_vending'" class="mt-2 text-sm text-gray-500 dark:text-gray-400">Clause No. 6 requires a Public Complaint No. and at least one attachment before saving or submitting. Previously uploaded attachments count toward this requirement.</p>
                         </div>
                     </div>
                     @if($memo?->attachments->isNotEmpty())

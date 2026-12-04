@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Concerns;
 
+use App\Enums\StaffAction;
 use Illuminate\Validation\Rule;
 
 trait ValidatesMemoAssessment
@@ -19,7 +20,7 @@ trait ValidatesMemoAssessment
             'items.*.calculation_inputs.additional_cost' => ['nullable', 'numeric', 'min:0', 'multiple_of:1'],
             'proposed_total' => [Rule::requiredIf($requiresCmcFields), 'nullable', 'numeric', 'min:0', 'multiple_of:1'],
             'negative_points' => [Rule::requiredIf($requiresCmcFields), 'nullable', 'integer', 'min:0'],
-            'staff_action' => [Rule::requiredIf($requiresCmcFields), 'nullable', Rule::in(['warning', 'final_warning', 'recall'])],
+            'staff_action' => [Rule::requiredIf($requiresCmcFields), 'nullable', Rule::in([...array_column(StaffAction::cases(), 'value'), 'final_warning'])],
             'bill_month' => ['nullable', 'date_format:Y-m'],
             'monthly_bill_value' => ['nullable', 'numeric', 'gt:0'],
             'assessment_pdf' => [

@@ -49,7 +49,7 @@ enum DeficiencyType: string
             self::UndervaluedTickets => 'Issue of Undervalued Tickets',
             self::Overcharging => 'Proved Overcharging cases',
             self::PersonalCashAtTom => 'Working at TOM with personal cash',
-            self::IndulgenceInMalpractices => 'indulgence in malpractices',
+            self::IndulgenceInMalpractices => 'Indulgence in malpractices',
             self::PersonalCashOrMalpractice => 'Working at TOM with personal cash or indulgence in malpractices',
             self::Other => 'Other Discrepancy',
         };

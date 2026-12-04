@@ -52,7 +52,7 @@
             ['label' => 'Forward to', 'name' => 'forward_to_employee_number'],
             ['label' => 'Total proposed amount', 'name' => 'proposed_total'],
             ['label' => 'Negative points', 'name' => 'negative_points'],
-            ['label' => 'Staff action', 'name' => 'staff_action'],
+            ['label' => 'Staff action', 'name' => 'staff_action_label'],
             ['label' => 'Bill month', 'name' => 'bill_month'],
             ['label' => 'Monthly bill value', 'name' => 'monthly_bill_value'],
             ['label' => 'Remarks', 'name' => 'remarks'],
@@ -347,7 +347,12 @@
                         <x-input-error :messages="$errors->get('proposed_total')" class="mt-2"/>
                     </div>
                     <div><x-input-label value="Negative points" required/><input name="negative_points" type="number" min="0" value="{{ old('negative_points', $negativePointsPrefill) }}" class="{{ $inputClass }}" required></div>
-                    <div><x-input-label value="Staff action" required/><select name="staff_action" class="{{ $inputClass }}" required>@foreach(['warning','final_warning','recall'] as $action)<option value="{{ $action }}">{{ str($action)->headline() }}</option>@endforeach</select></div>
+                    <div>
+                        <x-input-label for="staff_action_label" value="Staff action"/>
+                        <input id="staff_action_label" name="staff_action_label" value="{{ $proposedStaffAction->label() }}" class="{{ $inputClass }}" readonly aria-describedby="staff-action-help">
+                        <input type="hidden" name="staff_action" value="{{ $proposedStaffAction->value }}">
+                        <p id="staff-action-help" class="mt-1 text-xs text-emerald-800 dark:text-emerald-200">Calculated from previously approved points and final warnings.</p>
+                    </div>
                 </div>
                 <div>
                     <x-input-label for="assessment_pdf" value="Assessment PDF (optional)"/>
