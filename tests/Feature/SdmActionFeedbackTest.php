@@ -40,6 +40,7 @@ class SdmActionFeedbackTest extends TestCase
 
         $response->assertSessionHasNoErrors();
         $this->assertSame('Updated staff', $memo->fresh()->staff_name);
+        $response->assertRedirect(route('sdm-memos.index'));
         $this->get($response->headers->get('Location'))->assertOk()
             ->assertSee('data-sdm-action-feedback', false)
             ->assertSee('SDM action successful')

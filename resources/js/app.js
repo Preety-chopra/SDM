@@ -19,6 +19,8 @@ import { createStationLineFilter } from './station-line-filter';
 import { attachCharacterCount } from './character-count';
 import { createColumnFilterDropdown } from './column-filter-dropdown';
 import { createSdmTextSuggestions } from './sdm-text-suggestions';
+import { createEmployeeHistorySearch } from './employee-history-search';
+import { createTableScroll } from './table-scroll';
 
 preventInputWheelChanges();
 
@@ -32,6 +34,8 @@ Alpine.data('loginStationSelect', () => createLoginStationSelect());
 Alpine.data('stationLineFilter', () => createStationLineFilter());
 Alpine.data('columnFilterDropdown', () => createColumnFilterDropdown());
 Alpine.data('sdmTextSuggestions', createSdmTextSuggestions);
+Alpine.data('employeeHistorySearch', createEmployeeHistorySearch);
+Alpine.data('tableScroll', createTableScroll);
 Alpine.data('feedbackForm', () => createFeedbackForm());
 Alpine.data('recallLetterNumber', createRecallLetterNumber);
 Alpine.data('recallLetterEmployee', createRecallLetterEmployee);

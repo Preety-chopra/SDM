@@ -135,10 +135,10 @@ final class ServiceDeficiencyMemoService
     public function markUrgent(ServiceDeficiencyMemo $memo, User $user): void
     {
         $gate = Gate::forUser($user);
-        $gate->authorize('markVisibleMemosUrgent', ServiceDeficiencyMemo::class);
 
         DB::transaction(function () use ($memo, $user, $gate): void {
             $lockedMemo = $this->memos->findForUpdate($memo->id);
+            $gate->authorize('markUrgent', $lockedMemo);
             $gate->authorize('view', $lockedMemo);
 
             if ($lockedMemo->is_urgent) {

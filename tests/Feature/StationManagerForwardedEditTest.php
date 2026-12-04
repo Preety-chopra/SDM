@@ -322,6 +322,58 @@ class StationManagerForwardedEditTest extends TestCase
 
     #[TestWith([1])]
     #[TestWith([2])]
+    public function test_sm_cannot_mark_an_sdm_urgent_after_the_assigned_am_opens_it(int $version): void
+    {
+        [$memo, $sm, $am] = $this->memoAwaitingStationManager($version);
+        $this->forward($memo, $sm, $am);
+        $this->actingAs($am)->get(route('sdm-memos.show', $memo))->assertOk();
+        $this->assertNotNull($memo->refresh()->line_manager_opened_at);
+
+        $this->actingAs($sm)->patch(route('sdm-memos.mark-urgent', $memo))->assertForbidden();
+
+        $this->assertDatabaseHas('service_deficiency_memos', ['id' => $memo->id, 'is_urgent' => false]);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.marked_urgent']);
+    }
+
+    #[TestWith([1])]
+    #[TestWith([2])]
+    public function test_sm_urgent_action_disappears_from_all_pages_after_am_opens_the_sdm(int $version): void
+    {
+        [$memo, $sm, $am] = $this->memoAwaitingStationManager($version);
+        $this->forward($memo, $sm, $am);
+        $action = route('sdm-memos.mark-urgent', $memo);
+        $pages = [route('sdm-memos.index'), route('dashboard'), route('sdm-memos.show', $memo)];
+        foreach ($pages as $page) {
+            $this->actingAs($sm)->get($page)->assertOk()->assertSee('action="'.$action.'"', false);
+        }
+
+        $this->actingAs($am)->get(route('sdm-memos.show', $memo))->assertOk();
+
+        foreach ($pages as $page) {
+            $this->actingAs($sm)->get($page)->assertOk()->assertDontSee('action="'.$action.'"', false);
+        }
+    }
+
+    #[TestWith([1])]
+    #[TestWith([2])]
+    public function test_sm_cannot_use_a_stale_model_to_mark_an_sdm_urgent_after_am_opens_it(int $version): void
+    {
+        [$memo, $sm, $am] = $this->memoAwaitingStationManager($version);
+        $this->forward($memo, $sm, $am);
+        $staleMemo = $memo->fresh();
+        $this->actingAs($am)->get(route('sdm-memos.show', $memo))->assertOk();
+
+        try {
+            app(ServiceDeficiencyMemoService::class)->markUrgent($staleMemo, $sm);
+            $this->fail('An AM first-open lock must reject an urgent change using a stale model.');
+        } catch (AuthorizationException) {
+            $this->assertDatabaseHas('service_deficiency_memos', ['id' => $memo->id, 'is_urgent' => false]);
+            $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.marked_urgent']);
+        }
+    }
+
+    #[TestWith([1])]
+    #[TestWith([2])]
     public function test_forwarding_sm_can_edit_until_the_assigned_am_first_opens_the_sdm(int $version): void
     {
         $this->travelTo(now()->startOfSecond());

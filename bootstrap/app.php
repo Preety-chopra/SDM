@@ -36,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*')
                 || ($request->routeIs('sdm-memos.staff-lookup', 'sdm-memos.staff-lookup-for-edit') && $request->expectsJson())
                 || ($request->routeIs('recall-letters.staff-lookup') && $request->expectsJson())
+                || ($request->routeIs('employee-history.employee-numbers') && $request->expectsJson())
                 || ($request->routeIs('feedback.store') && $request->expectsJson()),
         );
 

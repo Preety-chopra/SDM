@@ -32,11 +32,12 @@ class ServiceDeficiencyMemoPolicy
         return $user->can(UserPermission::CreateMemos->value);
     }
 
-    public function markVisibleMemosUrgent(User $user): bool
+    public function markUrgent(User $user, ServiceDeficiencyMemo $memo): bool
     {
         return $user->is_enabled
             && $user->hasRole(UserRole::StationManager->value)
-            && $user->can(UserPermission::ActOnRoutedMemos->value);
+            && $user->can(UserPermission::ActOnRoutedMemos->value)
+            && $memo->line_manager_opened_at === null;
     }
 
     public function bulkAmCmcAction(User $user): bool

@@ -55,7 +55,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         }
 
         $query = ServiceDeficiencyMemo::query()
-            ->select(['id', 'service_type', 'serial_number', 'is_urgent', 'station_name', 'line_code', 'line_name', 'incident_date', 'incident_time', 'status', 'cancellation_type', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'cmc_staff_id', 'created_by', 'submitted_at', 'created_at', 'updated_at'])
+            ->select(['id', 'service_type', 'serial_number', 'is_urgent', 'line_manager_opened_at', 'station_name', 'line_code', 'line_name', 'incident_date', 'incident_time', 'status', 'cancellation_type', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'cmc_staff_id', 'created_by', 'submitted_at', 'created_at', 'updated_at'])
             ->with($relations);
 
         if ($user->hasAnyRole(UserRole::cmcRoles())) {

@@ -62,6 +62,7 @@ Route::middleware(['auth', 'enabled'])->group(function () {
             Route::get('/{letter}/download/{format}', 'download')->whereIn('format', ['docx', 'xlsx'])->name('download');
         });
     Route::get('/employee-history', [EmployeeHistoryController::class, 'index'])->name('employee-history.index');
+    Route::get('/employee-history/employee-numbers', [EmployeeHistoryController::class, 'employeeNumbers'])->name('employee-history.employee-numbers');
     Route::get('/employee-history/assessments', [EmployeeHistoryController::class, 'assessments'])->name('employee-history.assessments');
     Route::get('/employee-history/download', [EmployeeHistoryController::class, 'download'])->name('employee-history.download');
     Route::get('/sdm-memos/{sdm_memo}/employee-history', [EmployeeHistoryController::class, 'show'])->name('sdm-memos.employee-history');

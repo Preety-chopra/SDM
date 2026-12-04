@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Enums\UserRole;
 use App\Http\Requests\EmployeeHistoryRequest;
+use App\Http\Requests\EmployeeHistorySuggestionRequest;
 use App\Models\ServiceDeficiencyMemo;
 use App\Services\EmployeeHistoryService;
 use App\Services\MasterDataService;
 use App\Support\EmployeeHistoryWorkbook;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -20,15 +22,24 @@ class EmployeeHistoryController extends Controller
     public function index(EmployeeHistoryRequest $request): View
     {
         $filters = $request->safe()->only(['contractor_id', 'employee_number', 'serial_number']);
-        $report = $request->filled('contractor_id')
+        $report = $request->filled('contractor_id') && $request->filled('employee_number')
             ? $this->history->workingRecord((int) $filters['contractor_id'], $filters['employee_number'], $filters['serial_number'] ?? null)
             : null;
 
         return view('employee-history.index', [
+            ...($report === null ? $this->history->search($filters, highlightStaffProposal: $request->user()->hasAnyRole(UserRole::cmcReviewers())) : []),
             'filters' => $filters, 'report' => $report,
             'records' => $report?->paginate($request->integer('page', 1), ['path' => $request->url(), 'query' => $filters]),
-            'contractors' => $this->masterData->contractors(), 'memo' => null, 'memos' => null,
+            'contractors' => $this->masterData->contractors(), 'memo' => null,
         ]);
+    }
+
+    public function employeeNumbers(EmployeeHistorySuggestionRequest $request): JsonResponse
+    {
+        return response()->json($this->history->employeeNumberSuggestions(
+            $request->validated('term'),
+            $request->filled('contractor_id') ? $request->integer('contractor_id') : null,
+        ))->header('Cache-Control', 'private, no-store');
     }
 
     public function download(EmployeeHistoryRequest $request, EmployeeHistoryWorkbook $workbook): StreamedResponse

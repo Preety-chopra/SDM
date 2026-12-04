@@ -69,15 +69,31 @@ class EmployeeHistoryTest extends TestCase
         $this->actingAs($viewer)->get('/employee-history')->assertRedirect(route('login'));
     }
 
-    public function test_cmc_members_get_history_links_on_the_sdm_view_and_navigation(): void
+    public static function cmcRoles(): array
+    {
+        return [
+            'SM CMC' => [UserRole::CmcTeamLead],
+            'AM CMC' => [UserRole::ManagerOperations],
+            'CMC Staff' => [UserRole::CmcStaff],
+            'DGM CMC' => [UserRole::DeputyGeneralManager],
+        ];
+    }
+
+    #[DataProvider('cmcRoles')]
+    public function test_cmc_members_get_history_links_on_the_sdm_view_and_navigation(UserRole $role): void
     {
         $memo = $this->memo();
 
-        $this->actingAs($this->user(UserRole::CmcStaff))
+        $this->actingAs($this->user($role))
             ->get(route('sdm-memos.show', $memo))->assertOk()
             ->assertSee('View employee history')
             ->assertSee(route('sdm-memos.employee-history', $memo), false)
             ->assertSee(route('employee-history.index'), false);
+    }
+
+    public function test_line_managers_do_not_get_employee_history_links(): void
+    {
+        $memo = $this->memo();
 
         $this->actingAs($this->user(UserRole::AssistantManager))
             ->get(route('sdm-memos.show', $memo))->assertOk()
@@ -86,7 +102,8 @@ class EmployeeHistoryTest extends TestCase
             ->assertDontSee('href="'.route('employee-history.index').'"', false);
     }
 
-    public function test_search_shows_live_and_imported_records_for_the_exact_employee_and_contractor(): void
+    #[DataProvider('cmcRoles')]
+    public function test_search_shows_live_and_imported_records_for_the_exact_employee_and_contractor(UserRole $role): void
     {
         $contractor = Contractor::factory()->create();
         $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'OLDER-SDM', 'incident_date' => '2026-02-01', 'incident_time' => '14:35:00']);
@@ -98,7 +115,7 @@ class EmployeeHistoryTest extends TestCase
         $this->historical(Contractor::factory()->create(), ['memo_number' => 'UNRELATED-IMPORT']);
         $this->historical($contractor, ['memo_number' => 'OTHER-IMPORTED-EMPLOYEE', 'employee_number' => '9001']);
 
-        $this->actingAs($this->user(UserRole::CmcStaff))->get('/employee-history?'.http_build_query([
+        $this->actingAs($this->user($role))->get('/employee-history?'.http_build_query([
             'contractor_id' => $contractor->id, 'employee_number' => '009001',
         ]))->assertOk()->assertViewHas('report', fn ($report) => $report->rows->pluck('memo')->all() === ['IMPORTED-SDM', 'OLDER-SDM', 'NEWER-SDM'])->assertSee('Cancelled')
             ->assertSee('<script>history()</script>')->assertDontSee('<script>history()</script>', false)
@@ -148,7 +165,8 @@ class EmployeeHistoryTest extends TestCase
         $this->assertSame('5.5', $cells('//table/tbody/tr[3]/td[last()]')[0]);
     }
 
-    public function test_excel_download_includes_the_complete_record_with_typed_cells_and_the_same_heading(): void
+    #[DataProvider('cmcRoles')]
+    public function test_excel_download_includes_the_complete_record_with_typed_cells_and_the_same_heading(UserRole $role): void
     {
         $agency = Contractor::factory()->create(['name' => 'NCES (Transit Services)', 'code' => 'NCES']);
         $this->contract($agency, 'DMRC/TVS-01/2024');
@@ -158,7 +176,7 @@ class EmployeeHistoryTest extends TestCase
         }
         $this->historical($agency, ['employee_number' => '9001', 'employee_name' => 'Unrelated']);
         $filters = ['contractor_id' => $agency->id, 'employee_number' => '009001', 'page' => 2];
-        $viewer = $this->user(UserRole::ManagerOperations);
+        $viewer = $this->user($role);
         $this->actingAs($viewer)->get(route('employee-history.index', $filters))
             ->assertOk()->assertViewHas('records', fn ($records) => $records->pluck('sequence')->all() === [26])->assertSee('32.5');
 
@@ -302,7 +320,7 @@ class EmployeeHistoryTest extends TestCase
     public function test_missing_identity_and_no_matching_records_have_clear_empty_states(): void
     {
         $this->actingAs($this->user(UserRole::DeputyGeneralManager));
-        $this->get('/employee-history')->assertOk()->assertSee('Select a contractor and enter an employee number');
+        $this->get('/employee-history')->assertOk()->assertSee('Select a contractor or enter an employee number');
         $memo = $this->memo(['employee_number' => null]);
         $this->get('/sdm-memos/'.$memo->id.'/employee-history')->assertOk()
             ->assertSee('This SDM has no contractor or employee number');
@@ -310,14 +328,89 @@ class EmployeeHistoryTest extends TestCase
             ->assertOk()->assertSee('No working records found')->assertDontSee('Download Excel');
     }
 
-    public function test_search_requires_both_identity_fields_and_validates_contractor_and_employee_number(): void
+    public function test_search_requires_at_least_one_filter_and_validates_contractor_and_employee_number(): void
     {
         $this->actingAs($this->user(UserRole::CmcStaff));
-        $this->get('/employee-history?employee_number=009001')->assertSessionHasErrors('contractor_id');
+        $this->get('/employee-history?contractor_id=&employee_number=')->assertSessionHasErrors(['contractor_id', 'employee_number']);
         $contractor = Contractor::factory()->create();
-        $this->get('/employee-history?contractor_id='.$contractor->id)->assertSessionHasErrors('employee_number');
         $this->get('/employee-history?contractor_id=999999&employee_number=009001')->assertSessionHasErrors('contractor_id');
         $this->get('/employee-history?contractor_id='.$contractor->id.'&employee_number='.str_repeat('a', 101))->assertSessionHasErrors('employee_number');
+    }
+
+    public function test_contractor_only_search_includes_all_its_employees_and_preserves_pagination(): void
+    {
+        $agency = Contractor::factory()->create(['name' => 'Selected Agency']);
+        for ($i = 1; $i <= 21; $i++) {
+            $this->memo(['contractor_id' => $agency->id, 'employee_number' => 'EMP-'.$i, 'serial_number' => 'AGENCY-'.$i]);
+            $this->historical($agency, ['employee_number' => 'EMP-'.$i, 'memo_number' => 'IMPORT-'.$i]);
+        }
+        $this->memo(['contractor_id' => $agency->id, 'serial_number' => 'PRIVATE-DRAFT', 'status' => MemoStatus::Draft]);
+        $this->memo(['serial_number' => 'OTHER-AGENCY']);
+        $this->historical(Contractor::factory()->create(), ['memo_number' => 'OTHER-IMPORT']);
+
+        $response = $this->actingAs($this->user(UserRole::CmcStaff))->get(route('employee-history.index', [
+            'contractor_id' => $agency->id, 'memos_page' => 2, 'historical_page' => 2,
+        ]))->assertOk()->assertSee('AGENCY-1')->assertSee('IMPORT-1')->assertSee('Selected Agency')
+            ->assertDontSee('AGENCY-21')->assertDontSee('IMPORT-21')->assertDontSee('PRIVATE-DRAFT')
+            ->assertDontSee('OTHER-AGENCY')->assertDontSee('OTHER-IMPORT');
+
+        $this->assertSame(21, $response->viewData('memos')->total());
+        $this->assertSame(21, $response->viewData('historicalRecords')->total());
+        $this->assertStringContainsString('contractor_id='.$agency->id, $response->viewData('memos')->url(1));
+    }
+
+    public function test_employee_only_search_matches_the_exact_number_across_agencies(): void
+    {
+        $first = Contractor::factory()->create(['name' => 'First Agency']);
+        $second = Contractor::factory()->create(['name' => 'Second Agency']);
+        $this->memo(['contractor_id' => $first->id, 'serial_number' => 'FIRST-LIVE']);
+        $this->memo(['contractor_id' => $second->id, 'serial_number' => 'SECOND-LIVE']);
+        $this->historical($first, ['memo_number' => 'FIRST-IMPORT']);
+        $this->historical($second, ['memo_number' => 'SECOND-IMPORT']);
+        $this->memo(['serial_number' => 'DIFFERENT-EMPLOYEE', 'employee_number' => '9001']);
+        $this->historical($first, ['memo_number' => 'DIFFERENT-IMPORT', 'employee_number' => '0090010']);
+
+        $this->actingAs($this->user(UserRole::CmcStaff))->get('/employee-history?employee_number=009001')
+            ->assertOk()->assertSee('FIRST-LIVE')->assertSee('SECOND-LIVE')->assertSee('FIRST-IMPORT')
+            ->assertSee('SECOND-IMPORT')->assertSee('First Agency')->assertSee('Second Agency')
+            ->assertDontSee('DIFFERENT-EMPLOYEE')->assertDontSee('DIFFERENT-IMPORT');
+    }
+
+    public function test_employee_number_suggestions_include_history_deduplicate_and_respect_agency(): void
+    {
+        $agency = Contractor::factory()->create();
+        $this->memo(['contractor_id' => $agency->id]);
+        $this->historical($agency);
+        $this->historical($agency, ['employee_number' => '009002']);
+        $this->memo(['employee_number' => '009003']);
+        $this->memo(['contractor_id' => $agency->id, 'employee_number' => '009004', 'status' => MemoStatus::Draft]);
+        $this->historical($agency, ['employee_number' => '9001']);
+
+        $this->actingAs($this->user(UserRole::CmcStaff))->getJson('/employee-history/employee-numbers?term=009')
+            ->assertOk()->assertExactJson(['009001', '009002', '009003'])->assertHeader('Cache-Control', 'no-store, private');
+        $this->getJson('/employee-history/employee-numbers?term=009&contractor_id='.$agency->id)
+            ->assertOk()->assertExactJson(['009001', '009002']);
+        $this->getJson('/employee-history/employee-numbers?term=009%25')->assertOk()->assertExactJson([]);
+        $this->getJson('/employee-history/employee-numbers?term=absent')->assertOk()->assertExactJson([]);
+    }
+
+    public function test_employee_number_suggestions_are_authorized_validated_and_limited(): void
+    {
+        $url = '/employee-history/employee-numbers';
+        $this->get($url.'?term=00')->assertRedirect(route('login'));
+        $this->actingAs($this->user(UserRole::AssistantManager))->getJson($url.'?term=00')->assertForbidden();
+        $this->actingAs($this->user(UserRole::CmcStaff));
+        $this->getJson($url)->assertUnprocessable()->assertJsonValidationErrors('term');
+        $this->getJson($url.'?term='.str_repeat('a', 101).'&contractor_id=999999')
+            ->assertUnprocessable()->assertJsonValidationErrors(['term', 'contractor_id']);
+        $agency = Contractor::factory()->create();
+        for ($i = 1; $i <= 21; $i++) {
+            $this->historical($agency, ['employee_number' => sprintf('00%03d', $i)]);
+        }
+
+        $response = $this->getJson($url.'?term=00')->assertOk()->assertJsonCount(20);
+        $this->assertSame('00001', $response->json(0));
+        $this->assertSame('00020', $response->json(19));
     }
 
     public function test_history_is_paginated_with_search_filters_preserved(): void

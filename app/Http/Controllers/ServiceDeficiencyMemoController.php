@@ -267,13 +267,9 @@ class ServiceDeficiencyMemoController extends Controller
 
     public function storeAndSubmit(StoreAndSubmitMemoRequest $request): RedirectResponse
     {
-        $memo = $this->memos->createSubmitted($request->user(), $request->validated());
+        $this->memos->createSubmitted($request->user(), $request->validated());
 
-        if ($request->user()->isStationController()) {
-            return redirect()->route('sdm-memos.index')->with('status', 'SDM memo submitted successfully.');
-        }
-
-        return redirect()->route('sdm-memos.show', $memo)->with('status', 'SDM memo submitted successfully.');
+        return redirect()->route('sdm-memos.index')->with('status', 'SDM memo submitted successfully.');
     }
 
     public function show(Request $request, ServiceDeficiencyMemo $sdmMemo, EmployeeHistoryService $employeeHistory): View
@@ -384,13 +380,7 @@ class ServiceDeficiencyMemoController extends Controller
         $wasSubmitted = $sdmMemo->submitted_at !== null;
         $this->memos->updateDraft($sdmMemo, $request->user(), $request->validated());
 
-        if ($wasSubmitted && $request->user()->hasRole(UserRole::StationManager->value)) {
-            return redirect()
-                ->route('sdm-memos.index')
-                ->with('status', 'SDM updated.');
-        }
-
-        return back()->with('status', $wasSubmitted ? 'SDM updated.' : 'Draft saved.');
+        return redirect()->route('sdm-memos.index')->with('status', $wasSubmitted ? 'SDM updated.' : 'Draft saved.');
     }
 
     public function updateRemarks(UpdateMemoRemarksRequest $request, ServiceDeficiencyMemo $sdmMemo): RedirectResponse
@@ -435,13 +425,9 @@ class ServiceDeficiencyMemoController extends Controller
 
     public function submit(SubmitMemoRequest $request, ServiceDeficiencyMemo $sdmMemo): RedirectResponse
     {
-        $memo = $this->memos->submit($sdmMemo, $request->user(), $request->validated());
+        $this->memos->submit($sdmMemo, $request->user(), $request->validated());
 
-        if ($request->user()->isStationController()) {
-            return redirect()->route('sdm-memos.index')->with('status', 'SDM memo submitted successfully.');
-        }
-
-        return redirect()->route('sdm-memos.show', $memo)->with('status', 'SDM memo submitted successfully.');
+        return redirect()->route('sdm-memos.index')->with('status', 'SDM memo submitted successfully.');
     }
 
     public function destroy(ServiceDeficiencyMemo $sdmMemo): RedirectResponse

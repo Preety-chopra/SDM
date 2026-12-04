@@ -6,6 +6,7 @@
                 <p class="text-sm text-gray-500 dark:text-gray-400">{{ in_array($category, ['pending_action', 'urgent_pending_action'], true) ? 'Only SDMs currently pending at your level, including handed-over assignments.' : 'Draft and submitted CFA/TVS records.' }}</p></div>@can('create', \App\Models\ServiceDeficiencyMemo::class)<a href="{{ route('sdm-memos.create') }}" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">New memo</a>@endcan</div></x-slot>
     <div class="py-10"><div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         @php
+            $showStatusColumn = ! in_array($category, ['pending', 'pending_action', 'urgent_pending_action'], true);
             $queueTab = $verificationTab ?? $receivedTab;
             $queueTabs = $verificationTab ? $verificationTabs : $receivedTabs;
             $queueTabParameter = $verificationTab ? 'verification_tab' : 'received_tab';
@@ -268,9 +269,8 @@
             </form>
             @endif
         @endif
-        <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-            <div class="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500" @if($cmcSdmTable) role="region" aria-label="SDM list" tabindex="0" @endif>
-                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+        <x-scrollable-table label="SDM list">
+                <table x-ref="table" class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                     <thead class="bg-gray-50 dark:bg-gray-900">
                         <tr>
                             @if($bulkFormId)
@@ -281,7 +281,7 @@
                                     </label>
                                 </th>
                             @endif
-                            @foreach(array_filter(['SDM serial number', 'SDM type', 'SDM deficiency', 'Line', 'Station', 'Incident date', 'Submitted on', 'Current status', 'Last updated on', $showActionColumn ? 'Action' : null]) as $heading)
+                            @foreach(array_filter(['SDM serial number', 'SDM type', 'SDM deficiency', 'Line', 'Station', 'Incident date', 'Submitted on', $showStatusColumn ? 'Current status' : null, 'Last updated on', $showActionColumn ? 'Action' : null]) as $heading)
                                 @if($cmcSdmTable && $heading === 'Submitted on')
                                     <x-cmc-sdm-assessment-headings />
                                 @endif
@@ -425,6 +425,7 @@
                                     <x-cmc-sdm-assessment-cells :row="\App\Support\CmcSdmTableRow::fromMemo($memo)" />
                                 @endif
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->submitted_at?->format('d-m-Y H:i') ?? '—' }}</td>
+                                @if($showStatusColumn)
                                 <td class="whitespace-nowrap px-5 py-4">
                                     <span @class([
                                         'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold',
@@ -434,6 +435,7 @@
                                         'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' => $memo->status !== \App\Enums\MemoStatus::Draft && ! str_starts_with($statusLabel, 'Cancelled') && ! in_array($statusLabel, ['Pending (at SM level)', 'Cancellation requested', 'Forwarded to AM'], true),
                                     ])>{{ $statusLabel }}</span>
                                 </td>
+                                @endif
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->updated_at?->format('d-m-Y H:i') ?? '—' }}</td>
                                 @if($showActionColumn)
                                 <td class="min-w-52 px-5 py-4">
@@ -467,12 +469,11 @@
                                 @endif
                             </tr>
                         @empty
-                            <tr><td colspan="{{ 9 + ($cmcSdmTable ? 4 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
+                            <tr><td colspan="{{ 8 + ($showStatusColumn ? 1 : 0) + ($cmcSdmTable ? 4 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
-            </div>
-        </div><div class="mt-5">{{ $memos->links() }}</div>
+        </x-scrollable-table><div class="mt-5">{{ $memos->links() }}</div>
         @if($bulkFormId)
         </div>
         @endif

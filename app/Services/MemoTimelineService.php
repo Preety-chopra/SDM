@@ -17,23 +17,29 @@ final class MemoTimelineService
     /** @return Collection<int, MemoWorkflowStep> */
     public function visibleSteps(ServiceDeficiencyMemo $memo, User $viewer): Collection
     {
-        $steps = $memo->workflowSteps->sortBy('sequence')->values();
+        // The creator's automatic SM sign-off is already represented by "SDM created".
+        $steps = $memo->workflowSteps->sortBy('sequence')->reject(
+            fn (MemoWorkflowStep $step): bool => $step->sequence === 1
+                && $step->stage === WorkflowStepType::StationManager
+                && $step->decision === 'forwarded'
+                && $step->acted_by === $memo->created_by,
+        )->values();
         $cancelledStep = $steps->first(
             fn (MemoWorkflowStep $step): bool => $step->decision === 'cancelled',
         );
 
         if ($cancelledStep !== null) {
-            return $this->throughSequence($steps, $cancelledStep->sequence);
-        }
-
-        if ($viewer->hasRole(UserRole::Administrator->value)) {
-            return $steps;
+            $steps = $this->throughSequence($steps, $cancelledStep->sequence);
         }
 
         if ($viewer->isStationController()) {
             return $steps->filter(
                 fn (MemoWorkflowStep $step): bool => $step->stage === WorkflowStepType::StationManager,
             )->values();
+        }
+
+        if ($cancelledStep !== null || $viewer->hasRole(UserRole::Administrator->value)) {
+            return $steps;
         }
 
         if ($viewer->hasRole(UserRole::StationManager->value)) {
@@ -174,7 +180,7 @@ final class MemoTimelineService
                 continue;
             }
 
-            $previousRemarks = $return->before_values[$snapshot]['remarks'] ?? null;
+            $previousRemarks = $this->explicitRemarks($previousStage, $return->before_values[$snapshot]['remarks'] ?? null);
             if (filled($previousRemarks) && $visibleStages->containsStrict($previousStage)) {
                 $remarks[] = [
                     'label' => $previousStage->label(),
@@ -207,18 +213,45 @@ final class MemoTimelineService
      */
     public function remarks(Collection $steps, array $legacyRemarks = []): array
     {
-        return [
-            ...$legacyRemarks,
-            ...$steps->filter(fn (MemoWorkflowStep|MemoApproval $step): bool => filled($step->remarks))
-                ->map(fn (MemoWorkflowStep|MemoApproval $step): array => [
-                    'label' => $step instanceof MemoWorkflowStep ? $step->stage->label() : $step->role->label(),
-                    'author' => $step instanceof MemoWorkflowStep
-                        ? ($step->actor_name ?? 'Unknown user')
-                        : ($step->signer_name ?? $step->actor?->name ?? 'Unknown user'),
-                    'remarks' => $step->remarks,
-                    'acted_at' => $step->acted_at,
-                ])->values()->all(),
-        ];
+        $remarks = $legacyRemarks;
+
+        foreach ($steps as $step) {
+            $stage = $step instanceof MemoWorkflowStep ? $step->stage : $step->role;
+            $text = $this->explicitRemarks($stage, $step->remarks);
+            if (blank($text)) {
+                continue;
+            }
+
+            $remarks[] = [
+                'label' => $stage->label(),
+                'author' => $step instanceof MemoWorkflowStep
+                    ? ($step->actor_name ?? 'Unknown user')
+                    : ($step->signer_name ?? $step->actor?->name ?? 'Unknown user'),
+                'remarks' => $text,
+                'acted_at' => $step->acted_at,
+            ];
+        }
+
+        return $remarks;
+    }
+
+    private function explicitRemarks(WorkflowStage|WorkflowStepType $stage, ?string $remarks): ?string
+    {
+        if (! in_array($stage, [WorkflowStage::StationManager, WorkflowStepType::StationManager], true)) {
+            return $remarks;
+        }
+
+        // Workflow-generated text describes the action rather than an SM's remarks.
+        if ($remarks === 'Station Manager issued and signed the SDM.'
+            || $remarks === ServiceDeficiencyMemo::STATION_MANAGER_CANCELLATION_REQUEST_REMARK) {
+            return null;
+        }
+
+        $prefix = ServiceDeficiencyMemo::STATION_MANAGER_CANCELLATION_REQUEST_REMARK."\n\n";
+
+        return str_starts_with($remarks ?? '', $prefix)
+            ? trim(mb_substr($remarks, mb_strlen($prefix)))
+            : $remarks;
     }
 
     /**

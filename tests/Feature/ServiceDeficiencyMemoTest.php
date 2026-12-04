@@ -138,7 +138,9 @@ class ServiceDeficiencyMemoTest extends TestCase
             ->assertSee($station->code.' · '.$station->name);
     }
 
-    public function test_station_manager_can_create_and_submit_a_memo_for_the_station_selected_at_login(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_station_manager_can_create_and_submit_a_memo_for_the_station_selected_at_login(bool $fromDraft): void
     {
         [, $line, $station] = $this->stationUserWithLine();
         $stationManager = User::query()->role(UserRole::StationManager->value)->firstOrFail();
@@ -185,8 +187,17 @@ class ServiceDeficiencyMemoTest extends TestCase
             ->assertSessionHasErrors('line_manager_employee_number');
         $this->post(route('sdm-memos.store-and-submit'), [...$memoData, 'line_manager_employee_number' => $stationManager->employee_number])
             ->assertSessionHasErrors('line_manager_employee_number');
-        $this->post(route('sdm-memos.store-and-submit'), [...$memoData, 'line_manager_employee_number' => $lineManager->employee_number])
-            ->assertRedirect();
+        if ($fromDraft) {
+            $draft = $this->draft($stationManager, SdmType::Cfs, 'SM-SUBMIT');
+            $submissionUrl = route('sdm-memos.submit', $draft);
+        } else {
+            $submissionUrl = route('sdm-memos.store-and-submit');
+        }
+
+        $this->post($submissionUrl, [...$memoData, 'line_manager_employee_number' => $lineManager->employee_number])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('sdm-memos.index'))
+            ->assertSessionHas('status', 'SDM memo submitted successfully.');
 
         $memo = ServiceDeficiencyMemo::query()->whereNotNull('submitted_at')->sole();
         $this->assertSame($station->id, $memo->station_id);
@@ -427,7 +438,7 @@ class ServiceDeficiencyMemoTest extends TestCase
             'service_type' => SdmType::Ticketing->value,
             'deficiencies' => [DeficiencyType::CashCheck->value],
             'cash_check' => ['amount_type' => '', 'amount' => '', 'hidden_cash_amount' => ''],
-        ])->assertSessionHasNoErrors()->assertRedirectToRoute('sdm-memos.edit', $memo);
+        ])->assertSessionHasNoErrors()->assertRedirectToRoute('sdm-memos.index');
 
         $memo->refresh();
         $this->assertSame(MemoStatus::Draft, $memo->status);
@@ -866,7 +877,7 @@ class ServiceDeficiencyMemoTest extends TestCase
             'employee_number' => '',
             'deficiencies' => [DeficiencyType::LateReporting->value],
             'late_reporting' => [],
-        ])->assertSessionHasNoErrors()->assertRedirect(route('sdm-memos.edit', $memo));
+        ])->assertSessionHasNoErrors()->assertRedirect(route('sdm-memos.index'));
         $this->assertDatabaseHas('service_deficiency_memos', [
             'id' => $memo->id,
             'status' => MemoStatus::Draft->value,
@@ -1084,7 +1095,8 @@ class ServiceDeficiencyMemoTest extends TestCase
         $data['staff_name'] = 'Updated Staff';
         $this->from($edit)->post(route('sdm-memos.update', $memo), $data)
             ->assertSessionHasNoErrors()
-            ->assertRedirect($edit);
+            ->assertRedirect(route('sdm-memos.index'))
+            ->assertSessionHas('status', 'Draft saved.');
         $editPage = $this->get($edit)->assertOk();
         $document = new \DOMDocument;
         @$document->loadHTML($editPage->getContent());
@@ -1101,7 +1113,8 @@ class ServiceDeficiencyMemoTest extends TestCase
 
         $this->from($edit)->post(route('sdm-memos.update', $memo), [...$data, 'staff_name' => 'Corrected Staff'])
             ->assertSessionHasNoErrors()
-            ->assertRedirect($edit);
+            ->assertRedirect(route('sdm-memos.index'))
+            ->assertSessionHas('status', 'SDM updated.');
         $this->assertSame('Corrected Staff', $memo->refresh()->staff_name);
         $this->get(route('sdm-memos.index'))->assertOk()->assertSeeText(array_values($deficiencies));
         $this->get(route('sdm-memos.show', $memo))->assertOk()->assertSeeText(array_values($deficiencies));

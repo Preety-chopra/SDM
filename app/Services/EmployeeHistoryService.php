@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\EmployeeHistoryReport;
 use App\Support\OutsourcedStaffIdentifier;
 use App\Support\WholeRupees;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 final class EmployeeHistoryService
@@ -36,13 +37,20 @@ final class EmployeeHistoryService
 
     public function search(array $filters, ?int $excludeMemoId = null, bool $highlightStaffProposal = false): array
     {
-        $hasIdentity = filled($filters['contractor_id'] ?? null) && filled($filters['employee_number'] ?? null);
+        $hasIdentity = filled($filters['contractor_id'] ?? null) || filled($filters['employee_number'] ?? null);
+        $contractorId = filled($filters['contractor_id'] ?? null) ? (int) $filters['contractor_id'] : null;
 
         return [
             'filters' => $filters,
-            'memos' => $hasIdentity ? $this->history->memos((int) $filters['contractor_id'], $filters['employee_number'], $excludeMemoId, $highlightStaffProposal, $filters['serial_number'] ?? null) : null,
-            'historicalRecords' => $hasIdentity ? $this->history->historicalRecords((int) $filters['contractor_id'], $filters['employee_number'], $filters['serial_number'] ?? null) : null,
+            'memos' => $hasIdentity ? $this->history->memos($contractorId, $filters['employee_number'] ?? null, $excludeMemoId, $highlightStaffProposal, $filters['serial_number'] ?? null) : null,
+            'historicalRecords' => $hasIdentity ? $this->history->historicalRecords($contractorId, $filters['employee_number'] ?? null, $filters['serial_number'] ?? null) : null,
         ];
+    }
+
+    /** @return Collection<int, string> */
+    public function employeeNumberSuggestions(string $term, ?int $contractorId): Collection
+    {
+        return $this->history->employeeNumberSuggestions($term, $contractorId);
     }
 
     public function workingRecord(int $contractorId, string $employeeNumber, ?string $serialNumber = null): EmployeeHistoryReport
@@ -149,6 +157,10 @@ final class EmployeeHistoryService
 
     public function forMemo(ServiceDeficiencyMemo $memo, bool $highlightStaffProposal = false, ?string $serialNumber = null): array
     {
+        if (! $memo->contractor_id || blank($memo->employee_number)) {
+            return ['filters' => [], 'memos' => null, 'historicalRecords' => null];
+        }
+
         return $this->search([
             'serial_number' => $serialNumber,
             'contractor_id' => $memo->contractor_id,

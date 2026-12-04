@@ -15,6 +15,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class MemoTimelineVisibilityTest extends TestCase
@@ -88,6 +89,43 @@ class MemoTimelineVisibilityTest extends TestCase
         $this->assertStringContainsString($remarks, $popup->textContent);
     }
 
+    #[TestWith([1, 'Station Manager issued and signed the SDM.'])]
+    #[TestWith([2, 'Station Manager issued and signed the SDM.'])]
+    #[TestWith([1, 'Cancellation requested by Station Manager.'])]
+    #[TestWith([2, 'Cancellation requested by Station Manager.'])]
+    public function test_remarks_section_is_hidden_when_sm_has_only_automatic_remarks(int $version, string $remarks): void
+    {
+        [$memo, $sm] = $this->pendingMemo($version);
+        $relation = $version === 2 ? $memo->workflowSteps() : $memo->approvals();
+        $relation->where('sequence', 1)->update([
+            'decision' => 'forwarded', 'acted_by' => $sm->id, 'acted_at' => now(), 'remarks' => $remarks,
+        ]);
+
+        $this->actingAs($sm)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertDontSee('aria-label="SDM remarks"', false)
+            ->assertViewHas('workflowRemarks', []);
+    }
+
+    #[TestWith([1])]
+    #[TestWith([2])]
+    public function test_remarks_section_displays_only_the_explicit_sm_cancellation_remarks(int $version): void
+    {
+        [$memo, $sm] = $this->pendingMemo($version);
+        $relation = $version === 2 ? $memo->workflowSteps() : $memo->approvals();
+        $relation->where('sequence', 1)->update([
+            'decision' => 'forwarded', 'acted_by' => $sm->id, 'acted_at' => now(),
+            'remarks' => "Cancellation requested by Station Manager.\n\nPlease check <station records>.",
+        ]);
+
+        $this->actingAs($sm)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertSee('aria-label="SDM remarks"', false)
+            ->assertSee('Please check <station records>.')
+            ->assertDontSee('Please check <station records>.', false)
+            ->assertViewHas('workflowRemarks', fn ($remarks): bool => array_column($remarks, 'remarks') === ['Please check <station records>.']);
+    }
+
     public function test_sdm_details_display_all_saved_incident_remarks(): void
     {
         [$memo, $sm] = $this->pendingMemo(2);
@@ -159,6 +197,27 @@ class MemoTimelineVisibilityTest extends TestCase
         }
     }
 
+    #[TestWith(['Station Manager issued and signed the SDM.', []])]
+    #[TestWith(['Cancellation requested by Station Manager.', []])]
+    #[TestWith(["Cancellation requested by Station Manager.\n\nPlease verify the incident.", ['Please verify the incident.']])]
+    public function test_legacy_return_history_displays_only_explicit_sm_remarks(string $remarks, array $expectedSmRemarks): void
+    {
+        [$memo, $sm, $am] = $this->pendingMemo(1);
+        $this->actingAs($sm)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'forward', 'forward_to_employee_number' => $am->employee_number,
+        ])->assertSessionHasNoErrors();
+        $memo->approvals()->where('role', WorkflowStage::StationManager->value)->update(['remarks' => $remarks]);
+        $this->actingAs($am)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'return', 'remarks' => 'Please correct the station record.',
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($sm)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertViewHas('workflowRemarks', fn ($remarks): bool => array_column($remarks, 'remarks') === [
+                ...$expectedSmRemarks, 'Please correct the station record.',
+            ]);
+    }
+
     public function test_remarks_section_preserves_legacy_return_remarks_with_the_original_authors(): void
     {
         [$memo, $sm, $am] = $this->pendingMemo(1);
@@ -169,6 +228,13 @@ class MemoTimelineVisibilityTest extends TestCase
         $this->actingAs($am)->post(route('sdm-memos.workflow.store', $memo), [
             'action' => 'return', 'remarks' => 'Please correct the station record.',
         ])->assertSessionHasNoErrors();
+
+        $this->actingAs($memo->creator)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertSee('Original SM forwarding remark.')
+            ->assertDontSee('Please correct the station record.')
+            ->assertDontSee('Revert remarks from AM/Manager (Line)')
+            ->assertViewHas('legacyTimelineHistory', fn ($steps): bool => $steps->every(fn ($step): bool => $step->role === WorkflowStage::StationManager));
 
         $response = $this->actingAs($sm)->get(route('sdm-memos.show', $memo));
 
@@ -190,6 +256,64 @@ class MemoTimelineVisibilityTest extends TestCase
         $this->actingAs($sm)->get(route('sdm-memos.show', $memo))
             ->assertOk()->assertDontSee('aria-label="SDM remarks"', false)
             ->assertDontSee('Restricted Manager CMC remark.');
+    }
+
+    #[TestWith([1, false, false])]
+    #[TestWith([2, false, false])]
+    #[TestWith([1, true, false])]
+    #[TestWith([2, true, false])]
+    #[TestWith([1, false, true])]
+    #[TestWith([2, false, true])]
+    #[TestWith([1, true, true])]
+    #[TestWith([2, true, true])]
+    public function test_station_controller_cannot_see_am_line_or_higher_actions_and_remarks(int $version, bool $customRole, bool $cancelled): void
+    {
+        [$memo] = $this->pendingMemo($version);
+        $controller = $memo->creator;
+        if ($customRole) {
+            $role = Role::findOrCreate('station_controller');
+            $role->syncPermissions(Role::findByName(UserRole::Station->value)->permissions);
+            $controller->syncRoles($role);
+        }
+        $stages = $version === 2 ? WorkflowStepType::cases() : WorkflowStage::cases();
+        $restrictedRemarks = [];
+        foreach ($stages as $index => $stage) {
+            $author = $this->user($stage->role());
+            $remark = "Private hierarchy remark {$index}.";
+            $attributes = [
+                'sequence' => $index + 1,
+                'assigned_to' => $author->id,
+                'assigned_name' => $author->name,
+                'acted_by' => $author->id,
+                'acted_at' => now(),
+                'remarks' => $remark,
+                'decision' => $cancelled && $index === count($stages) - 1 ? 'cancelled' : ($index === 1 ? 'returned' : 'forwarded'),
+            ];
+            if ($version === 2) {
+                $memo->workflowSteps()->updateOrCreate(['sequence' => $index + 1], [
+                    ...$attributes, 'round' => 1, 'stage' => $stage->value,
+                    'role' => $stage->role()->value, 'actor_name' => $author->name,
+                ]);
+            } else {
+                $memo->approvals()->updateOrCreate(['sequence' => $index + 1], [
+                    ...$attributes, 'role' => $stage->value, 'signer_name' => $author->name,
+                ]);
+            }
+            if ($index > 0) {
+                $restrictedRemarks[] = $remark;
+            }
+        }
+        if ($cancelled) {
+            $memo->update(['status' => MemoStatus::Cancelled]);
+        }
+
+        $this->actingAs($controller)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertViewHas($version === 2 ? 'timelineSteps' : 'timelineApprovals', fn ($steps): bool => $steps->pluck('sequence')->all() === [1])
+            ->assertSee('Private hierarchy remark 0.')
+            ->assertDontSee($restrictedRemarks)
+            ->assertDontSee('data-timeline-state="returned"', false)
+            ->assertDontSee('data-timeline-state="cancelled"', false);
     }
 
     /** @return array{ServiceDeficiencyMemo, User, User} */

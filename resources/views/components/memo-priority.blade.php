@@ -3,7 +3,7 @@
 @if($memo->is_urgent)
     <x-urgent-flag :memo="$memo" />
 @else
-    @can('markVisibleMemosUrgent', \App\Models\ServiceDeficiencyMemo::class)
+    @can('markUrgent', $memo)
         <form method="POST" action="{{ route('sdm-memos.mark-urgent', $memo) }}">
             @csrf
             @method('PATCH')

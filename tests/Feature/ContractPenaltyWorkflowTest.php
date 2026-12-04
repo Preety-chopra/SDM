@@ -1255,6 +1255,52 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertDontSee('Initiator <SC>', false);
     }
 
+    #[TestWith([UserRole::StationManager])]
+    #[TestWith([UserRole::AssistantManager])]
+    #[TestWith([UserRole::Administrator])]
+    public function test_case_timeline_omits_the_automatic_sm_review_when_the_sm_created_the_sdm(UserRole $viewerRole): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-20 09:15:00'));
+        [, $stationManager, $lineManager, , , $station] = $this->workflowUsers();
+        $cmcStaff = $this->user(UserRole::CmcStaff);
+        $contractor = Contractor::query()->create(['name' => 'SM Timeline Partner', 'is_active' => true]);
+        $contract = $this->contract($contractor, $cmcStaff, SdmType::Cfs, 'CFA/SM-TIMELINE');
+        $contract->update(['status' => 'published', 'published_at' => now()]);
+        $this->actingAs($stationManager)->withSession(['auth.station_id' => $station->id])
+            ->post(route('sdm-memos.store-and-submit'), [
+                'service_type' => SdmType::Cfs->value,
+                'contractor_id' => $contractor->id,
+                'incident_date' => now()->toDateString(),
+                'incident_time' => '09:00',
+                'staff_name' => 'Timeline Employee',
+                'employee_number' => 'EMP-SM-TIMELINE',
+                'line_manager_employee_number' => $lineManager->employee_number,
+                'outsourced_staff_acknowledged' => '1',
+                'deficiencies' => [DeficiencyType::DressCode->value],
+                'deficiency_remarks' => [DeficiencyType::DressCode->value => 'Uniform was incomplete.'],
+            ])->assertSessionHasNoErrors()->assertRedirect(route('sdm-memos.index'));
+        $memo = ServiceDeficiencyMemo::query()->sole();
+        $viewer = match ($viewerRole) {
+            UserRole::StationManager => $stationManager,
+            UserRole::AssistantManager => $lineManager,
+            default => $this->user($viewerRole),
+        };
+
+        $this->actingAs($viewer)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertSeeTextInOrder(['Case timeline', 'SDM created', $stationManager->name, '20-10-2026 09:15', WorkflowStepType::LineReview->label()])
+            ->assertDontSee(WorkflowStepType::StationManager->label());
+
+        $this->assertSame(MemoStatus::LineReview, $memo->fresh()->status);
+        $this->assertSame($lineManager->id, $memo->fresh()->currentWorkflowStep->assigned_to);
+        $this->assertDatabaseHas('memo_workflow_steps', [
+            'memo_id' => $memo->id,
+            'stage' => WorkflowStepType::StationManager->value,
+            'acted_by' => $stationManager->id,
+            'decision' => 'forwarded',
+        ]);
+    }
+
     public function test_case_timeline_reveals_only_completed_and_current_steps_to_workflow_users(): void
     {
         [$stationUser, , $lineManager, $operationsManager, $dgm, , $cmcTeamLead] = $this->workflowUsers();
