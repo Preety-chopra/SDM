@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 
 final class EmployeeHistoryService
 {
-    public function __construct(private EmployeeHistoryRepositoryInterface $history, private AuditService $audit) {}
+    public function __construct(private EmployeeHistoryRepositoryInterface $history, private AuditService $audit, private MemoAssessmentService $assessments) {}
 
     /** @return array{points: float|null, final_warnings: int|null, final_warning_level: int|null}|null */
     public function staffAssessmentTotals(ServiceDeficiencyMemo $memo, User $viewer): ?array
@@ -71,7 +71,7 @@ final class EmployeeHistoryService
                     $lastDatedName = $lastName;
                 }
             }
-            $total = round($total + ($row['points'] ?? 0), 2);
+            $total = round($total + (($row['pending'] ?? false) ? 0 : ($row['points'] ?? 0)), 2);
             $rows->push([
                 ...$row,
                 'sequence' => $index + 1,
@@ -115,6 +115,22 @@ final class EmployeeHistoryService
         return $report;
     }
 
+    public function reportForPrint(int $contractorId, string $employeeNumber, User $actor, ?string $serialNumber = null): ?EmployeeHistoryReport
+    {
+        $report = $this->workingRecord($contractorId, $employeeNumber, $serialNumber);
+        if ($report->rows->isEmpty()) {
+            return null;
+        }
+
+        $this->audit->record($actor, $actor, 'employee_history.print_requested', after: [
+            'contractor_id' => $contractorId,
+            'employee_number' => OutsourcedStaffIdentifier::mask($employeeNumber),
+            'record_count' => $report->rows->count(),
+        ]);
+
+        return $report;
+    }
+
     private function importedRow(HistoricalSdm $record): array
     {
         return [
@@ -135,6 +151,10 @@ final class EmployeeHistoryService
     {
         $cancelled = $memo->status === MemoStatus::Cancelled;
         $award = $cancelled ? null : $memo->latestApprovedAssessment;
+        $pending = ! $cancelled && $award === null && $memo->status !== MemoStatus::Closed;
+        $points = $pending
+            ? ($memo->latestAssessment?->negative_points ?? $this->assessments->negativePointsPrefill($memo))
+            : $award?->negative_points;
         $cash = $memo->cashCheck;
         $description = $memo->deficiencyLabels()->values()->concat($memo->deficiencies->pluck('remarks'))
             ->push($cash?->amount !== null ? "Rs. {$cash->amount} {$cash->amount_type}" : null, $cash?->remarks, $memo->station_record_brief_remarks, $memo->sm_remarks)
@@ -142,6 +162,7 @@ final class EmployeeHistoryService
 
         return [
             'memo_id' => $memo->id,
+            'pending' => $pending,
             'date' => $memo->incident_date,
             'incident_time' => $memo->incident_time,
             'memo' => $memo->serial_number ?: 'SDM #'.$memo->id,
@@ -149,9 +170,9 @@ final class EmployeeHistoryService
             'station' => $memo->station?->code ?: $memo->station_name,
             'name' => $memo->staff_name,
             'discrepancies' => $description ?: null,
-            'action' => $cancelled ? $memo->status->label() : (filled($award?->staff_action) ? Str::headline($award->staff_action) : null),
+            'action' => $cancelled ? $memo->status->label() : ($pending ? 'Under Process/scrutiny' : (filled($award?->staff_action) ? Str::headline($award->staff_action) : null)),
             'penalty' => $award?->proposed_total === null ? null : (int) WholeRupees::format($award->proposed_total, false),
-            'points' => $award?->negative_points === null ? null : (int) $award->negative_points,
+            'points' => $points === null ? null : (int) $points,
         ];
     }
 

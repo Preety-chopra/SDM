@@ -10,6 +10,7 @@ use App\Models\AftCashCheckReport;
 use App\Services\AftCashCheckReportService;
 use App\Services\MasterDataService;
 use App\Services\UserService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -36,6 +37,14 @@ class AftCashCheckReportController extends Controller
         return $this->formView(new AftCashCheckReport);
     }
 
+    public function operatorSuggestions(Request $request): JsonResponse
+    {
+        Gate::authorize('create', AftCashCheckReport::class);
+        $data = $request->validate(['term' => ['required', 'string', 'max:100']]);
+
+        return response()->json(['operators' => $this->reports->operatorSuggestions($data['term'])]);
+    }
+
     public function store(SaveAftCashCheckReportRequest $request): RedirectResponse
     {
         $report = $this->reports->save(null, $request->user(), $request->validated());
@@ -48,13 +57,15 @@ class AftCashCheckReportController extends Controller
     {
         Gate::authorize('update', $aftCashCheckReport);
 
-        return $this->formView($aftCashCheckReport->load('entries'));
+        return $this->formView($aftCashCheckReport->load('entries.station'));
     }
 
     private function formView(AftCashCheckReport $report): View
     {
         return view('aft-cash-check-reports.form', [
             'report' => $report,
+            'lines' => $this->masterData->lines(true),
+            'contractors' => $this->masterData->contractors(true),
             'stations' => $this->masterData->stations(true)->filter(fn ($station) => $station->metroLine?->is_active)->values(),
         ]);
     }

@@ -110,6 +110,48 @@ class ApplicationShellTest extends TestCase
             ->assertDontSee('data-global-back', false);
     }
 
+    public function test_aft_sidebar_offers_cash_check_entry_instead_of_sdm_creation(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $aft = User::factory()->create();
+        $aft->assignRole(UserRole::Aft);
+
+        $this->actingAs($aft)->get(route('profile.edit'))
+            ->assertOk()
+            ->assertSee('Create Cash Check Entry')
+            ->assertSee('href="'.route('aft-cash-check-reports.create').'"', false)
+            ->assertDontSee('Create New SDM')
+            ->assertDontSee('href="'.route('sdm-memos.create').'"', false);
+    }
+
+    public function test_station_manager_sidebar_keeps_sdm_creation(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $stationManager = User::factory()->create();
+        $stationManager->assignRole(UserRole::StationManager);
+
+        $this->actingAs($stationManager)->get(route('profile.edit'))
+            ->assertOk()
+            ->assertSee('Create New SDM')
+            ->assertSee('href="'.route('sdm-memos.create').'"', false)
+            ->assertDontSee('Create Cash Check Entry')
+            ->assertDontSee('href="'.route('aft-cash-check-reports.create').'"', false);
+    }
+
+    public function test_aft_sidebar_hides_creation_without_create_permission(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        Role::findByName(UserRole::Aft->value)->revokePermissionTo(UserPermission::CreateMemos);
+        $aft = User::factory()->create();
+        $aft->assignRole(UserRole::Aft);
+
+        $this->actingAs($aft)->get(route('profile.edit'))
+            ->assertOk()
+            ->assertDontSee('Create Cash Check Entry')
+            ->assertDontSee('href="'.route('aft-cash-check-reports.create').'"', false)
+            ->assertDontSee('Create New SDM');
+    }
+
     public function test_create_memo_page_hides_back_button_only_for_station_controllers(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);

@@ -1,0 +1,40 @@
+@page {
+    size: A4 landscape;
+    margin: 10mm;
+}
+
+@media print {
+    .cmc-sdm-summary-print {
+        padding: 0;
+        color: black;
+    }
+
+    .cmc-sdm-summary-print table {
+        table-layout: fixed;
+        font-size: 8pt;
+    }
+
+    .cmc-sdm-summary-print :is(th, td) {
+        min-width: 0;
+        padding: 5pt 3pt;
+        color: black;
+        overflow-wrap: anywhere;
+    }
+
+    .cmc-sdm-summary-print thead {
+        display: table-header-group;
+    }
+
+    .cmc-sdm-summary-print tfoot {
+        display: table-row-group;
+    }
+
+    .cmc-sdm-summary-print tr {
+        break-inside: avoid;
+    }
+
+    .cmc-sdm-summary-print table > thead > tr > th {
+        background: white !important;
+        color: black !important;
+    }
+}

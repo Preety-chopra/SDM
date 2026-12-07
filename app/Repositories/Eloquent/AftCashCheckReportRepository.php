@@ -5,11 +5,14 @@ namespace App\Repositories\Eloquent;
 use App\Contracts\Repositories\AftCashCheckReportRepositoryInterface;
 use App\Enums\UserPermission;
 use App\Models\AftCashCheckReport;
+use App\Models\Line;
+use App\Models\OutsourcedStaff;
 use App\Models\Station;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 final class AftCashCheckReportRepository implements AftCashCheckReportRepositoryInterface
 {
@@ -45,5 +48,24 @@ final class AftCashCheckReportRepository implements AftCashCheckReportRepository
     public function stationsForUpdate(array $ids): Collection
     {
         return Station::query()->with(['metroLine', 'lineSection'])->whereKey($ids)->lockForUpdate()->get()->keyBy('id');
+    }
+
+    public function linesForUpdate(array $ids): Collection
+    {
+        return Line::query()->whereKey($ids)->lockForUpdate()->get()->keyBy('id');
+    }
+
+    public function operatorSuggestions(string $term): Collection
+    {
+        $pattern = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
+        $users = User::query()->select(['employee_number', 'name as operator_name'])
+            ->selectRaw("'DMRC' as employer")
+            ->whereRaw("employee_number LIKE ? ESCAPE '!'", [$pattern])->toBase();
+        $staff = OutsourcedStaff::query()->join('contractors', 'contractors.id', '=', 'outsourced_staff.contractor_id')
+            ->select(['outsourced_staff.employee_id as employee_number', 'outsourced_staff.name as operator_name', 'contractors.name as employer'])
+            ->whereRaw("outsourced_staff.employee_id LIKE ? ESCAPE '!'", [$pattern])->toBase();
+
+        return DB::query()->fromSub($users->union($staff), 'operators')
+            ->orderBy('employee_number')->orderBy('employer')->orderBy('operator_name')->limit(20)->get();
     }
 }

@@ -1,12 +1,16 @@
-@if($records->total() === 0 && ! filled($filters['serial_number'] ?? null))
+@php($printing = $printing ?? false)
+@if($report->rows->isEmpty() && ! filled($filters['serial_number'] ?? null))
     <p class="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
         {{ filled($filters['serial_number'] ?? null) ? 'No SDM found in this list' : 'No working records found for employee '.$filters['employee_number'].' at this agency.' }}
     </p>
 @else
-    <section class="flex min-w-0 flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6 dark:border-gray-700 dark:bg-gray-800">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <a href="{{ route('employee-history.download', $filters) }}" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">Download Excel</a>
-        </div>
+    <section class="employee-history-record flex min-w-0 flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6 dark:border-gray-700 dark:bg-gray-800">
+        @unless($printing)
+            <div class="flex flex-wrap items-center gap-3">
+                <a href="{{ route('employee-history.download', $filters) }}" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">Download Excel</a>
+                <a href="{{ route('employee-history.print', $filters) }}" target="_blank" rel="noopener" class="rounded-lg border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-gray-900">Print</a>
+            </div>
+        @endunless
         <div>
             <div role="region" aria-labelledby="working-record-heading" tabindex="0" class="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500">
                 <div class="min-w-[64rem]">
@@ -25,20 +29,20 @@
                         <thead class="text-center">
                             <tr>
                                 @foreach($report::COLUMNS as $key => $label)
-                                    <th scope="col" @class(['px-2 py-3 align-middle', 'w-1/5 min-w-48' => $key === 'discrepancies'])>{{ $label }}</th>
+                                    <th scope="col" @class(['px-2 py-3 align-middle', 'w-1/5 min-w-48' => $key === 'discrepancies', 'min-w-40' => $key === 'action'])>{{ $label }}</th>
                                     @if($key === 'sequence')
-                                        <th scope="col" class="px-2 py-3 align-middle">SDM serial number<x-sdm-serial-search /></th>
+                                        <th scope="col" class="px-2 py-3 align-middle">SDM serial number @unless($printing)<x-sdm-serial-search />@endunless</th>
                                     @endif
                                 @endforeach
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse($records as $row)
-                                <tr>
+                            @forelse(($printing ? $report->rows : $records) as $row)
+                                <tr @class(['bg-yellow-100 text-yellow-950 dark:bg-yellow-200 dark:text-yellow-950' => $row['pending'] ?? false])>
                                     @foreach($report::COLUMNS as $key => $label)
                                         <td @class(['px-2 py-1 align-bottom', 'text-center' => in_array($key, ['sequence', 'date', 'penalty']), 'text-right tabular-nums' => in_array($key, ['points', 'cumulative']), 'whitespace-nowrap' => $key === 'date'])>
                                             @if($key === 'sequence' && isset($row['memo_id']))
-                                                <a href="{{ route('sdm-memos.show', $row['memo_id']) }}" aria-label="View SDM {{ $row['memo'] }}" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-300">{{ $row['sequence'] }}</a>
+                                                <a href="{{ route('sdm-memos.show', $row['memo_id']) }}" aria-label="View SDM {{ $row['memo'] }}" @class(['font-semibold hover:underline', 'text-yellow-950' => $row['pending'] ?? false, 'text-emerald-700 dark:text-emerald-300' => ! ($row['pending'] ?? false)])>{{ $row['sequence'] }}</a>
                                             @else
                                                 <span @class(['whitespace-pre-line [overflow-wrap:anywhere]' => in_array($key, ['discrepancies', 'action'])])>{{ $row[$key] instanceof \DateTimeInterface ? \App\Support\IncidentDateTime::format($row[$key], $row['incident_time'] ?? null, 'd-M-y') : ($row[$key] ?? '—') }}</span>
                                             @endif
@@ -56,7 +60,9 @@
                 </div>
             </div>
         </div>
-        <p class="text-xs text-gray-600 dark:text-gray-300">Live SDM penalties and points use the latest approved assessment.</p>
-        {{ $records->links() }}
+        <p class="text-xs text-gray-600 dark:text-gray-300">Yellow rows are under process/scrutiny. Their proposed points use the latest assessment or discrepancy points and are excluded from cumulative awarded points. Other live SDM penalties and points use the latest approved assessment.</p>
+        @unless($printing)
+            {{ $records->links() }}
+        @endunless
     </section>
 @endif

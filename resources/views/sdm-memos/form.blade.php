@@ -1,5 +1,5 @@
 @php
-    $selected = old('deficiencies', $memo?->deficiencies->pluck('type')->map(fn ($type) => $type->value)->all() ?? []);
+    $selected = old('deficiencies', session()->hasOldInput('service_type') ? [] : ($memo?->deficiencies->pluck('type')->map(fn ($type) => $type->value)->all() ?? []));
     $serviceType = old('service_type', $memo?->service_type?->value ?? '');
     $late = $memo?->deficiencies->first(fn ($item) => $item->type === \App\Enums\DeficiencyType::LateReporting)?->lateReporting;
     $lateTime = fn (string $field) => substr((string) old('late_reporting.'.$field, $late?->$field), 0, 5);
@@ -55,7 +55,7 @@
     </x-slot>
     <div class="py-10">
         <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-            <form method="POST" enctype="multipart/form-data" action="{{ $memo ? route('sdm-memos.update', $memo) : route('sdm-memos.store') }}" class="flex flex-col gap-6" x-data="memoForm" @submit="requestSdmConfirmation($event)" data-selected-deficiencies='@json($selected)' data-service-type="{{ $serviceType }}" data-deficiency-options='@json($deficiencyOptionsByType)' data-booked-shift-from="{{ $lateTime('booked_shift_from') }}" data-booked-shift-to="{{ $lateTime('booked_shift_to') }}" data-actual-reporting-time="{{ $lateTime('actual_reporting_time') }}" data-confirmation-show-action="false" data-confirmation-preview="{{ json_encode($confirmationPreview) }}" data-confirmation-fields="{{ json_encode($confirmationFields) }}"
+            <form method="POST" enctype="multipart/form-data" action="{{ $memo ? route('sdm-memos.update', $memo) : route('sdm-memos.store') }}" class="flex flex-col gap-6" x-data="memoForm" @submit="submitMemo($event)" data-selected-deficiencies='@json($selected)' data-service-type="{{ $serviceType }}" data-deficiency-options='@json($deficiencyOptionsByType)' data-booked-shift-from="{{ $lateTime('booked_shift_from') }}" data-booked-shift-to="{{ $lateTime('booked_shift_to') }}" data-actual-reporting-time="{{ $lateTime('actual_reporting_time') }}" data-confirmation-show-action="false" data-confirmation-preview="{{ json_encode($confirmationPreview) }}" data-confirmation-fields="{{ json_encode($confirmationFields) }}"
                 data-contractor-id="{{ old('contractor_id', $memo?->contractor_id) }}"
                 data-contractor-ids-by-service-type="{{ $contractorIdsByServiceType?->toJson() }}"
                 data-staff-lookup-url="{{ $memo ? route('sdm-memos.staff-lookup-for-edit', $memo) : route('sdm-memos.staff-lookup') }}"
@@ -359,7 +359,7 @@
                 </section>
 
                 <section x-cloak x-show="has('{{ \App\Enums\DeficiencyType::PublicComplaint->value }}')" class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Complaint and supporting documents</h3>
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Complaint details</h3>
                     <div class="mt-5 grid gap-5 md:grid-cols-2">
                         <div>
                             <x-input-label for="public_complaint_number">
@@ -378,15 +378,20 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="md:col-span-2">
-                            <x-input-label for="attachments">
-                                Attachments (PDF/JPG/PNG, maximum 5 files, 10 MB each)
-                                <span x-cloak x-show="serviceType === 'token_vending'" data-required-marker aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span>
-                            </x-input-label>
-                            <input id="attachments" type="file" name="attachments[]" multiple accept=".pdf,.jpg,.jpeg,.png" @if(! $memo?->attachments->isNotEmpty()) :required="serviceType === 'token_vending' && has('public_complaint')" @endif aria-describedby="attachments_error complaint_requirements" @error('attachments') aria-invalid="true" @enderror class="{{ $inputClass }} p-2">
-                            <x-input-error id="attachments_error" :messages="array_merge($errors->get('attachments'), collect($errors->get('attachments.*'))->flatten()->all())"/>
-                            <p id="complaint_requirements" x-cloak x-show="serviceType === 'token_vending'" class="mt-2 text-sm text-gray-500 dark:text-gray-400">Clause No. 6 requires a Public Complaint No. and at least one attachment before saving or submitting. Previously uploaded attachments count toward this requirement.</p>
-                        </div>
+                    </div>
+                </section>
+
+                <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Supporting documents</h3>
+                    <div class="mt-5">
+                        <x-input-label for="attachments">
+                            Upload supporting documents (PDF/JPG/PNG, maximum 5 files, 10 MB each)
+                            <span x-cloak x-show="serviceType === 'token_vending' && has('public_complaint')" data-required-marker aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span>
+                        </x-input-label>
+                        <input id="attachments" type="file" name="attachments[]" multiple accept=".pdf,.jpg,.jpeg,.png" data-existing-attachments="{{ $memo?->attachments->count() ?? 0 }}" data-max-files="5" data-max-file-size="10485760" @change="validateAttachments($el)" @if(! $memo?->attachments->isNotEmpty()) :required="serviceType === 'token_vending' && has('public_complaint')" @endif aria-describedby="attachments_client_error attachments_error complaint_requirements" :aria-invalid="attachmentError ? 'true' : '{{ $errors->has('attachments') || $errors->has('attachments.*') ? 'true' : 'false' }}'" class="{{ $inputClass }} p-2">
+                        <p id="attachments_client_error" x-cloak x-show="attachmentError" x-text="attachmentError" role="alert" class="mt-2 text-sm text-red-600 dark:text-red-400"></p>
+                        <x-input-error id="attachments_error" :messages="array_merge($errors->get('attachments'), collect($errors->get('attachments.*'))->flatten()->all())"/>
+                        <p id="complaint_requirements" x-cloak x-show="serviceType === 'token_vending' && has('public_complaint')" class="mt-2 text-sm text-gray-500 dark:text-gray-400">Clause No. 6 requires a Public Complaint No. and at least one attachment before saving or submitting. Previously uploaded attachments count toward this requirement.</p>
                     </div>
                     @if($memo?->attachments->isNotEmpty())
                         <div class="mt-4 flex flex-col gap-2">

@@ -56,7 +56,8 @@ final class EmployeeHistoryWorkbook
                     $cell = chr(65 + $index).$row;
                     $value = $record[$key];
                     if ($key === 'cumulative') {
-                        $sheet->setCellValue($cell, $row === 7 ? '=SUM(H7)' : '=SUM(I'.($row - 1).',H'.$row.')');
+                        $pointsCell = ($record['pending'] ?? false) ? '0' : 'H'.$row;
+                        $sheet->setCellValue($cell, $row === 7 ? '=SUM('.$pointsCell.')' : '=SUM(I'.($row - 1).','.$pointsCell.')');
                     } elseif ($value instanceof DateTimeInterface) {
                         $sheet->setCellValue($cell, Date::PHPToExcel($value));
                     } elseif (is_string($value)) {
@@ -73,6 +74,12 @@ final class EmployeeHistoryWorkbook
 
             $sheet->getStyle("A1:I{$row}")->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_CENTER);
             $sheet->getStyle("A2:I{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E8EBF5');
+            foreach ($report->rows->values() as $index => $record) {
+                if ($record['pending'] ?? false) {
+                    $number = $index + 7;
+                    $sheet->getStyle("A{$number}:I{$number}")->getFill()->getStartColor()->setRGB('FEF9C3');
+                }
+            }
             $sheet->getStyle("A6:I{$row}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
             $sheet->getStyle('A2:I5')->getBorders()->getOutline()->setBorderStyle(Border::BORDER_THIN);
             $sheet->getStyle('A1:I1')->getFont()->setBold(true)->setUnderline('single');

@@ -1,4 +1,4 @@
-@props(['dashboard'])
+@props(['dashboard', 'summary' => null])
 
 @php
     $filters = $dashboard['filters'];
@@ -16,7 +16,7 @@
 <section aria-labelledby="workflow-role-dashboard-heading" class="flex flex-col gap-6" x-data="workflowRoleDashboardCharts(@js($chartConfig))">
     <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div>
-            <p class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">{{ $dashboard['eyebrow'] }}</p>
+            {{-- <p class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">{{ $dashboard['eyebrow'] }}</p> --}}
             <h1 id="workflow-role-dashboard-heading" class="mt-1 text-2xl font-black tracking-tight text-gray-950 dark:text-white sm:text-3xl">{{ $dashboard['title'] }}</h1>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $dashboard['description'] }}</p>
         </div>
@@ -26,7 +26,14 @@
         </div>
     </div>
 
+    @if ($summary)
+        <x-cmc-sdm-summary :summary="$summary" />
+        <h2 class="text-lg font-black text-gray-950 dark:text-white">My assigned SDMs</h2>
+    @endif
+
     <form method="GET" action="{{ route('dashboard') }}" class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5">
+        @foreach ($summary['months'] ?? [] as $month)<input type="hidden" name="summary_months[]" value="{{ $month }}">@endforeach
+        @foreach ($summary['types'] ?? [] as $type)<input type="hidden" name="summary_types[]" value="{{ $type }}">@endforeach
         @if(request()->filled('serial_number'))<input type="hidden" name="serial_number" value="{{ request('serial_number') }}">@endif
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_auto] xl:items-end">
             <label class="block">
@@ -57,7 +64,7 @@
             </label>
             <div class="flex gap-2">
                 <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">Apply</button>
-                <a href="{{ route('dashboard') }}" class="inline-flex min-h-10 items-center justify-center rounded-xl border border-gray-300 px-4 py-2 text-sm font-bold text-gray-700 transition hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">Reset</a>
+                <a href="{{ route('dashboard', $summary ? ['summary_months' => $summary['months'], 'summary_types' => $summary['types']] : []) }}" class="inline-flex min-h-10 items-center justify-center rounded-xl border border-gray-300 px-4 py-2 text-sm font-bold text-gray-700 transition hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">Reset</a>
             </div>
         </div>
     </form>

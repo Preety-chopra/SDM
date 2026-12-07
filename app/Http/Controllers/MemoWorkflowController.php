@@ -62,7 +62,7 @@ class MemoWorkflowController extends Controller
         }
 
         if ($request->user()->hasRole(UserRole::StationManager->value)) {
-            return redirect()->route('sdm-memos.index')->with('status', 'SDM workflow updated.');
+            return redirect()->route('sdm-memos.index', ['category' => 'pending'])->with('status', 'SDM workflow updated.');
         }
 
         return redirect()->route('sdm-memos.show', $sdmMemo)->with('status', 'SDM workflow updated.');

@@ -89,31 +89,31 @@ final class WorkflowRoleDashboardService
         return match ($role) {
             UserRole::DgmAft => [
                 'title' => 'DGM AFT Dashboard',
-                'eyebrow' => 'Anti Fraud Team inspections',
+                // 'eyebrow' => 'Anti Fraud Team inspections',
                 'description' => 'Review inspection reports and forward them to DGM CMC.',
                 'completed_label' => 'Reports forwarded',
             ],
             UserRole::ManagerOperations => [
                 'title' => 'Manager CMC Dashboard',
-                'eyebrow' => 'My CMC review portfolio',
+                // 'eyebrow' => 'My CMC review portfolio',
                 'description' => 'Track SDMs routed to you for scrutiny coordination and onward submission.',
                 'completed_label' => 'Forwarded onward',
             ],
             UserRole::CmcTeamLead => [
                 'title' => 'CMC SM Dashboard',
-                'eyebrow' => 'My CMC assignment portfolio',
+                // 'eyebrow' => 'My CMC assignment portfolio',
                 'description' => 'Track SDMs routed to you for assignment to CMC staff.',
                 'completed_label' => 'Assignments completed',
             ],
             UserRole::CmcStaff => [
                 'title' => 'CMC Staff Dashboard',
-                'eyebrow' => 'My assigned CMC portfolio',
+                // 'eyebrow' => 'My assigned CMC portfolio',
                 'description' => 'Track your assigned scrutiny work and the subsequent penalty lifecycle.',
                 'completed_label' => 'Assessment completed',
             ],
             UserRole::DeputyGeneralManager => [
                 'title' => 'DGM/CMC Dashboard',
-                'eyebrow' => 'My approval portfolio',
+                // 'eyebrow' => 'My approval portfolio',
                 'description' => 'Track SDMs routed to you for final CMC approval.',
                 'completed_label' => 'Decisions completed',
             ],

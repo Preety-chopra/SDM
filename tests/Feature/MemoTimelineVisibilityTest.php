@@ -197,6 +197,28 @@ class MemoTimelineVisibilityTest extends TestCase
         }
     }
 
+    #[TestWith([WorkflowStepType::AmCmcToScrutiny, 'forwarded', 'Manager CMC forwarding for scrutiny'])]
+    #[TestWith([WorkflowStepType::AmCmcToDgm, 'forwarded', 'Manager CMC forwarding to DGM/CMC'])]
+    #[TestWith([WorkflowStepType::LineReview, 'returned', 'Assistant Manager/Manager(Line) review'])]
+    public function test_remarks_preserve_other_workflow_labels(WorkflowStepType $stage, string $decision, string $label): void
+    {
+        [$memo] = $this->pendingMemo(2);
+        $manager = $this->user($stage->role());
+        $memo->workflowSteps()->where('sequence', 3)->update([
+            'stage' => $stage->value,
+            'role' => $stage->role()->value,
+            'decision' => $decision,
+            'acted_by' => $manager->id,
+            'actor_name' => $manager->name,
+            'acted_at' => now(),
+            'remarks' => 'Please verify the incident evidence.',
+        ]);
+
+        $this->actingAs($this->user(UserRole::Administrator))->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertViewHas('workflowRemarks', fn ($remarks): bool => array_column($remarks, 'label') === [$label]);
+    }
+
     #[TestWith(['Station Manager issued and signed the SDM.', []])]
     #[TestWith(['Cancellation requested by Station Manager.', []])]
     #[TestWith(["Cancellation requested by Station Manager.\n\nPlease verify the incident.", ['Please verify the incident.']])]

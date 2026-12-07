@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\UserPermission;
 use App\Models\AftCashCheckReport;
+use App\Models\Contractor;
 use App\Models\Line;
 use App\Models\Station;
 use Illuminate\Database\Query\Builder;
@@ -12,6 +13,25 @@ use Illuminate\Validation\Rule;
 
 class SaveAftCashCheckReportRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $entries = $this->input('entries');
+        if (! is_array($entries)) {
+            return;
+        }
+        foreach ($entries as &$entry) {
+            if (! is_array($entry) || ! is_string($entry['check_date'] ?? null)
+                || ! preg_match('/^\d{2}-\d{2}-\d{4}$/', $entry['check_date'])) {
+                continue;
+            }
+            $date = \DateTimeImmutable::createFromFormat('!d-m-Y', $entry['check_date']);
+            if ($date && $date->format('d-m-Y') === $entry['check_date']) {
+                $entry['check_date'] = $date->format('Y-m-d');
+            }
+        }
+        $this->merge(['entries' => $entries]);
+    }
+
     public function authorize(): bool
     {
         $report = $this->route('aft_cash_check_report');
@@ -30,20 +50,32 @@ class SaveAftCashCheckReportRequest extends FormRequest
             'action' => ['required', Rule::in(['save', 'submit'])],
             'entries' => ['required', 'array', 'min:1', 'max:100'],
             'entries.*' => ['required', 'array'],
-            'entries.*.check_date' => [$required, 'date_format:Y-m-d', 'before_or_equal:today'],
-            'entries.*.check_time' => [$required, 'date_format:H:i'],
+            'entries.*.check_date' => [$required, 'date_format:Y-m-d', 'before_or_equal:'.now()->toDateString()],
+            'entries.*.check_time' => ['nullable', 'date_format:H:i'],
+            'entries.*.line_id' => [$required, 'integer', Rule::exists(Line::class, 'id')->where('is_active', true)],
             'entries.*.station_id' => [$required, 'integer', Rule::exists(Station::class, 'id')->where(fn (Builder $query) => $query
                 ->where('is_active', true)->whereIn('line_id', Line::query()->select('id')->where('is_active', true)))],
             'entries.*.operator_name' => [$required, 'string', 'max:255'],
+            'entries.*.check_type' => [$required, Rule::in(['SURP'])],
+            'entries.*.employer' => [$required, 'string', 'max:100', Rule::in(['DMRC', ...Contractor::query()->where('is_active', true)->pluck('name')->all()])],
+            'entries.*.eos_number' => ['nullable', 'string', 'max:100'],
+            'entries.*.hidden_amount' => ['nullable', ...self::wholeCashRules()],
             'entries.*.remarks' => ['prohibited'],
             'entries.*.cumulative_negative_points' => ['prohibited'],
             'entries.*.penalty_amount' => ['prohibited'],
         ];
-        foreach (['check_type', 'tom_number', 'employee_number', 'employer', 'eos_number'] as $field) {
+        foreach (['tom_number', 'employee_number'] as $field) {
             $rules['entries.*.'.$field] = [$required, 'string', 'max:100'];
         }
-        foreach (['cash_as_per_eos', 'actual_cash', 'hidden_amount', 'cash_deposit_at_station'] as $field) {
-            $rules['entries.*.'.$field] = [$required, ...self::amountRules()];
+        foreach (['cash_as_per_eos', 'actual_cash'] as $field) {
+            $rules['entries.*.'.$field] = [$required, ...self::wholeCashRules()];
+        }
+        foreach (is_array($this->input('entries')) ? $this->input('entries') : [] as $index => $entry) {
+            if (is_array($entry) && is_scalar($entry['line_id'] ?? null) && ctype_digit((string) $entry['line_id'])) {
+                $rules['entries.'.$index.'.station_id'] = [$required, 'integer', Rule::exists(Station::class, 'id')
+                    ->where('is_active', true)->where('line_id', $entry['line_id'])
+                    ->whereIn('line_id', Line::query()->select('id')->where('is_active', true))];
+            }
         }
 
         return $rules;
@@ -54,10 +86,23 @@ class SaveAftCashCheckReportRequest extends FormRequest
         return ['nullable', 'numeric', 'between:0,999999999999.99', 'regex:/^\d{1,12}(?:\.\d{1,2})?$/'];
     }
 
+    private static function wholeCashRules(): array
+    {
+        return ['numeric', 'between:0,999999999999', 'regex:/^\d{1,12}$/'];
+    }
+
     public function messages(): array
     {
         return [
-            'entries.*.station_id.exists' => 'Choose an active station on an active line.',
+            'entries.*.station_id.exists' => 'Choose an active station on the selected active line.',
+            'entries.*.line_id.exists' => 'Choose an active line.',
+            'entries.*.employer.in' => 'Choose DMRC or an active contractor agency.',
+            'entries.*.check_type.in' => 'The type of check must be SURP.',
+            'entries.*.check_date.date_format' => 'Enter the date in dd-mm-yyyy format.',
+            'entries.*.check_date.before_or_equal' => 'The check date must be today or earlier.',
+            'entries.*.cash_as_per_eos.regex' => 'Enter cash as per EOS in whole numbers.',
+            'entries.*.actual_cash.regex' => 'Enter actual cash in whole numbers.',
+            'entries.*.hidden_amount.regex' => 'Enter the hidden amount in whole numbers.',
             'entries.*.remarks.prohibited' => 'Remarks are completed by CMC Staff during review.',
             'entries.*.cumulative_negative_points.prohibited' => 'Cumulative negative points are completed by CMC Staff during review.',
             'entries.*.penalty_amount.prohibited' => 'Penalty amounts are completed by CMC Staff during review.',

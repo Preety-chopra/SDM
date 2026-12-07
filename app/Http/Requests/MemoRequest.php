@@ -176,6 +176,8 @@ abstract class MemoRequest extends FormRequest
             'station_record_brief_remarks.required' => 'Enter remarks for Other Discrepancy.',
             'public_complaint.number.required' => 'Enter the Public Complaint No. for Clause No. 6.',
             'attachments.required' => 'Attach at least one supporting document for Clause No. 6.',
+            'attachments.max' => 'A memo can contain no more than five attachments.',
+            'attachments.*.max' => 'Each attachment must be 10 MB or smaller.',
             'overcharge_amount.required' => 'Enter the Overcharged Amount for Clause No. 12.',
             'shortfall_count.required' => 'Enter the number of staff shortfalls.',
             'shortfall_count.integer' => 'Enter a positive whole number for the staff shortfall.',

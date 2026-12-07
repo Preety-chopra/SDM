@@ -193,6 +193,9 @@ class ServiceDeficiencyMemoController extends Controller
             'lineManagerStatusView' => $isLineManager,
             'cmcTeamLeadTable' => $isCmcTeamLead,
             'cmcSdmTable' => $request->user()->hasAnyRole(UserRole::cmcRoles()),
+            'operatorFilterOptions' => $request->user()->hasAnyRole(UserRole::cmcRoles())
+                ? $this->memos->operatorFilterOptionsFor($request->user(), $filters, $pendingStage, $category, $receivedTab, $verificationTab)
+                : [],
             'headerFilterTable' => $usesHeaderFilterTable,
             'sdmTypes' => SdmType::cases(),
             'deficiencyOptions' => $deficiencyOptions,
@@ -281,6 +284,7 @@ class ServiceDeficiencyMemoController extends Controller
             'creator:id,name,employee_number', 'deficiencies.lateReporting', 'publicComplaint.station', 'cashCheck', 'attachments',
             'approvals.assignee', 'approvals.actor', 'approvals.attachments', 'serviceContract.penaltyClauses',
             'staffAcknowledgement', 'workflowSteps.assignee', 'currentWorkflowStep', 'cmcStaff', 'assessments.items',
+            'assessments.proposer:id,name,employee_number',
             'penaltyLetters', 'currentPenaltyLetter', 'objections', 'deduction',
             'cancellationApproval', 'cancellationWorkflowStep',
             ...($sdmMemo->workflow_version < 2 ? ['legacyWorkflowReturns.actor:id,name'] : []),
@@ -319,6 +323,7 @@ class ServiceDeficiencyMemoController extends Controller
             ),
             'stationManagerConfirmationPreview' => $stationManagerConfirmationPreview,
             'staffAssessmentTotals' => $employeeHistory->staffAssessmentTotals($sdmMemo, $request->user()),
+            'showStaffRecallWarning' => $this->memos->showStaffRecallWarning($sdmMemo, $request->user()),
             'proposedStaffAction' => $sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::CmcAssessment
                 ? $this->assessments->proposedStaffAction($sdmMemo)
                 : null,

@@ -584,7 +584,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertOk()
             ->assertDontSee('Contract assessment')
             ->assertDontSee('Memo CMC Staff')
-            ->assertSee('Station Manager review')
+            ->assertSee('Station Manager(Line) review')
             ->assertDontSee('Assistant Manager/Manager(Line) review')
             ->assertDontSee('Manager CMC forwarding for scrutiny')
             ->assertDontSee('CMC SM- staff assignment')
@@ -595,7 +595,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertOk()
             ->assertDontSee('Contract assessment')
             ->assertDontSee('Memo CMC Staff')
-            ->assertSee('Station Manager review')
+            ->assertSee('Station Manager(Line) review')
             ->assertDontSee('Assistant Manager/Manager(Line) review')
             ->assertDontSee('Manager CMC forwarding for scrutiny')
             ->assertDontSee('CMC SM- staff assignment')
@@ -650,7 +650,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Contract assessment')
             ->assertDontSee('Memo CMC Staff')
-            ->assertSee("x-data='{ selectedClauses: [\"{$clause->id}\"], showAllClauses: false }'", false)
+            ->assertSee("x-data='memoAssessment([\"{$clause->id}\"])'", false)
             ->assertSee('Penalties matching the recorded deficiencies are pre-selected. You may add or remove clauses before forwarding.')
             ->assertSee("x-show=\"showAllClauses || selectedClauses.includes('{$clause->id}')\"", false)
             ->assertSee("x-show=\"showAllClauses || selectedClauses.includes('{$addedClause->id}')\"", false)
@@ -700,7 +700,9 @@ class ContractPenaltyWorkflowTest extends TestCase
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee("x-data='{ selectedClauses: [\"{$addedClause->id}\"], showAllClauses: false }'", false)
+            ->assertSee("x-data='memoAssessment([\"{$addedClause->id}\"])'", false)
+            ->assertSee('x-model="proposedTotal"', false)
+            ->assertSee("x-model=\"clauseAmounts['{$addedClause->id}']\"", false)
             ->assertSee('Add more deficiencies')
             ->assertSee('name="items[1][proposed_amount]"', false)
             ->assertSee('name="items[1][proposed_amount]" type="number" min="0" step="1" value="150"', false)
@@ -747,12 +749,28 @@ class ContractPenaltyWorkflowTest extends TestCase
         $this->actingAs($cmcStaff)
             ->get(route('sdm-memos.attachments.download', [$memo, $cmcStaffAttachment]))
             ->assertOk();
-        $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
+        $reviewResponse = $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
             ->assertSee('AM/Manager (Line) Review 1')
             ->assertSee('CMC Review 1')
             ->assertDontSee('Proposal v1')
             ->assertDontSee('round 1');
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($reviewResponse->getContent());
+        $xpath = new \DOMXPath($document);
+        $reviewTables = $xpath->query('//article//table');
+        $this->assertCount(2, $reviewTables);
+
+        foreach ($reviewTables as $reviewTable) {
+            $headings = $xpath->query('.//thead/tr/th', $reviewTable);
+            $this->assertSame(
+                ['Discrepancy', 'Proposed Penalty on contractor'],
+                array_map(fn ($heading) => trim($heading->textContent), iterator_to_array($headings)),
+            );
+            $this->assertCount(2, $xpath->query('.//tbody/tr/td', $reviewTable));
+        }
+
         $this->actingAs($cmcTeamLead)->post(route('sdm-memos.workflow.store', $memo), ['action' => 'forward'])->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs($operationsManager)->post(route('sdm-memos.workflow.store', $memo), ['action' => 'forward'])->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs($dgm)->post(route('sdm-memos.workflow.store', $memo), ['action' => 'approve'])->assertRedirect()->assertSessionHasNoErrors();
@@ -1086,7 +1104,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             'forward_to_employee_number' => $lineManager->employee_number,
             'remarks' => 'The station records show this SDM was issued in error.',
         ])->assertSessionHasNoErrors()
-            ->assertRedirect(route('sdm-memos.index'))
+            ->assertRedirect(route('sdm-memos.index', ['category' => 'pending']))
             ->assertSessionHas('status', 'SDM workflow updated.');
 
         $memo->refresh();
@@ -1500,7 +1518,8 @@ class ContractPenaltyWorkflowTest extends TestCase
         $this->actingAs($cmcTeamLead)->get(route('sdm-memos.show', $memo))
             ->assertOk()
             ->assertSee('Verify and forward')
-            ->assertSee("x-data='{ selectedClauses: [\"{$clause->id}\"], showAllClauses: false }'", false)
+            ->assertSee("x-data='memoAssessment([\"{$clause->id}\"])'", false)
+            ->assertSee('x-model="proposedTotal"', false)
             ->assertSee("x-show=\"showAllClauses || selectedClauses.includes('{$clause->id}')\"", false)
             ->assertSee("x-show=\"showAllClauses || selectedClauses.includes('{$additionalClause->id}')\"", false)
             ->assertSee('Add more deficiencies')

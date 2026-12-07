@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStepType;
 use App\Models\AftCashCheckReport;
+use App\Models\Contractor;
 use App\Models\Line;
+use App\Models\OutsourcedStaff;
 use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -36,10 +38,10 @@ class AftCashCheckReportTest extends TestCase
     private function row(Station $station, array $overrides = []): array
     {
         return [
-            'check_date' => '2026-10-15', 'station_id' => $station->id, 'check_type' => 'SURP',
+            'check_date' => '2026-10-15', 'line_id' => $station->line_id, 'station_id' => $station->id, 'check_type' => 'SURP',
             'tom_number' => '81', 'check_time' => '17:01', 'operator_name' => 'SARTAJ AHAMAD',
-            'employee_number' => '200165', 'employer' => 'SKM', 'eos_number' => '3721',
-            'cash_as_per_eos' => '500.61', 'actual_cash' => '500.61', 'hidden_amount' => '0',
+            'employee_number' => '200165', 'employer' => 'DMRC', 'eos_number' => '3721',
+            'cash_as_per_eos' => '500', 'actual_cash' => '500', 'hidden_amount' => '0',
             'cash_deposit_at_station' => '0',
             ...$overrides,
         ];
@@ -77,6 +79,7 @@ class AftCashCheckReportTest extends TestCase
         $station = $this->station();
         $this->actingAs($aft)->get(route('aft-cash-check-reports.create'))->assertOk()
             ->assertSee('AFT Cash Check Report')->assertSee('Cash as per EOS')
+            ->assertDontSee('type="time"', false)
             ->assertDontSee('Previous history')->assertDontSee('name="entries[0][remarks]"', false)->assertSee('Add cash check');
         $this->post(route('aft-cash-check-reports.store'), [
             'action' => 'save', 'entries' => [['station_id' => $station->id, 'tom_number' => '81'], ['tom_number' => 'TVM']],
@@ -90,6 +93,67 @@ class AftCashCheckReportTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event' => 'aft_cash_check.created', 'actor_id' => $aft->id, 'auditable_id' => $report->id]);
     }
 
+    public function test_cash_check_date_picker_is_limited_to_today_when_creating_and_editing(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 7)->setTime(0, 15));
+        $aft = $this->user(UserRole::Aft);
+
+        $this->actingAs($aft)->get(route('aft-cash-check-reports.create'))->assertOk()
+            ->assertSee('type="date"', false)
+            ->assertSee('max="2026-12-07"', false);
+        $this->post(route('aft-cash-check-reports.store'), [
+            'action' => 'save', 'entries' => [['check_date' => '2026-12-07']],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->get(route('aft-cash-check-reports.edit', AftCashCheckReport::query()->sole()))->assertOk()
+            ->assertSee('type="date"', false)
+            ->assertSee('max="2026-12-07"', false);
+    }
+
+    #[TestWith(['save'])]
+    #[TestWith(['submit'])]
+    public function test_cash_check_dates_accept_today_and_the_past(string $action): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 7)->setTime(0, 15));
+        $aft = $this->user(UserRole::Aft);
+        $station = $this->station();
+        $this->reviewers();
+
+        $this->actingAs($aft)->post(route('aft-cash-check-reports.store'), [
+            'action' => $action, 'entries' => [
+                $this->row($station, ['check_date' => '2026-12-06']),
+                $this->row($station, ['check_date' => '2026-12-07']),
+            ],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $report = AftCashCheckReport::query()->sole();
+        $this->assertSame($action === 'save' ? 'draft' : 'submitted', $report->status);
+        $this->assertSame(['2026-12-06', '2026-12-07'], $report->entries->map(fn ($entry) => $entry->check_date->toDateString())->all());
+    }
+
+    #[TestWith(['save', '2026-12-08'])]
+    #[TestWith(['submit', '2026-12-08'])]
+    #[TestWith(['save', '08-12-2026'])]
+    #[TestWith(['submit', '08-12-2026'])]
+    public function test_future_cash_check_dates_are_rejected_for_every_row(string $action, string $date): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 7)->setTime(0, 15));
+        $aft = $this->user(UserRole::Aft);
+        $station = $this->station();
+        $this->reviewers();
+
+        $this->actingAs($aft)->post(route('aft-cash-check-reports.store'), [
+            'action' => $action, 'entries' => [
+                $this->row($station, ['check_date' => '2026-12-07']),
+                $this->row($station, ['check_date' => $date]),
+            ],
+        ])->assertSessionHasErrors(['entries.1.check_date' => 'The check date must be today or earlier.']);
+
+        $this->assertDatabaseCount('aft_cash_check_reports', 0);
+        $this->assertDatabaseCount('aft_cash_check_entries', 0);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'aft_cash_check.created']);
+    }
+
     public function test_submission_snapshots_the_format_and_calculates_exact_cash_differences_on_the_server(): void
     {
         $aft = $this->user(UserRole::Aft);
@@ -97,8 +161,8 @@ class AftCashCheckReportTest extends TestCase
         $reviewers = $this->reviewers();
         $this->actingAs($aft)->post(route('aft-cash-check-reports.store'), [
             'action' => 'submit', 'entries' => [
-                $this->row($station, ['cash_as_per_eos' => '1486.10', 'actual_cash' => '1490.20', 'difference_amount' => 999, 'cash_status' => 'OK']),
-                $this->row($station, ['cash_as_per_eos' => '6585', 'actual_cash' => '6581', 'employer' => 'DMRC']),
+                $this->row($station, ['cash_as_per_eos' => '1490', 'actual_cash' => '1486', 'difference_amount' => 999, 'cash_status' => 'OK', 'cash_deposit_at_station' => '999']),
+                $this->row($station, ['cash_as_per_eos' => '6581', 'actual_cash' => '6585', 'cash_deposit_at_station' => '999']),
                 $this->row($station),
             ],
         ])->assertSessionHasNoErrors()->assertRedirect();
@@ -106,8 +170,10 @@ class AftCashCheckReportTest extends TestCase
         $this->assertSame('submitted', $report->status);
         $this->assertSame($reviewers['dgm_aft']->id, $report->currentStep->assigned_to);
         $this->assertSame(WorkflowStepType::DgmAftReview, $report->currentStep->stage);
-        $this->assertSame(['4.10', '-4.00', '0.00'], $report->entries->pluck('difference_amount')->all());
-        $this->assertSame(['EXCESS', 'SHORT', 'OK'], $report->entries->pluck('cash_status')->all());
+        $this->assertSame(['-4.00', '4.00', '0.00'], $report->entries->pluck('difference_amount')->all());
+        $this->assertSame(['SHORT', 'EXCESS', 'OK'], $report->entries->pluck('cash_status')->all());
+        $this->assertSame(['0.00', '4.00', '0.00'], $report->entries->pluck('cash_deposit_at_station')->all());
+        $this->assertSame([1, 2, 3], $report->entries->pluck('sequence')->all());
         $this->assertSame('7', $report->entries->first()->line_code);
         $this->assertSame('VNnR', $report->entries->first()->station_code);
         $this->assertNull($report->entries->first()->penalty_amount);
@@ -117,8 +183,130 @@ class AftCashCheckReportTest extends TestCase
         $this->actingAs($reviewers['dgm_aft'])->get(route('aft-cash-check-reports.index', ['pending' => 1]))
             ->assertOk()->assertSee($report->report_number);
         $this->get(route('aft-cash-check-reports.show', $report))->assertOk()
-            ->assertSee('SARTAJ AHAMAD')->assertSee('EXCESS')->assertSee('SHORT');
+            ->assertSee('SARTAJ AHAMAD')
+            ->assertSee('dark:text-yellow-100">Short</td>', false)
+            ->assertSee('dark:text-red-100">Excess</td>', false)
+            ->assertSee('dark:text-emerald-100">OK</td>', false);
         $this->assertDatabaseHas('audit_logs', ['event' => 'aft_cash_check.submitted', 'auditable_id' => $report->id, 'actor_id' => $aft->id]);
+    }
+
+    public function test_submission_accepts_display_date_and_omitted_optional_fields_and_manual_operator(): void
+    {
+        $aft = $this->user(UserRole::Aft);
+        $station = $this->station();
+        $this->reviewers();
+        $agency = Contractor::factory()->create(['name' => 'Active Agency']);
+        $row = $this->row($station, ['check_date' => '15-10-2026', 'employee_number' => 'UNKNOWN-001', 'operator_name' => 'Manual Operator', 'employer' => $agency->name]);
+        unset($row['check_time'], $row['eos_number'], $row['hidden_amount'], $row['cash_deposit_at_station']);
+
+        $this->actingAs($aft)->post(route('aft-cash-check-reports.store'), ['action' => 'submit', 'entries' => [$row]])
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $entry = AftCashCheckReport::query()->sole()->entries->sole();
+        $this->assertSame('2026-10-15', $entry->check_date->toDateString());
+        $this->assertSame('UNKNOWN-001', $entry->employee_number);
+        $this->assertSame('Manual Operator', $entry->operator_name);
+        $this->assertSame($agency->name, $entry->employer);
+        $this->assertNull($entry->eos_number);
+        $this->assertNull($entry->hidden_amount);
+    }
+
+    public function test_station_must_belong_to_selected_line_and_inactive_agencies_are_rejected(): void
+    {
+        $aft = $this->user(UserRole::Aft);
+        $station = $this->station();
+        $otherLine = Line::query()->create(['code' => '2', 'name' => 'Yellow', 'is_active' => true]);
+        $agency = Contractor::factory()->create(['is_active' => false]);
+
+        $this->actingAs($aft)->post(route('aft-cash-check-reports.store'), [
+            'action' => 'save', 'entries' => [$this->row($station, ['line_id' => $otherLine->id, 'employer' => $agency->name])],
+        ])->assertSessionHasErrors(['entries.0.station_id', 'entries.0.employer']);
+
+        $this->assertDatabaseCount('aft_cash_check_reports', 0);
+    }
+
+    public function test_line_only_draft_is_preserved_and_editor_offers_only_active_master_data(): void
+    {
+        $aft = $this->user(UserRole::Aft);
+        $station = $this->station();
+        $inactiveLine = Line::query()->create(['code' => '99', 'name' => 'Inactive', 'is_active' => false]);
+        $agency = Contractor::factory()->create();
+        Contractor::factory()->create(['is_active' => false]);
+
+        $this->actingAs($aft)->get(route('aft-cash-check-reports.create'))->assertOk()
+            ->assertViewHas('lines', fn ($lines) => $lines->modelKeys() === [$station->line_id])
+            ->assertViewHas('contractors', fn ($contractors) => $contractors->modelKeys() === [$agency->id]);
+        $this->post(route('aft-cash-check-reports.store'), ['action' => 'save', 'entries' => [['line_id' => $station->line_id]]])
+            ->assertSessionHasNoErrors();
+
+        $report = AftCashCheckReport::query()->sole();
+        $this->assertSame('7', $report->entries->sole()->line_code);
+        $this->get(route('aft-cash-check-reports.edit', $report))->assertOk();
+        $this->post(route('aft-cash-check-reports.store'), ['action' => 'save', 'entries' => [['line_id' => $inactiveLine->id]]])
+            ->assertSessionHasErrors('entries.0.line_id');
+    }
+
+    public function test_station_suggestions_omit_the_bracketed_line_number(): void
+    {
+        $aft = $this->user(UserRole::Aft);
+        $station = $this->station();
+
+        $response = $this->actingAs($aft)->get(route('aft-cash-check-reports.create'))->assertOk();
+        $options = $this->stationSuggestions($response->getContent());
+
+        $this->assertSame('VNnR · Vinobapuri', $options[0]['label']);
+        $this->assertSame($station->id, $options[0]['id']);
+    }
+
+    public function test_station_suggestions_follow_each_lines_numeric_sequence_with_unsequenced_stations_last(): void
+    {
+        $aft = $this->user(UserRole::Aft);
+        $expected = [];
+        foreach (['7', '2'] as $code) {
+            $line = Line::query()->create(['code' => $code, 'name' => 'Line '.$code, 'is_active' => true]);
+            $stations = [];
+            foreach (['A Unsequenced' => null, 'B Tenth' => 10, 'C Second' => 2, 'D First' => 1] as $name => $sequence) {
+                $stations[$name] = Station::query()->create([
+                    'code' => $code.'-'.$name, 'name' => $name, 'line_id' => $line->id,
+                    'sequence_no' => $sequence, 'is_active' => true,
+                ]);
+            }
+            $expected[$line->id] = [$stations['D First']->id, $stations['C Second']->id, $stations['B Tenth']->id, $stations['A Unsequenced']->id];
+        }
+
+        $response = $this->actingAs($aft)->get(route('aft-cash-check-reports.create'))->assertOk();
+        $options = collect($this->stationSuggestions($response->getContent()));
+
+        foreach ($expected as $lineId => $stationIds) {
+            $this->assertSame($stationIds, $options->where('line_id', $lineId)->pluck('id')->all());
+        }
+    }
+
+    private function stationSuggestions(string $html): array
+    {
+        preg_match('/data-stations="([^"]*)"/', $html, $matches);
+
+        return json_decode(html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8'), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    public function test_employee_suggestions_search_system_users_and_outsourced_staff_without_exposing_private_fields(): void
+    {
+        $aft = $this->user(UserRole::Aft);
+        User::factory()->create(['employee_number' => 'EMP-001', 'name' => 'DMRC Operator']);
+        $staff = OutsourcedStaff::factory()->create(['employee_id' => 'EMP-002', 'name' => 'Contract Operator']);
+        OutsourcedStaff::factory()->create(['employee_id' => 'OTHER-001']);
+
+        $this->actingAs($aft)->getJson(route('aft-cash-check-reports.operator-suggestions', ['term' => 'EMP-']))
+            ->assertOk()->assertExactJson(['operators' => [
+                ['employee_number' => 'EMP-001', 'operator_name' => 'DMRC Operator', 'employer' => 'DMRC'],
+                ['employee_number' => 'EMP-002', 'operator_name' => 'Contract Operator', 'employer' => $staff->contractor->name],
+            ]]);
+        $this->getJson(route('aft-cash-check-reports.operator-suggestions', ['term' => '%']))->assertOk()->assertExactJson(['operators' => []]);
+        $this->getJson(route('aft-cash-check-reports.operator-suggestions', ['term' => 'missing']))->assertOk()->assertExactJson(['operators' => []]);
+        $this->getJson(route('aft-cash-check-reports.operator-suggestions', ['term' => str_repeat('x', 101)]))->assertUnprocessable();
+        $this->actingAs($this->user(UserRole::Station))->getJson(route('aft-cash-check-reports.operator-suggestions', ['term' => 'EMP']))->assertForbidden();
+        auth()->logout();
+        $this->getJson(route('aft-cash-check-reports.operator-suggestions', ['term' => 'EMP']))->assertUnauthorized();
     }
 
     public function test_only_aft_can_create_and_only_the_owner_can_edit_a_draft(): void
@@ -141,6 +329,12 @@ class AftCashCheckReportTest extends TestCase
 
     #[TestWith(['actual_cash', '-1'])]
     #[TestWith(['actual_cash', '12.345'])]
+    #[TestWith(['actual_cash', '12.50'])]
+    #[TestWith(['cash_as_per_eos', '12.00'])]
+    #[TestWith(['hidden_amount', '1.5'])]
+    #[TestWith(['check_type', 'OTHER'])]
+    #[TestWith(['employer', 'Unknown agency'])]
+    #[TestWith(['line_id', ''])]
     #[TestWith(['cash_as_per_eos', 'not cash'])]
     #[TestWith(['check_time', '25:00'])]
     #[TestWith(['operator_name', ''])]
@@ -245,7 +439,7 @@ class AftCashCheckReportTest extends TestCase
             ->assertSee('>1,251</td>', false)
             ->assertSee('name="reviews[0][penalty_amount]" value="1251" type="number" min="0" max="999999999999" step="1"', false)
             ->assertDontSee('1250.50')
-            ->assertSee('500.61');
+            ->assertSee('500.00');
         $this->post(route('aft-cash-check-reports.workflow', $report), ['action' => 'forward'])->assertSessionHasErrors('reviews');
         $this->post(route('aft-cash-check-reports.workflow', $report), ['action' => 'forward', 'reviews' => [[...$review, 'entry_id' => 99999]]])->assertSessionHasErrors('reviews.0.entry_id');
         $this->post(route('aft-cash-check-reports.workflow', $report), ['action' => 'forward', 'reviews' => [[...$review, 'penalty_amount' => '-1', 'cumulative_negative_points' => -1]]])
@@ -324,7 +518,7 @@ class AftCashCheckReportTest extends TestCase
         $this->actingAs($users[$reviewer])->post(route('aft-cash-check-reports.workflow', $report), ['action' => $action])->assertSessionHasErrors('remarks');
         $this->post(route('aft-cash-check-reports.workflow', $report), ['action' => $action, 'remarks' => 'Check the supporting record again.'])->assertSessionHasNoErrors();
         $this->assertSame($expectedStage, $report->fresh()->currentStep?->stage->value);
-        $this->assertSame('500.61', $report->fresh()->entries->sole()->actual_cash);
+        $this->assertSame('500.00', $report->fresh()->entries->sole()->actual_cash);
         $this->assertSame('Initial CMC review.', $report->fresh()->entries->sole()->remarks);
         $this->assertDatabaseHas('audit_logs', ['event' => 'aft_cash_check.workflow.'.$action, 'actor_id' => $users[$reviewer]->id]);
         if ($action === 'cancel') {

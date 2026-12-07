@@ -8,11 +8,13 @@ use App\Enums\AmCmcReceivedSdmTab;
 use App\Enums\CmcTeamLeadMemoCategory;
 use App\Enums\CmcVerificationSdmTab;
 use App\Enums\MemoStatus;
+use App\Enums\StaffAction;
 use App\Enums\StationControllerMemoStatus;
 use App\Enums\StationManagerMemoStatus;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
+use App\Models\MemoAssessment;
 use App\Models\MemoWorkflowStep;
 use App\Models\SdmSerialSequence;
 use App\Models\ServiceDeficiencyMemo;
@@ -23,11 +25,26 @@ use Illuminate\Support\Collection;
 
 final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepositoryInterface
 {
+    public function deficiencyEditsAfterAssessment(ServiceDeficiencyMemo $memo, MemoAssessment $assessment): Collection
+    {
+        $assessmentAuditId = $memo->auditLogs()
+            ->where('event', 'memo.assessment.created')
+            ->where('after_values->assessment_id', $assessment->id)
+            ->value('id');
+
+        return $memo->auditLogs()
+            ->whereIn('event', ['memo.station_manager.edited', 'memo.updated'])
+            ->when($assessmentAuditId !== null,
+                fn (Builder $query) => $query->where('id', '>', $assessmentAuditId),
+                fn (Builder $query) => $query->where('created_at', '>', $assessment->created_at))
+            ->reorder('id')
+            ->get(['id', 'before_values', 'after_values']);
+    }
+
     /** @param array<string, int|string> $filters */
     public function paginateFor(User $user, array $filters = [], ?WorkflowStage $pendingStage = null, ?string $category = null, ?AmCmcReceivedSdmTab $receivedTab = null, ?CmcVerificationSdmTab $verificationTab = null): LengthAwarePaginator
     {
         $isStationManager = $user->hasRole(UserRole::StationManager->value);
-        $statusFilter = $filters['status'] ?? null;
         $relations = [
             'currentWorkflowStep:id,stage,role,assigned_to,assigned_name,decision',
             'deficiencies:id,memo_id,type',
@@ -59,13 +76,42 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->with($relations);
 
         if ($user->hasAnyRole(UserRole::cmcRoles())) {
-            CmcSdmTableQuery::forLiveMemos($query->addSelect(['contractor_id', 'employee_number']));
-        }
-        if ($user->hasAnyRole(UserRole::cmcReviewers())) {
+            CmcSdmTableQuery::forLiveMemos($query->addSelect(['contractor_id', 'contractor_name', 'staff_name', 'employee_number']));
             CmcSdmTableQuery::withStaffProposal($query);
         }
 
-        return $query
+        return $this->scopeToList($query, $user, $filters, $pendingStage, $category, $receivedTab, $verificationTab)
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+    }
+
+    public function operatorFilterOptionsFor(User $user, array $filters = [], ?WorkflowStage $pendingStage = null, ?string $category = null, ?AmCmcReceivedSdmTab $receivedTab = null, ?CmcVerificationSdmTab $verificationTab = null): array
+    {
+        $options = [];
+
+        foreach (['contractor_name', 'staff_name', 'employee_number'] as $column) {
+            // Retain the queue and other filters, but allow replacing this column's selection.
+            $otherFilters = $filters;
+            unset($otherFilters[$column]);
+            $options[$column] = $this->scopeToList(ServiceDeficiencyMemo::query(), $user, $otherFilters, $pendingStage, $category, $receivedTab, $verificationTab)
+                ->whereNotNull($column)
+                ->where($column, '!=', '')
+                ->distinct()
+                ->orderBy($column)
+                ->pluck($column);
+        }
+
+        return $options;
+    }
+
+    /** @param array<string, int|string> $filters */
+    private function scopeToList(Builder $query, User $user, array $filters, ?WorkflowStage $pendingStage, ?string $category, ?AmCmcReceivedSdmTab $receivedTab, ?CmcVerificationSdmTab $verificationTab): Builder
+    {
+        $isStationManager = $user->hasRole(UserRole::StationManager->value);
+        $statusFilter = $filters['status'] ?? null;
+
+        return $this->scopeToOperatorFilters($query, $filters)
             ->where(function (Builder $query) use ($user): void {
                 $query->where('status', '!=', MemoStatus::Draft->value)
                     ->orWhere('created_by', $user->id);
@@ -91,15 +137,24 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                 ->whereHas('approvals', fn ($query) => $query
                     ->where('role', $pendingStage->value)
                     ->where('decision', 'pending')))
-            ->when($category, fn (Builder $query, string $category) => $this->scopeToInboxCategory($query, $user, $category, $receivedTab, $verificationTab))
-            ->latest()
-            ->paginate(15)
-            ->withQueryString();
+            ->when($category, fn (Builder $query, string $category) => $this->scopeToInboxCategory($query, $user, $category, $receivedTab, $verificationTab));
+    }
+
+    /** @param array<string, int|string> $filters */
+    private function scopeToOperatorFilters(Builder $query, array $filters): Builder
+    {
+        foreach (['contractor_name', 'staff_name', 'employee_number'] as $column) {
+            if (isset($filters[$column])) {
+                $query->where($column, $filters[$column]);
+            }
+        }
+
+        return $query;
     }
 
     public function bulkForwardableFor(User $user, WorkflowStepType $stage, array $filters = [], array $memoIds = [], bool $receivedFromLines = false): Collection
     {
-        return ServiceDeficiencyMemo::query()
+        return $this->scopeToOperatorFilters(ServiceDeficiencyMemo::query(), $filters)
             ->when($memoIds !== [], fn (Builder $query) => $query->whereKey($memoIds))
             ->when(isset($filters['serial_number']), fn (Builder $query) => $query->where('serial_number', $filters['serial_number']))
             ->when($filters['service_type'] ?? null, fn (Builder $query, string $serviceType) => $query->where('service_type', $serviceType))
@@ -571,6 +626,17 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
     public function findForUpdate(int $id): ServiceDeficiencyMemo
     {
         return ServiceDeficiencyMemo::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+    }
+
+    public function staffHasApprovedRecall(ServiceDeficiencyMemo $memo): bool
+    {
+        return ServiceDeficiencyMemo::query()
+            ->where('contractor_id', $memo->contractor_id)
+            ->where('employee_number', $memo->employee_number)
+            ->where('id', '!=', $memo->id)
+            ->whereNotIn('status', [MemoStatus::Draft->value, MemoStatus::Cancelled->value])
+            ->whereHas('latestApprovedAssessment', fn (Builder $query) => $query->where('staff_action', StaffAction::Recall->value))
+            ->exists();
     }
 
     public function findForwardingStationManager(ServiceDeficiencyMemo $memo): ?User

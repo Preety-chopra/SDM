@@ -721,38 +721,39 @@ class ServiceDeficiencyMemoTest extends TestCase
     {
         [$user] = $this->stationUserWithLine();
 
-        $this->actingAs($user)
+        $response = $this->actingAs($user)
             ->get(route('sdm-memos.create'))
             ->assertOk()
             ->assertSee('data-deficiency-options=', false)
-            ->assertViewHas('deficiencyOptionsByType', function (array $optionsByType): bool {
-                foreach (SdmType::cases() as $type) {
-                    $expectedDescriptions = collect(PenaltyClauseTemplates::for($type))
-                        ->pluck('description')
-                        ->map(fn (string $description): string => match ($description) {
-                            'Public complaint on any account in a proved case of deficiency' => 'Proved Public complaint on any account',
-                            'Overcharging in proved cases' => 'Proved Overcharging cases',
-                            default => $description,
-                        });
-                    if ($type !== SdmType::BaggageHandling) {
-                        $expectedDescriptions->splice(3, 1, [
-                            'Late reporting',
-                            'Leaving duty before scheduled time or leaving without informing the on-duty SM/SC',
-                        ]);
-                    }
-                    if ($type === SdmType::Ticketing) {
-                        $expectedDescriptions->splice(14, 1, ['Working at TOM with personal cash', 'indulgence in malpractices']);
-                    }
-                    $expectedDescriptions = $expectedDescriptions->push(DeficiencyType::Other->label())->all();
-                    $options = collect($optionsByType[$type->value] ?? []);
+            ->assertViewHas('deficiencyOptionsByType');
 
-                    if ($options->pluck('label')->all() !== $expectedDescriptions) {
-                        return false;
-                    }
-                }
+        $optionsByType = $response->viewData('deficiencyOptionsByType');
+        foreach (SdmType::cases() as $type) {
+            $expectedDescriptions = collect(PenaltyClauseTemplates::for($type))
+                ->pluck('description')
+                ->map(fn (string $description): string => match ($description) {
+                    'Public complaint on any account in a proved case of deficiency' => 'Proved Public complaint on any account',
+                    'Overcharging in proved cases' => 'Proved Overcharging cases',
+                    default => $description,
+                });
+            if ($type !== SdmType::BaggageHandling) {
+                $expectedDescriptions->splice(3, 1, [
+                    'Late reporting',
+                    'Leaving duty before scheduled time or leaving without informing the on-duty SM/SC',
+                ]);
+            }
+            if ($type === SdmType::Ticketing) {
+                $expectedDescriptions->splice(14, 1, ['Working at TOM with personal cash', 'Indulgence in malpractices']);
+            }
+            $expectedDescriptions = $expectedDescriptions->push(DeficiencyType::Other->label())->all();
+            $options = collect($optionsByType[$type->value] ?? []);
 
-                return true;
-            });
+            $this->assertSame(
+                $expectedDescriptions,
+                $options->pluck('label')->all(),
+                "Unexpected deficiency labels for {$type->value}.",
+            );
+        }
     }
 
     public function test_a_deficiency_must_belong_to_the_selected_sdm_type(): void
@@ -1536,7 +1537,7 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->assertTrue($memo->deficiencies->every(fn ($deficiency): bool => $deficiency->remarks === null));
     }
 
-    public function test_create_form_shows_the_staff_acknowledgement_and_conditionally_displays_complaint_documents(): void
+    public function test_create_form_shows_complaint_details_and_supporting_documents_before_acknowledgement(): void
     {
         [$user] = $this->stationUserWithLine();
 
@@ -1544,7 +1545,8 @@ class ServiceDeficiencyMemoTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder([
                 'Deficiencies',
-                'Complaint and supporting documents',
+                'Complaint details',
+                'Supporting documents',
                 'I have received acknowledgement from outsourced staff',
                 'Forwarding on submission',
             ])
@@ -2120,7 +2122,7 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->actingAs($other)->get(route('sdm-memos.index'))->assertOk()->assertDontSee($memo->serial_number);
         $this->actingAs($other)->get(route('sdm-memos.show', $memo))->assertForbidden();
         $this->actingAs($other)->get(route('sdm-memos.edit', $memo))->assertForbidden();
-        $this->actingAs($viewerWithoutMemoPermissions)->get(route('dashboard'))->assertOk()->assertSee('All memos');
+        $this->actingAs($viewerWithoutMemoPermissions)->get(route('dashboard'))->assertOk()->assertSee('Service Deficiency Memo (SDM)');
         $this->actingAs($viewerWithoutMemoPermissions)->get(route('sdm-memos.index'))->assertOk()->assertDontSee($memo->serial_number);
         $this->actingAs($viewerWithoutMemoPermissions)->get(route('sdm-memos.show', $memo))
             ->assertOk()
@@ -2247,6 +2249,202 @@ class ServiceDeficiencyMemoTest extends TestCase
                 'Zulu First',
                 'Zulu Second',
             ], false);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_sc_and_sm_create_forms_always_offer_supporting_document_uploads(bool $stationManager): void
+    {
+        [$user, , $station] = $this->stationUserWithLine();
+        if ($stationManager) {
+            $user->syncRoles([UserRole::StationManager->value]);
+        }
+
+        $response = $this->actingAs($user)->withSession(['auth.station_id' => $station->id])
+            ->get(route('sdm-memos.create'))->assertOk();
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(1, $xpath->query('//input[@type="file" and @name="attachments[]"]')->length);
+        $this->assertSame(0, $xpath->query('//input[@name="attachments[]"]/ancestor::*[@x-show or @x-cloak or @hidden]')->length, 'Supporting documents must be available without selecting a public complaint.');
+        $this->assertSame('.pdf,.jpg,.jpeg,.png', $xpath->evaluate('string(//input[@name="attachments[]"]/@accept)'));
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_sc_and_sm_can_save_supported_document_types_without_a_public_complaint(bool $stationManager): void
+    {
+        $data = $this->attachmentMemoData($stationManager);
+        Storage::fake('local');
+
+        $this->post(route('sdm-memos.store'), [
+            ...$data,
+            'attachments' => [
+                UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf'),
+                UploadedFile::fake()->image('photo.jpg'),
+                UploadedFile::fake()->image('photo.jpeg'),
+                UploadedFile::fake()->image('scan.png'),
+            ],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $memo = ServiceDeficiencyMemo::query()->sole();
+        $this->assertSame(4, $memo->attachments()->count());
+        $this->assertCount(4, Storage::disk('local')->allFiles());
+        $this->assertDatabaseHas('audit_logs', ['event' => 'memo.created', 'auditable_id' => $memo->id]);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_sc_and_sm_supporting_documents_reject_unsupported_file_types(bool $stationManager): void
+    {
+        $data = $this->attachmentMemoData($stationManager);
+        Storage::fake('local');
+
+        $this->post(route('sdm-memos.store'), [
+            ...$data,
+            'attachments' => [UploadedFile::fake()->create('unsupported.zip', 10, 'application/zip')],
+        ])->assertRedirect()->assertSessionHasErrors(['attachments.0' => 'The attachments.0 field must be a file of type: pdf, jpg, jpeg, png.']);
+
+        $this->assertDatabaseCount('service_deficiency_memos', 0);
+        $this->assertDatabaseCount('memo_attachments', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    #[TestWith([false, false])]
+    #[TestWith([false, true])]
+    #[TestWith([true, false])]
+    #[TestWith([true, true])]
+    public function test_attachment_count_is_rejected_for_sc_and_sm_creation(bool $stationManager, bool $submit): void
+    {
+        $data = $this->attachmentMemoData($stationManager);
+        Storage::fake('local');
+        $data['attachments'] = array_map(fn (int $index) => UploadedFile::fake()->create("proof-{$index}.pdf", 10, 'application/pdf'), range(1, 6));
+
+        $this->post(route($submit ? 'sdm-memos.store-and-submit' : 'sdm-memos.store'), $data)
+            ->assertRedirect()
+            ->assertSessionHasErrors(['attachments' => 'A memo can contain no more than five attachments.']);
+
+        $this->assertDatabaseCount('service_deficiency_memos', 0);
+        $this->assertDatabaseCount('memo_attachments', 0);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.created']);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.submitted']);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    #[TestWith([false, false])]
+    #[TestWith([false, true])]
+    #[TestWith([true, false])]
+    #[TestWith([true, true])]
+    public function test_oversized_attachment_is_rejected_for_sc_and_sm_creation(bool $stationManager, bool $submit): void
+    {
+        $data = $this->attachmentMemoData($stationManager);
+        Storage::fake('local');
+        $data['attachments'] = [UploadedFile::fake()->create('oversized.pdf', 10241, 'application/pdf')];
+
+        $this->post(route($submit ? 'sdm-memos.store-and-submit' : 'sdm-memos.store'), $data)
+            ->assertRedirect()
+            ->assertSessionHasErrors(['attachments.0' => 'Each attachment must be 10 MB or smaller.']);
+
+        $this->assertDatabaseCount('service_deficiency_memos', 0);
+        $this->assertDatabaseCount('memo_attachments', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    #[TestWith([false, false])]
+    #[TestWith([false, true])]
+    #[TestWith([true, false])]
+    #[TestWith([true, true])]
+    public function test_five_attachments_at_the_size_limit_are_accepted_for_sc_and_sm_creation(bool $stationManager, bool $submit): void
+    {
+        $data = $this->attachmentMemoData($stationManager);
+        Storage::fake('local');
+        $data['attachments'] = array_map(fn (int $index) => UploadedFile::fake()->create("proof-{$index}.pdf", 10240, 'application/pdf'), range(1, 5));
+
+        $this->post(route($submit ? 'sdm-memos.store-and-submit' : 'sdm-memos.store'), $data)
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $memo = ServiceDeficiencyMemo::query()->sole();
+        $this->assertSame($submit ? ($stationManager ? MemoStatus::UnderReview : MemoStatus::Submitted) : MemoStatus::Draft, $memo->status);
+        $this->assertSame(5, $memo->attachments()->count());
+        $this->assertCount(5, Storage::disk('local')->allFiles());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_saved_attachments_count_toward_the_limit_on_edit(bool $stationManager): void
+    {
+        $data = $this->attachmentMemoData($stationManager);
+        Storage::fake('local');
+        $this->post(route('sdm-memos.store'), [
+            ...$data,
+            'attachments' => array_map(fn (int $index) => UploadedFile::fake()->create("proof-{$index}.pdf", 10, 'application/pdf'), range(1, 4)),
+        ])->assertSessionHasNoErrors();
+        $memo = ServiceDeficiencyMemo::query()->sole();
+
+        $this->get(route('sdm-memos.edit', $memo))->assertOk()
+            ->assertSee('data-existing-attachments="4"', false)
+            ->assertSee('data-max-files="5"', false)
+            ->assertSee('data-max-file-size="10485760"', false)
+            ->assertSee('@change="validateAttachments($el)"', false);
+
+        $this->post(route('sdm-memos.update', $memo), [
+            ...$data,
+            'attachments' => [UploadedFile::fake()->create('fifth.pdf', 10, 'application/pdf'), UploadedFile::fake()->create('sixth.pdf', 10, 'application/pdf')],
+        ])->assertSessionHasErrors(['attachments' => 'A memo can contain no more than five attachments.']);
+
+        $this->assertSame(4, $memo->attachments()->count());
+        $this->assertCount(4, Storage::disk('local')->allFiles());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_creators_can_replace_discrepancies_during_edit_and_validation_preserves_an_empty_selection(bool $stationManager): void
+    {
+        $data = $this->attachmentMemoData($stationManager);
+        $this->post(route('sdm-memos.store-and-submit'), $data)->assertSessionHasNoErrors();
+        $memo = ServiceDeficiencyMemo::query()->sole();
+        $editUrl = route('sdm-memos.edit', $memo);
+        $data['deficiencies'] = [DeficiencyType::MobilePhoneOnDuty->value];
+
+        $this->post(route('sdm-memos.update', $memo), $data)->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('memo_deficiencies', ['memo_id' => $memo->id, 'type' => DeficiencyType::MobilePhoneOnDuty->value]);
+        $this->assertDatabaseMissing('memo_deficiencies', ['memo_id' => $memo->id, 'type' => DeficiencyType::DressCode->value]);
+        $edit = $memo->auditLogs()->whereIn('event', ['memo.updated', 'memo.station_manager.edited'])->sole();
+        $this->assertSame(DeficiencyType::DressCode->value, $edit->before_values['deficiencies'][0]['type']);
+        $this->assertSame(DeficiencyType::MobilePhoneOnDuty->value, $edit->after_values['deficiencies'][0]['type']);
+        $this->get($editUrl)->assertOk()->assertSee('data-selected-deficiencies=\'["mobile_phone_on_duty"]\'', false);
+
+        unset($data['deficiencies']);
+        $this->from($editUrl)->post(route('sdm-memos.update', $memo), $data)
+            ->assertRedirect($editUrl)->assertSessionHasErrors('deficiencies');
+        $this->get($editUrl)->assertOk()->assertSee("data-selected-deficiencies='[]'", false);
+        $this->assertSame(DeficiencyType::MobilePhoneOnDuty, $memo->deficiencies()->sole()->type);
+    }
+
+    private function attachmentMemoData(bool $stationManager): array
+    {
+        [$user, , $station] = $this->stationUserWithLine();
+        if ($stationManager) {
+            $user->syncRoles([UserRole::StationManager->value]);
+        }
+        $this->actingAs($user)->withSession(['auth.station_id' => $station->id]);
+        $contractor = Contractor::query()->create(['name' => 'Attachment Test Partner', 'is_active' => true]);
+
+        return [
+            'service_type' => SdmType::Cfs->value,
+            'contractor_id' => $contractor->id,
+            'incident_date' => '18-08-2026',
+            'incident_time' => '14:25',
+            'staff_name' => 'Test Staff',
+            'employee_number' => 'EMP-ATTACHMENT',
+            'station_manager_employee_number' => User::query()->role(UserRole::StationManager->value)->value('employee_number'),
+            'line_manager_employee_number' => User::query()->role(UserRole::AssistantManager->value)->value('employee_number'),
+            'outsourced_staff_acknowledged' => '1',
+            'deficiencies' => [DeficiencyType::DressCode->value],
+        ];
     }
 
     private function stationUser(): User

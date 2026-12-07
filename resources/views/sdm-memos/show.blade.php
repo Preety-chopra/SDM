@@ -43,6 +43,12 @@
             $isStationManagerViewer = auth()->user()->hasRole(\App\Enums\UserRole::StationManager->value);
         @endphp
         <div class="mx-auto flex max-w-5xl flex-col gap-6 px-4 sm:px-6 lg:px-8">
+            @if($showStaffRecallWarning)
+                <div role="alert" class="flex flex-col gap-1 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+                    <p class="font-semibold">Staff is already recalled</p>
+                    <p class="text-sm">A recall for this staff member has already been approved by DGM/CMC.</p>
+                </div>
+            @endif
             {{-- @can('viewEmployeeHistory', \App\Models\ServiceDeficiencyMemo::class)
                 <div class="flex justify-end">
                     <a href="{{ route('sdm-memos.employee-history', $memo) }}" class="rounded-lg border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-300 dark:hover:bg-emerald-950">View employee history</a>

@@ -20,6 +20,11 @@ class MemoAssessment extends Model
         return $this->hasMany(MemoAssessmentItem::class);
     }
 
+    public function proposer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'proposed_by');
+    }
+
     protected function casts(): array
     {
         return [

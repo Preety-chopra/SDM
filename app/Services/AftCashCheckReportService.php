@@ -12,13 +12,14 @@ use App\Models\User;
 use App\Support\CashCheckAmount;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 final class AftCashCheckReportService
 {
-    private const array INPUT_FIELDS = ['check_date', 'station_id', 'check_type', 'tom_number', 'check_time', 'operator_name', 'employee_number', 'employer', 'eos_number', 'cash_as_per_eos', 'actual_cash', 'hidden_amount', 'cash_deposit_at_station'];
+    private const array INPUT_FIELDS = ['check_date', 'station_id', 'check_type', 'tom_number', 'check_time', 'operator_name', 'employee_number', 'employer', 'eos_number', 'cash_as_per_eos', 'actual_cash', 'hidden_amount'];
 
     public function __construct(
         private AftCashCheckReportRepositoryInterface $reports,
@@ -36,6 +37,11 @@ final class AftCashCheckReportService
         return $this->reports->pendingCountFor($user);
     }
 
+    public function operatorSuggestions(string $term): Collection
+    {
+        return $this->reports->operatorSuggestions(trim($term));
+    }
+
     public function save(?AftCashCheckReport $report, User $actor, array $data): AftCashCheckReport
     {
         return DB::transaction(function () use ($report, $actor, $data): AftCashCheckReport {
@@ -49,6 +55,7 @@ final class AftCashCheckReportService
             }
             $before = $report ? $this->auditValues($report) : [];
             $rows = array_values($data['entries']);
+            $lines = $this->reports->linesForUpdate(array_filter(array_column($rows, 'line_id')));
             $stations = $this->reports->stationsForUpdate(array_filter(array_column($rows, 'station_id')));
             $report = $this->reports->save($report, $created ? [
                 'created_by' => $actor->id, 'creator_name' => $actor->name, 'creator_employee_number' => $actor->employee_number,
@@ -59,19 +66,27 @@ final class AftCashCheckReportService
             $report->entries()->delete();
             foreach ($rows as $index => $row) {
                 $station = $stations->get($row['station_id'] ?? null);
+                $line = $lines->get($row['line_id'] ?? null);
+                if (filled($row['line_id'] ?? null) && ! $line?->is_active) {
+                    throw ValidationException::withMessages(['entries.'.$index.'.line_id' => 'Choose an active line.']);
+                }
                 if (filled($row['station_id'] ?? null) && (! $station?->is_active || ! $station?->metroLine?->is_active)) {
                     throw ValidationException::withMessages(['entries.'.$index.'.station_id' => 'Choose an active station on an active line.']);
                 }
+                if ($station !== null && $line !== null && $station->line_id !== $line->id) {
+                    throw ValidationException::withMessages(['entries.'.$index.'.station_id' => 'Choose an active station on the selected active line.']);
+                }
                 $difference = CashCheckAmount::difference(
-                    isset($row['actual_cash']) ? (string) $row['actual_cash'] : null,
                     isset($row['cash_as_per_eos']) ? (string) $row['cash_as_per_eos'] : null,
+                    isset($row['actual_cash']) ? (string) $row['actual_cash'] : null,
                 );
                 $report->entries()->create([
                     ...Arr::only($row, self::INPUT_FIELDS),
                     'sequence' => $index + 1,
-                    'station_code' => $station?->code, 'station_name' => $station?->name, 'line_code' => $station?->operationalLineCode(),
+                    'station_code' => $station?->code, 'station_name' => $station?->name, 'line_code' => $station?->operationalLineCode() ?? $line?->code,
                     'difference_amount' => $difference,
                     'cash_status' => $difference === null ? null : ($difference === '0.00' ? 'OK' : (str_starts_with($difference, '-') ? 'SHORT' : 'EXCESS')),
+                    'cash_deposit_at_station' => $difference === null ? null : (str_starts_with($difference, '-') ? '0.00' : $difference),
                 ]);
             }
             $dates = collect($rows)->pluck('check_date')->filter()->sort()->values();
@@ -205,7 +220,7 @@ final class AftCashCheckReportService
         return [
             ...$report->only(['report_number', 'status', 'period_from', 'period_to']),
             'entries' => $report->entries()->get()->map(fn ($entry) => $entry->only([
-                ...self::INPUT_FIELDS, 'sequence', 'station_code', 'station_name', 'line_code', 'difference_amount', 'cash_status',
+                ...self::INPUT_FIELDS, 'sequence', 'station_code', 'station_name', 'line_code', 'difference_amount', 'cash_status', 'cash_deposit_at_station',
             ]))->all(),
         ];
     }

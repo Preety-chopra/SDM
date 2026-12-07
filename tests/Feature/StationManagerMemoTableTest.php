@@ -79,18 +79,21 @@ class StationManagerMemoTableTest extends TestCase
             ->assertSee('aria-label="Open Submitted on filter"', false)
             ->assertSee('aria-label="Open Current status filter"', false)
             ->assertDontSee('id="service_type"', false)
-            ->assertDontSee($line->name)
             ->assertDontSee('name="_method" value="DELETE"', false);
 
         $document = new \DOMDocument;
         $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($document);
-        $locationHeaders = '//th[.//summary[@aria-label="Open Line filter"] or .//summary[@aria-label="Open Station filter"]]';
+        $locationHeaders = '//th[.//*[@aria-label="Open Line filter"] or .//*[@aria-label="Open Station filter"]]';
         $this->assertCount(2, $xpath->query($locationHeaders));
         $this->assertSame(
             ['line_code', 'station_id'],
             array_map(fn (\DOMAttr $name): string => $name->value, iterator_to_array($xpath->query($locationHeaders.'//select/@name'))),
         );
+        $lineOption = '//th//select[@name="line_code"]/option[@value="'.$line->code.'"]';
+        $this->assertSame($line->code, $xpath->evaluate('normalize-space('.$lineOption.')'));
+        $this->assertSame($line->name, $xpath->evaluate('string('.$lineOption.'/@data-search-label)'));
+        $this->assertSame($line->name, $xpath->evaluate('string('.$lineOption.'/@data-option-detail)'));
         $this->assertSame($line->code, $xpath->evaluate('normalize-space(//tbody/tr/td[4])'));
         $this->assertSame($station->name, $xpath->evaluate('normalize-space(//tbody/tr/td[5])'));
         $this->assertSame('09-09-2026 14:35', $xpath->evaluate('normalize-space(//tbody/tr/td[6])'));

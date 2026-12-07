@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DeficiencyType;
 use App\Enums\MemoStatus;
 use App\Enums\SdmType;
 use App\Enums\UserRole;
@@ -150,6 +151,7 @@ class EmployeeHistoryTest extends TestCase
             ->assertSee('Contractor Name:')->assertSee('M/s Transit Services')->assertSee('Contract no:')->assertSee('DMRC/TVS-01/2024')
             ->assertDontSee('PRIVATE-DRAFT')->assertDontSee('OTHER-AGENCY')
             ->assertSee(route('employee-history.download', $filters))->assertSee('Download Excel')
+            ->assertSeeInOrder(['Download Excel', 'Print'])->assertSee(route('employee-history.print', $filters))
             ->assertDontSee('Download Word')
             ->assertDontSee(route('employee-history.assessments', $filters))->assertDontSee('Assessment details')
             ->assertSee('012345678901')->assertDontSee('123456789012')->assertDontSee('XXXX XXXX 8901');
@@ -163,6 +165,113 @@ class EmployeeHistoryTest extends TestCase
         $this->assertSame(['Warning', '300', '3', '5.5'], array_slice($cells('//table/tbody/tr[2]/td'), 6));
         $this->assertSame(['3', 'UNDATED', 'May 2026'], array_slice($cells('//table/tbody/tr[3]/td'), 0, 3));
         $this->assertSame('5.5', $cells('//table/tbody/tr[3]/td[last()]')[0]);
+    }
+
+    public static function proposedPoints(): array
+    {
+        return ['positive proposal' => [7], 'zero proposal' => [0]];
+    }
+
+    #[DataProvider('proposedPoints')]
+    public function test_pending_sdms_show_proposed_points_in_yellow_without_increasing_awarded_totals(int $points): void
+    {
+        $agency = Contractor::factory()->create();
+        $this->historical($agency, ['negative_points' => 2]);
+        $memo = $this->memo(['contractor_id' => $agency->id, 'status' => MemoStatus::CmcScrutiny, 'serial_number' => 'PENDING']);
+        $memo->deficiencies()->create(['type' => DeficiencyType::Overcharging]);
+        $memo->assessments()->create(['round' => 1, 'version' => 1, 'source_stage' => 'cmc_assessment',
+            'proposed_by' => $memo->created_by, 'negative_points' => 3, 'staff_action' => 'warning', 'status' => 'proposed']);
+        $memo->assessments()->create(['round' => 1, 'version' => 2, 'source_stage' => 'cmc_assessment',
+            'proposed_by' => $memo->created_by, 'negative_points' => $points, 'staff_action' => 'recall', 'status' => 'proposed']);
+        $this->memo(['contractor_id' => $agency->id, 'status' => MemoStatus::Cancelled, 'serial_number' => 'CANCELLED']);
+        $this->memo(['contractor_id' => $agency->id, 'status' => MemoStatus::Draft, 'serial_number' => 'PRIVATE-DRAFT']);
+        $filters = ['contractor_id' => $agency->id, 'employee_number' => '009001'];
+
+        $response = $this->actingAs($this->user(UserRole::CmcStaff))->get(route('employee-history.index', $filters))
+            ->assertOk()->assertSee('Under Process/scrutiny')->assertDontSee('PRIVATE-DRAFT');
+
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $pending = $xpath->query('//table/tbody/tr[td[2]="PENDING"]')->item(0);
+        $this->assertStringContainsString('bg-yellow-100', $pending->getAttribute('class'));
+        $this->assertSame('Under Process/scrutiny', trim($xpath->evaluate('string(td[7])', $pending)));
+        $this->assertSame((string) $points, trim($xpath->evaluate('string(td[9])', $pending)));
+        $this->assertSame('2', trim($xpath->evaluate('string(td[10])', $pending)));
+        $this->assertSame(1, $xpath->query('//table/tbody/tr[contains(@class,"bg-yellow-100")]')->length);
+
+        $download = $this->get(route('employee-history.download', $filters))->assertOk();
+        $path = tempnam(sys_get_temp_dir(), 'pending-history');
+        try {
+            file_put_contents($path, $download->streamedContent());
+            $sheet = IOFactory::load($path)->getActiveSheet();
+            $this->assertSame('Under Process/scrutiny', $sheet->getCell('F8')->getValue());
+            $this->assertSame($points, $sheet->getCell('H8')->getValue());
+            $this->assertSame(2.0, (float) $sheet->getCell('I8')->getCalculatedValue());
+            $this->assertSame('FEF9C3', $sheet->getStyle('A8')->getFill()->getStartColor()->getRGB());
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public static function discrepancyPoints(): array
+    {
+        return [
+            'public complaint' => [DeficiencyType::PublicComplaint, 5, null],
+            'zero point discrepancy' => [DeficiencyType::DressCode, 0, null],
+            'unmapped discrepancy' => [DeficiencyType::Other, null, null],
+            'hidden cash' => [DeficiencyType::CashCheck, 10, ['difference_amount' => 0, 'hidden_cash_amount' => 100]],
+        ];
+    }
+
+    #[DataProvider('discrepancyPoints')]
+    public function test_raised_sdms_without_an_assessment_use_the_discrepancy_points(DeficiencyType $type, ?int $points, ?array $cash): void
+    {
+        $memo = $this->memo(['status' => MemoStatus::Submitted]);
+        $memo->deficiencies()->create(['type' => $type]);
+        if ($cash !== null) {
+            $memo->cashCheck()->create($cash);
+        }
+
+        $this->actingAs($this->user(UserRole::CmcStaff))->get(route('employee-history.index', [
+            'contractor_id' => $memo->contractor_id, 'employee_number' => '009001',
+        ]))->assertOk()->assertViewHas('report', fn ($report) => $report->rows->sole()['points'] === $points
+            && $report->rows->sole()['cumulative'] === 0.0)->assertSee('Under Process/scrutiny');
+    }
+
+    #[DataProvider('cmcRoles')]
+    public function test_print_contains_all_matching_records_without_pagination_and_audits_access(UserRole $role): void
+    {
+        $agency = Contractor::factory()->create();
+        for ($i = 1; $i <= 26; $i++) {
+            $this->historical($agency, ['memo_number' => 'PRINT-'.$i]);
+        }
+        $this->historical($agency, ['employee_number' => 'OTHER', 'memo_number' => 'UNRELATED']);
+        $viewer = $this->user($role);
+
+        $response = $this->actingAs($viewer)->get('/employee-history/print?'.http_build_query([
+            'contractor_id' => $agency->id, 'employee_number' => '009001', 'page' => 2,
+        ]))->assertOk()->assertSee('Previous working record')->assertSee('PRINT-1')->assertSee('PRINT-26')
+            ->assertDontSee('UNRELATED')->assertDontSee('Download Excel')->assertDontSee('Search SDM serial number')
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertSame(26, (new \DOMXPath($document))->query('//table/tbody/tr')->length);
+        $audit = AuditLog::query()->where('event', 'employee_history.print_requested')->sole();
+        $this->assertSame($viewer->id, $audit->actor_id);
+        $this->assertSame(26, $audit->after_values['record_count']);
+    }
+
+    public function test_print_requires_authorization_and_an_exact_employee_search(): void
+    {
+        $agency = Contractor::factory()->create();
+        $url = '/employee-history/print';
+        $this->get($url)->assertRedirect(route('login'));
+        $this->actingAs($this->user(UserRole::AssistantManager))->get($url)->assertForbidden();
+        $this->actingAs($this->user(UserRole::CmcStaff))->get($url)->assertSessionHasErrors(['contractor_id', 'employee_number']);
+        $this->get($url.'?contractor_id='.$agency->id.'&employee_number=ABSENT')->assertNotFound();
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'employee_history.print_requested']);
     }
 
     #[DataProvider('cmcRoles')]

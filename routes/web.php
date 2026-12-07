@@ -3,6 +3,7 @@
 use App\Enums\UserPermission;
 use App\Http\Controllers\AftCashCheckReportController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\CmcSdmSummaryController;
 use App\Http\Controllers\ContractorController;
 use App\Http\Controllers\ContractStationMappingController;
 use App\Http\Controllers\DashboardChartMemosController;
@@ -48,6 +49,12 @@ Route::get('/dashboard/chart-sdms', DashboardChartMemosController::class)
     ->middleware(['auth', 'enabled', 'verified'])
     ->name('dashboard.chart-sdms');
 
+Route::middleware(['auth', 'enabled', 'verified'])->prefix('dashboard/sdm-summary')->name('dashboard.sdm-summary.')
+    ->controller(CmcSdmSummaryController::class)->group(function () {
+        Route::get('/download', 'download')->name('download');
+        Route::get('/print', 'print')->name('print');
+    });
+
 Route::middleware(['auth', 'enabled'])->group(function () {
     Route::prefix('recall-letters')->name('recall-letters.')->controller(RecallLetterController::class)
         ->middleware(['can:'.UserPermission::ManageRecallLetters->value, 'cache.headers:private;no_store'])
@@ -65,6 +72,7 @@ Route::middleware(['auth', 'enabled'])->group(function () {
     Route::get('/employee-history/employee-numbers', [EmployeeHistoryController::class, 'employeeNumbers'])->name('employee-history.employee-numbers');
     Route::get('/employee-history/assessments', [EmployeeHistoryController::class, 'assessments'])->name('employee-history.assessments');
     Route::get('/employee-history/download', [EmployeeHistoryController::class, 'download'])->name('employee-history.download');
+    Route::get('/employee-history/print', [EmployeeHistoryController::class, 'print'])->name('employee-history.print');
     Route::get('/sdm-memos/{sdm_memo}/employee-history', [EmployeeHistoryController::class, 'show'])->name('sdm-memos.employee-history');
     Route::post('/lines/merge', MergeLinesController::class)->name('lines.merge');
     Route::get('/lines/{line}/sections', [LineSectionsController::class, 'edit'])->name('lines.sections.edit');
@@ -93,6 +101,7 @@ Route::middleware(['auth', 'enabled'])->group(function () {
     Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::patch('/users/{user}/status', [UserController::class, 'status'])->name('users.status');
 
+    Route::get('/aft-cash-check-reports/operator-suggestions', [AftCashCheckReportController::class, 'operatorSuggestions'])->middleware('throttle:60,1')->name('aft-cash-check-reports.operator-suggestions');
     Route::post('/aft-cash-check-reports/{aft_cash_check_report}/submit', [AftCashCheckReportController::class, 'submit'])->name('aft-cash-check-reports.submit');
     Route::post('/aft-cash-check-reports/{aft_cash_check_report}/workflow', [AftCashCheckReportController::class, 'workflow'])->name('aft-cash-check-reports.workflow');
     Route::resource('aft-cash-check-reports', AftCashCheckReportController::class)->except('destroy');

@@ -1,6 +1,7 @@
 
 
 import Alpine from 'alpinejs';
+import { createCmcSdmSummary } from './cmc-sdm-summary';
 import { createDashboardCharts, createLineManagerDashboardCharts, createStationManagerDashboardCharts, createWorkflowRoleDashboardCharts } from './dashboard-charts';
 import { createSdmConfirmation } from './sdm-confirmation';
 import { createBulkMemoSelection } from './bulk-memo-selection';
@@ -9,6 +10,7 @@ import { createMemoCancellationDialog } from './memo-cancellation-dialog';
 import { createContractForm } from './contract-form';
 import { createLineSectionsForm } from './line-sections-form';
 import { createMemoForm } from './memo-form';
+import { createMemoAssessment } from './memo-assessment';
 import { createAftCashCheckForm } from './aft-cash-check-form';
 import { createSdmActionFeedback } from './sdm-action-feedback';
 import { createFeedbackForm } from './feedback-form';
@@ -110,6 +112,7 @@ Alpine.data('employeeAutocomplete', () => ({
 }));
 
 Alpine.data('memoForm', () => createMemoForm());
+Alpine.data('memoAssessment', createMemoAssessment);
 Alpine.data('aftCashCheckForm', () => createAftCashCheckForm());
 Alpine.data('sdmActionFeedback', () => createSdmActionFeedback());
 
@@ -121,5 +124,6 @@ Alpine.data('dashboardCharts', (config) => createDashboardCharts(config));
 Alpine.data('stationManagerDashboardCharts', (config) => createStationManagerDashboardCharts(config));
 Alpine.data('lineManagerDashboardCharts', (config) => createLineManagerDashboardCharts(config));
 Alpine.data('workflowRoleDashboardCharts', (config) => createWorkflowRoleDashboardCharts(config));
+Alpine.data('cmcSdmSummary', createCmcSdmSummary);
 
 Alpine.start();

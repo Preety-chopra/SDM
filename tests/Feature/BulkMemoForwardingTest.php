@@ -15,6 +15,7 @@ use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class BulkMemoForwardingTest extends TestCase
@@ -76,6 +77,28 @@ class BulkMemoForwardingTest extends TestCase
         $this->assertSame(MemoStatus::DgmApproval, $toDgm->fresh()->status);
         $this->assertSame($dgmCmc->id, $toDgm->fresh()->currentWorkflowStep->assigned_to);
         $this->assertSame(2, AuditLog::query()->where('auditable_type', ServiceDeficiencyMemo::class)->count());
+    }
+
+    #[TestWith(['contractor_name', 'Recorded Agency'])]
+    #[TestWith(['staff_name', 'Recorded Operator'])]
+    #[TestWith(['employee_number', '000123'])]
+    public function test_bulk_forward_respects_and_preserves_operator_column_filters(string $column, string $value): void
+    {
+        $manager = $this->user(UserRole::ManagerOperations);
+        $sm = $this->user(UserRole::CmcTeamLead);
+        $matching = $this->memoAtAmStage('OPERATOR-MATCH', $manager, WorkflowStepType::AmCmcToScrutiny, $sm);
+        $matching->update([$column => $value]);
+        $other = $this->memoAtAmStage('OPERATOR-OTHER', $manager, WorkflowStepType::AmCmcToScrutiny, $sm);
+        $other->update([$column => 'Other']);
+
+        $this->actingAs($manager)->post(route('sdm-memos.bulk-forward'), [
+            'destination' => WorkflowStepType::AmCmcToScrutiny->value, 'select_all' => true, $column => $value,
+        ])->assertRedirect(route('sdm-memos.index', [$column => $value]))->assertSessionHasNoErrors();
+
+        $this->assertSame(MemoStatus::CmcAssignment, $matching->fresh()->status);
+        $this->assertSame(MemoStatus::AmCmcReview, $other->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', ['auditable_id' => $matching->id, 'event' => 'memo.workflow.forward']);
+        $this->assertDatabaseMissing('audit_logs', ['auditable_id' => $other->id, 'auditable_type' => ServiceDeficiencyMemo::class]);
     }
 
     public function test_bulk_forward_respects_and_preserves_the_deficiency_filter(): void

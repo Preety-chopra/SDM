@@ -1,0 +1,68 @@
+@page {
+    size: A4 landscape;
+    margin: 10mm;
+}
+
+.employee-history-print .employee-history-record {
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+}
+
+@media print {
+    .employee-history-print {
+        background: white;
+        color: #030712;
+        padding: 0;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .employee-history-print .employee-history-record {
+        background: white;
+    }
+
+    .employee-history-print #working-record-heading,
+    .employee-history-print .employee-history-record > p {
+        color: #030712;
+    }
+
+    .employee-history-print .bg-yellow-100 {
+        background-color: #fef9c3;
+    }
+
+    .employee-history-print :is(.employee-working-record, .employee-history-record .grid) {
+        background-color: #e8ebf5;
+        color: #030712;
+    }
+
+    .employee-history-print table.employee-working-record > thead,
+    .employee-history-print table.employee-working-record > thead > tr > th {
+        background-color: #e8ebf5 !important;
+        color: #030712 !important;
+    }
+
+    .employee-history-print [role='region'] {
+        overflow: visible;
+    }
+
+    .employee-history-print [role='region'] > div {
+        min-width: 0;
+    }
+
+    .employee-history-print .employee-working-record {
+        table-layout: fixed;
+        font-size: 8pt;
+    }
+
+    .employee-history-print .employee-working-record :is(th, td) {
+        min-width: 0;
+        padding: 4px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .employee-history-print .employee-working-record tr {
+        break-inside: avoid;
+    }
+}

@@ -4,7 +4,7 @@ namespace App\Support;
 
 final class CashCheckAmount
 {
-    public static function difference(?string $actual, ?string $expected): ?string
+    public static function difference(?string $expected, ?string $actual): ?string
     {
         if ($actual === null || $actual === '' || $expected === null || $expected === '') {
             return null;

@@ -45,7 +45,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
             'contractor_penalty', 'negative_points',
         ])->toBase();
         $memos = $this->employeeMemos($contractorId, $employeeNumber)
-            ->with(['latestApprovedAssessment', 'deficiencies:id,memo_id,type,remarks', 'cashCheck:id,memo_id,difference_amount,remarks', 'station:id,code'])
+            ->with(['latestApprovedAssessment', 'latestAssessment', 'deficiencies:id,memo_id,type,remarks', 'cashCheck:id,memo_id,difference_amount,hidden_cash_amount,remarks', 'station:id,code'])
             ->get(['id', 'incident_date', 'incident_time', 'serial_number', 'line_code', 'line_name', 'station_id', 'station_name',
                 'staff_name', 'employee_number', 'service_type', 'status', 'station_record_brief_remarks', 'sm_remarks']);
 

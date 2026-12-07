@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DeficiencyType;
 use App\Enums\MemoStatus;
 use App\Enums\SdmType;
 use App\Enums\UserRole;
@@ -14,6 +15,7 @@ use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
@@ -88,7 +90,11 @@ class LineManagerMemoRevertTest extends TestCase
 
         $this->actingAs($lineManager)->get(route('sdm-memos.index', ['category' => 'pending']))
             ->assertOk()->assertSee($memo->serial_number);
-        $this->get(route('sdm-memos.show', $memo))->assertOk()->assertSee($remarks);
+        $response = $this->get(route('sdm-memos.show', $memo))->assertOk()->assertSee($remarks);
+        if ($version === 2) {
+            $response->assertViewHas('workflowRemarks', fn ($entries): bool => collect($entries)
+                ->where('remarks', $remarks)->sole()['label'] === 'Manager CMC Review');
+        }
         $this->post($url, $forward)->assertSessionHasNoErrors();
         $this->get(route('sdm-memos.index'))->assertOk()->assertDontSee('Revert remarks:')->assertDontSee($remarks);
         $this->get(route('sdm-memos.show', $memo))->assertOk()->assertSee($remarks);
@@ -362,6 +368,270 @@ class LineManagerMemoRevertTest extends TestCase
         $this->assertStringContainsString($remark, $returned->item(0)->textContent);
         $this->assertStringContainsString($step->assignee->name, $returned->item(0)->textContent);
         $this->assertDatabaseHas('memo_workflow_steps', ['id' => $step->id, 'decision' => 'returned', 'remarks' => $remark]);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_reverted_reviews_preserve_saved_discrepancies_amounts_and_inputs_until_manual_removal(bool $afterScrutiny): void
+    {
+        [$memo, $sm, $am] = $this->memoWithLineManager(2);
+        $memo->deficiencies()->create(['type' => DeficiencyType::DressCode->value]);
+        $this->actingAs($sm)->post(route('sdm-memos.update', $memo), [
+            'service_type' => SdmType::Cfs->value,
+            'contractor_id' => $memo->contractor_id,
+            'incident_date' => $memo->incident_date->toDateString(),
+            'incident_time' => '10:30',
+            'staff_name' => 'Staff corrected by SM',
+            'employee_number' => 'OUT-SM-CORRECTED',
+            'outsourced_staff_acknowledged' => '1',
+            'deficiencies' => [DeficiencyType::MobilePhoneOnDuty->value],
+            'deficiency_remarks' => [DeficiencyType::MobilePhoneOnDuty->value => 'Mobile phone observed by SM.'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $clauses = $memo->serviceContract->penaltyClauses->keyBy('serial_number');
+        $smClause = $clauses[2];
+        $addedClause = $clauses[3];
+        $calculatedClause = $clauses[10];
+        $showUrl = route('sdm-memos.show', $memo);
+        $workflowUrl = route('sdm-memos.workflow.store', $memo);
+        $this->actingAs($am)->get($showUrl)->assertOk()
+            ->assertSee("x-data='memoAssessment([\"{$smClause->id}\"])'", false);
+        $items = [
+            ['contract_penalty_clause_id' => $addedClause->id, 'proposed_amount' => '125', 'justification' => 'Added by AM.'],
+            ['contract_penalty_clause_id' => $calculatedClause->id, 'proposed_amount' => '6000',
+                'calculation_inputs' => ['days' => '2', 'workers' => '3'], 'justification' => 'Short deployment checked by AM.'],
+        ];
+        $this->post($workflowUrl, ['action' => 'forward', 'items' => $items])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $firstAssessment = $memo->assessments()->sole();
+        $cmc = $memo->fresh()->currentWorkflowStep->assignee;
+
+        if ($afterScrutiny) {
+            $this->actingAs($cmc)->post($workflowUrl, ['action' => 'forward'])->assertSessionHasNoErrors();
+            $memo->refresh();
+            $cmcSm = $memo->currentWorkflowStep->assignee;
+            $staff = $memo->workflowSteps()->where('stage', WorkflowStepType::CmcAssessment->value)->sole()->assignee;
+            $this->actingAs($cmcSm)->post($workflowUrl, ['action' => 'assign', 'cmc_staff_id' => $staff->id])
+                ->assertSessionHasNoErrors();
+            $items[0]['proposed_amount'] = '75';
+            $items[0]['justification'] = 'Revised by CMC Staff.';
+            $this->actingAs($staff)->post($workflowUrl, [
+                'action' => 'forward', 'items' => $items, 'proposed_total' => '6075',
+                'negative_points' => 7, 'staff_action' => 'warning',
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $this->actingAs($memo->fresh()->currentWorkflowStep->assignee)
+                ->post($workflowUrl, ['action' => 'forward'])->assertSessionHasNoErrors();
+        }
+
+        for ($round = 0; $round < 2; $round++) {
+            $cmc = $memo->fresh()->currentWorkflowStep->assignee;
+            $this->actingAs($cmc)->post($workflowUrl, [
+                'action' => 'return_to_line', 'remarks' => 'Please recheck and resend.',
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $response = $this->actingAs($am)->get($showUrl)->assertOk();
+            $this->assertSame(
+                [$addedClause->id, $calculatedClause->id],
+                $response->viewData('lineReviewPenaltyPrefillItems')->keys()->all(),
+            );
+            $response->assertSee("x-data='memoAssessment([\"{$addedClause->id}\",\"{$calculatedClause->id}\"])'", false);
+            $document = new \DOMDocument;
+            @$document->loadHTML($response->getContent());
+            $xpath = new \DOMXPath($document);
+            $this->assertSame($items[0]['proposed_amount'], $xpath->evaluate('string(//input[@name="items[2][proposed_amount]"]/@value)'));
+            $this->assertSame($items[0]['justification'], $xpath->evaluate('string(//textarea[@name="items[2][justification]"])'));
+            $this->assertSame('2', $xpath->evaluate('string(//input[@name="items[9][calculation_inputs][days]"]/@value)'));
+            $this->assertSame('3', $xpath->evaluate('string(//input[@name="items[9][calculation_inputs][workers]"]/@value)'));
+            $this->post($workflowUrl, ['action' => 'forward', 'items' => $items])
+                ->assertRedirect()->assertSessionHasNoErrors();
+            $cmc = $memo->fresh()->currentWorkflowStep->assignee;
+            $latest = $memo->assessments()->reorder('version', 'desc')->firstOrFail();
+            $this->assertSame([$addedClause->id, $calculatedClause->id], $latest->items->pluck('contract_penalty_clause_id')->all());
+            $this->assertSame($items[0]['proposed_amount'].'.00', $latest->items->first()->proposed_amount);
+            $this->assertSame($items[0]['justification'], $latest->items->first()->justification);
+            $this->assertSame(['days' => '2', 'workers' => '3'], $latest->items->last()->calculation_inputs);
+            $this->assertDatabaseHas('audit_logs', [
+                'auditable_id' => $memo->id, 'actor_id' => $am->id, 'event' => 'memo.assessment.created',
+            ]);
+        }
+
+        $this->actingAs($cmc)->post($workflowUrl, ['action' => 'return_to_line', 'remarks' => 'Final review.'])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($am)->post($workflowUrl, ['action' => 'forward', 'items' => [$items[0]]])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($cmc)->post($workflowUrl, ['action' => 'return_to_line', 'remarks' => 'Confirm the removal.'])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($am)->get($showUrl)->assertOk()
+            ->assertSee("x-data='memoAssessment([\"{$addedClause->id}\"])'", false);
+        $this->assertSame(2, $firstAssessment->items()->count());
+        $this->assertDatabaseHas('memo_deficiencies', [
+            'memo_id' => $memo->id, 'type' => DeficiencyType::MobilePhoneOnDuty->value, 'remarks' => 'Mobile phone observed by SM.',
+        ]);
+        $this->assertDatabaseMissing('memo_deficiencies', ['memo_id' => $memo->id, 'type' => DeficiencyType::DressCode->value]);
+        $this->assertDatabaseHas('service_deficiency_memos', [
+            'id' => $memo->id, 'staff_name' => 'Staff corrected by SM', 'employee_number' => 'OUT-SM-CORRECTED',
+        ]);
+    }
+
+    #[TestWith([1])]
+    #[TestWith([2])]
+    public function test_sm_can_add_and_remove_discrepancies_after_revert_and_every_role_sees_the_saved_selection(int $version): void
+    {
+        [$memo, $sm, $am] = $this->memoWithLineManager($version);
+        $memo->deficiencies()->create(['type' => DeficiencyType::DressCode->value]);
+        $workflowUrl = route('sdm-memos.workflow.store', $memo);
+        $this->actingAs($am)->post($workflowUrl, ['action' => 'return', 'remarks' => 'Correct the discrepancies.'])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($sm)->post(route('sdm-memos.update', $memo), $this->discrepancyEditData($memo))
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseMissing('memo_deficiencies', ['memo_id' => $memo->id, 'type' => DeficiencyType::DressCode->value]);
+        $this->assertDatabaseHas('memo_deficiencies', [
+            'memo_id' => $memo->id, 'type' => DeficiencyType::MobilePhoneOnDuty->value, 'remarks' => 'Observed after rechecking.',
+        ]);
+        $this->get(route('sdm-memos.edit', $memo))->assertOk()
+            ->assertSee('data-selected-deficiencies=\'["mobile_phone_on_duty"]\'', false);
+        $this->post($workflowUrl, ['action' => 'forward', 'forward_to_employee_number' => $am->employee_number])
+            ->assertSessionHasNoErrors();
+
+        foreach ([$sm, $am, $memo->creator, $this->user(UserRole::ManagerOperations),
+            $this->user(UserRole::CmcTeamLead), $this->user(UserRole::CmcStaff),
+            $this->user(UserRole::DeputyGeneralManager), $this->user(UserRole::Administrator)] as $viewer) {
+            $response = $this->actingAs($viewer)->get(route('sdm-memos.show', $memo))->assertOk();
+            $this->assertSame([DeficiencyType::MobilePhoneOnDuty->value], $response->viewData('deficiencyLabels')->keys()->all());
+            $this->actingAs($viewer)->get(route('sdm-memos.index'))->assertOk()
+                ->assertViewHas('memos', fn ($memos): bool => collect($memos instanceof Paginator ? $memos->items() : $memos)->contains(
+                    fn ($row): bool => $row->id === $memo->id
+                        && $row->deficiencyLabels()->keys()->all() === [DeficiencyType::MobilePhoneOnDuty->value],
+                ));
+        }
+    }
+
+    public function test_sm_discrepancy_changes_after_an_assessment_reach_the_next_review_without_erasing_reviewer_changes(): void
+    {
+        $this->freezeTime();
+        [$memo, $sm, $am] = $this->memoWithLineManager(2);
+        $memo->deficiencies()->createMany([
+            ['type' => DeficiencyType::DressCode->value],
+            ['type' => DeficiencyType::Misbehavior->value],
+        ]);
+        $clauses = $memo->serviceContract->penaltyClauses->keyBy('serial_number');
+        $workflowUrl = route('sdm-memos.workflow.store', $memo);
+        // AM removes clause 5 and adds clause 3 independently of the recorded deficiencies.
+        $this->actingAs($am)->post($workflowUrl, ['action' => 'forward', 'items' => [
+            ['contract_penalty_clause_id' => $clauses[1]->id, 'proposed_amount' => 100],
+            ['contract_penalty_clause_id' => $clauses[3]->id, 'proposed_amount' => 75, 'justification' => 'Added by AM.'],
+        ]])->assertSessionHasNoErrors();
+        $original = $memo->assessments()->sole();
+        $cmc = $memo->fresh()->currentWorkflowStep->assignee;
+        $this->actingAs($cmc)->post($workflowUrl, ['action' => 'return_to_line', 'remarks' => 'Recheck at station.'])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($am)->post($workflowUrl, ['action' => 'return', 'remarks' => 'SM to correct discrepancies.'])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($sm)->post(route('sdm-memos.update', $memo), $this->discrepancyEditData($memo, [
+            DeficiencyType::MobilePhoneOnDuty->value, DeficiencyType::Misbehavior->value,
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('sdm-memos.update', $memo), $this->discrepancyEditData($memo, [
+            DeficiencyType::MobilePhoneOnDuty->value, DeficiencyType::Misbehavior->value,
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($workflowUrl, ['action' => 'forward', 'forward_to_employee_number' => $am->employee_number])
+            ->assertSessionHasNoErrors();
+
+        $response = $this->actingAs($am)->get(route('sdm-memos.show', $memo))->assertOk();
+        $prefill = $response->viewData('lineReviewPenaltyPrefillItems');
+        $this->assertEqualsCanonicalizing([$clauses[2]->id, $clauses[3]->id], $prefill->keys()->all());
+        $this->assertSame('75.00', $prefill[$clauses[3]->id]['proposed_amount']);
+        $this->assertSame('Added by AM.', $prefill[$clauses[3]->id]['justification']);
+        $this->assertSame('200', $prefill[$clauses[2]->id]['proposed_amount']);
+        $this->post($workflowUrl, ['action' => 'forward', 'items' => $prefill->values()->all()])
+            ->assertSessionHasNoErrors();
+        $latest = $memo->fresh()->latestAssessment;
+        $this->assertEqualsCanonicalizing([$clauses[2]->id, $clauses[3]->id], $latest->items->pluck('contract_penalty_clause_id')->all());
+        $this->assertSame('275.00', $latest->proposed_total);
+        $this->assertSame([$clauses[1]->id, $clauses[3]->id], $original->items->pluck('contract_penalty_clause_id')->all());
+
+        $this->actingAs($cmc)->post($workflowUrl, ['action' => 'forward'])->assertSessionHasNoErrors();
+        $cmcSm = $memo->fresh()->currentWorkflowStep->assignee;
+        $this->actingAs($cmcSm)->post($workflowUrl, ['action' => 'verify'])->assertSessionHasNoErrors();
+        $this->get(route('sdm-memos.show', $memo))->assertOk()
+            ->assertSee('memoAssessment('.$latest->items->pluck('contract_penalty_clause_id')->map(fn ($id) => (string) $id)->toJson().')', false);
+        $this->post($workflowUrl, ['action' => 'forward', 'items' => $prefill->values()->all(),
+            'proposed_total' => 275, 'negative_points' => 2, 'staff_action' => 'warning',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('275.00', $memo->fresh()->latestAssessment->proposed_total);
+    }
+
+    public function test_removing_all_review_discrepancies_does_not_restore_the_saved_selection_after_validation_fails(): void
+    {
+        [$memo, , $am] = $this->memoWithLineManager(2);
+        $memo->deficiencies()->create(['type' => DeficiencyType::DressCode->value]);
+        $showUrl = route('sdm-memos.show', $memo);
+
+        $this->actingAs($am)->from($showUrl)->post(route('sdm-memos.workflow.store', $memo), ['action' => 'forward'])
+            ->assertRedirect($showUrl)->assertSessionHasErrors('items');
+
+        $this->get($showUrl)->assertOk()->assertSee("x-data='memoAssessment([])'", false);
+        $this->assertDatabaseCount('memo_assessments', 0);
+    }
+
+    #[TestWith([UserRole::CmcStaff])]
+    #[TestWith([UserRole::CmcTeamLead])]
+    public function test_cmc_reviewers_can_replace_discrepancies_after_revert_and_the_latest_selection_survives_another_revert(UserRole $role): void
+    {
+        [$memo, , $am] = $this->memoWithLineManager(2);
+        $memo->deficiencies()->create(['type' => DeficiencyType::DressCode->value]);
+        $clauses = $memo->serviceContract->penaltyClauses->keyBy('serial_number');
+        $url = route('sdm-memos.workflow.store', $memo);
+        $showUrl = route('sdm-memos.show', $memo);
+        $this->actingAs($am)->post($url, ['action' => 'forward', 'items' => [
+            ['contract_penalty_clause_id' => $clauses[1]->id, 'proposed_amount' => 100],
+        ]])->assertSessionHasNoErrors();
+        $this->actingAs($memo->fresh()->currentWorkflowStep->assignee)->post($url, ['action' => 'forward'])
+            ->assertSessionHasNoErrors();
+        $cmcSm = $memo->fresh()->currentWorkflowStep->assignee;
+        $staff = $memo->workflowSteps()->where('stage', WorkflowStepType::CmcAssessment)->sole()->assignee;
+        $this->actingAs($cmcSm)->post($url, $role === UserRole::CmcStaff
+            ? ['action' => 'assign', 'cmc_staff_id' => $staff->id]
+            : ['action' => 'verify'])->assertSessionHasNoErrors();
+        $reviewer = $memo->fresh()->currentWorkflowStep->assignee;
+
+        foreach ([2, 3] as $serial) {
+            $this->actingAs($reviewer)->post($url, ['action' => 'forward', 'items' => [
+                ['contract_penalty_clause_id' => $clauses[$serial]->id, 'proposed_amount' => 125, 'justification' => 'Rechecked selection.'],
+            ], 'proposed_total' => 125, 'negative_points' => 3, 'staff_action' => 'warning'])
+                ->assertRedirect()->assertSessionHasNoErrors();
+            $latest = $memo->fresh()->latestAssessment;
+            $this->assertSame([$clauses[$serial]->id], $latest->items->pluck('contract_penalty_clause_id')->all());
+            $this->assertSame('125.00', $latest->proposed_total);
+            $this->assertDatabaseHas('audit_logs', ['auditable_id' => $memo->id,
+                'event' => 'memo.assessment.created', 'actor_id' => $reviewer->id]);
+            $this->actingAs($memo->fresh()->currentWorkflowStep->assignee)
+                ->post($url, ['action' => 'return', 'remarks' => 'Recheck the proposal.'])
+                ->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame(WorkflowStepType::CmcAssessment, $memo->fresh()->currentWorkflowStep->stage);
+            $this->assertSame($reviewer->id, $memo->fresh()->currentWorkflowStep->assigned_to);
+            $this->assertTrue($reviewer->can('act', $memo->fresh()));
+            $response = $this->actingAs($reviewer)->get($showUrl)->assertOk()
+                ->assertSee("x-data='memoAssessment([\"{$clauses[$serial]->id}\"])'", false);
+            $document = new \DOMDocument;
+            @$document->loadHTML($response->getContent());
+            $xpath = new \DOMXPath($document);
+            $this->assertSame('125', $xpath->evaluate('string(//input[@name="proposed_total"]/@value)'));
+            $this->assertSame('Rechecked selection.', $xpath->evaluate('string(//textarea[@name="items['.($serial - 1).'][justification]"])'));
+        }
+        $this->assertSame(3, $memo->assessments()->count());
+        $this->assertSame([$clauses[1]->id], $memo->assessments()->first()->items->pluck('contract_penalty_clause_id')->all());
+    }
+
+    private function discrepancyEditData(ServiceDeficiencyMemo $memo, array $types = ['mobile_phone_on_duty']): array
+    {
+        return [
+            'service_type' => SdmType::Cfs->value, 'contractor_id' => $memo->contractor_id,
+            'incident_date' => $memo->incident_date->toDateString(), 'incident_time' => '10:30',
+            'staff_name' => 'Rechecked staff', 'employee_number' => 'OUT-RECHECKED',
+            'outsourced_staff_acknowledged' => '1', 'deficiencies' => $types,
+            'deficiency_remarks' => [DeficiencyType::MobilePhoneOnDuty->value => 'Observed after rechecking.'],
+        ];
     }
 
     private function memoWithLineManager(int $version): array

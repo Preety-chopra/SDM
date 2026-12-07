@@ -8,6 +8,7 @@ use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
 use App\Http\Requests\DashboardRequest;
 use App\Models\ServiceDeficiencyMemo;
+use App\Services\CmcSdmSummaryService;
 use App\Services\LineManagerDashboardService;
 use App\Services\RoleService;
 use App\Services\ServiceDeficiencyMemoService;
@@ -27,6 +28,7 @@ class DashboardController extends Controller
         private StationManagerDashboardService $stationManagerDashboard,
         private LineManagerDashboardService $lineManagerDashboard,
         private WorkflowRoleDashboardService $workflowRoleDashboard,
+        private CmcSdmSummaryService $cmcSdmSummary,
     ) {}
 
     public function __invoke(DashboardRequest $request): View
@@ -50,6 +52,8 @@ class DashboardController extends Controller
         ])->first(fn (UserRole $role): bool => $request->user()->hasRole($role->value));
 
         return view('dashboard', [
+            'cmcSdmSummary' => $request->user()->hasAnyRole(UserRole::cmcRoles())
+                ? $this->cmcSdmSummary->forMonths($request->summaryMonths(), $request->summaryTypes()) : null,
             'canManageUsers' => $canManageUsers,
             'roles' => $roles,
             'roleCounts' => $canManageUsers ? $this->users->managedRoleCounts($roles->pluck('name')->all()) : [],

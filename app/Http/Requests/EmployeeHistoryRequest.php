@@ -14,7 +14,7 @@ class EmployeeHistoryRequest extends FormRequest
 
     public function rules(): array
     {
-        $identity = $this->routeIs('employee-history.download') ? 'required' : 'nullable';
+        $identity = $this->routeIs('employee-history.download', 'employee-history.print') ? 'required' : 'nullable';
         $searching = $this->hasAny(['contractor_id', 'employee_number']) && ! $this->routeIs('sdm-memos.employee-history');
 
         return [

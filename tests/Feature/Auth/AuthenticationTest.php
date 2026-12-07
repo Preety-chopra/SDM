@@ -591,6 +591,30 @@ class AuthenticationTest extends TestCase
             ->assertDontSee('Pending SDMs awaiting your action');
     }
 
+    public function test_aft_login_does_not_open_the_pending_queue_popup(): void
+    {
+        $user = User::factory()->create()->assignRole(UserRole::Aft->value);
+
+        $this->withSession(['pending_sdm_summary' => ['total' => 1, 'urgent' => 1]])
+            ->post(route('login'), [
+                'username' => $user->name,
+                'password' => 'password',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('dashboard', absolute: false))
+            ->assertSessionMissing('pending_sdm_summary');
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $user->id,
+            'event' => 'auth.login',
+        ]);
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Pending SDMs awaiting your action');
+    }
+
     #[TestWith(['station_manager'])]
     #[TestWith(['assistant_manager'])]
     public function test_login_displays_zero_counts_when_the_user_has_no_pending_sdms(string $role): void

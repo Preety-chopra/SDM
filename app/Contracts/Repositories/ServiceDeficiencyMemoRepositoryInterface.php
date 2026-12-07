@@ -6,6 +6,8 @@ use App\Enums\AmCmcReceivedSdmTab;
 use App\Enums\CmcVerificationSdmTab;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
+use App\Models\AuditLog;
+use App\Models\MemoAssessment;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -15,6 +17,12 @@ interface ServiceDeficiencyMemoRepositoryInterface
 {
     /** @param array<string, int|string> $filters */
     public function paginateFor(User $user, array $filters = [], ?WorkflowStage $pendingStage = null, ?string $category = null, ?AmCmcReceivedSdmTab $receivedTab = null, ?CmcVerificationSdmTab $verificationTab = null): LengthAwarePaginator;
+
+    /**
+     * @param  array<string, int|string>  $filters
+     * @return array<string, Collection<int, string>>
+     */
+    public function operatorFilterOptionsFor(User $user, array $filters = [], ?WorkflowStage $pendingStage = null, ?string $category = null, ?AmCmcReceivedSdmTab $receivedTab = null, ?CmcVerificationSdmTab $verificationTab = null): array;
 
     /**
      * @param  array<string, int|string>  $filters
@@ -64,6 +72,11 @@ interface ServiceDeficiencyMemoRepositoryInterface
     public function update(ServiceDeficiencyMemo $memo, array $attributes): ServiceDeficiencyMemo;
 
     public function findForUpdate(int $id): ServiceDeficiencyMemo;
+
+    /** @return Collection<int, AuditLog> */
+    public function deficiencyEditsAfterAssessment(ServiceDeficiencyMemo $memo, MemoAssessment $assessment): Collection;
+
+    public function staffHasApprovedRecall(ServiceDeficiencyMemo $memo): bool;
 
     public function findForwardingStationManager(ServiceDeficiencyMemo $memo): ?User;
 

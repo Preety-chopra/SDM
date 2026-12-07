@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\Repositories\EmployeeHistoryRepositoryInterface;
+use App\Contracts\Repositories\ServiceDeficiencyMemoRepositoryInterface;
 use App\Enums\DeficiencyType;
 use App\Enums\PenaltyCalculationType;
 use App\Enums\StaffAction;
@@ -23,7 +24,10 @@ use Illuminate\Validation\ValidationException;
 
 final class MemoAssessmentService
 {
-    public function __construct(private EmployeeHistoryRepositoryInterface $history) {}
+    public function __construct(
+        private EmployeeHistoryRepositoryInterface $history,
+        private ServiceDeficiencyMemoRepositoryInterface $memos,
+    ) {}
 
     public function proposedStaffAction(ServiceDeficiencyMemo $memo): StaffAction
     {
@@ -80,9 +84,13 @@ final class MemoAssessmentService
         return $data;
     }
 
-    /** @return Collection<int, array{contract_penalty_clause_id: int, calculation_inputs: null, proposed_amount: string|null, justification: null}> */
+    /** @return Collection<int, array{contract_penalty_clause_id: int, calculation_inputs: array|null, proposed_amount: string|null, justification: string|null}> */
     public function lineReviewPrefill(ServiceDeficiencyMemo $memo): Collection
     {
+        $latest = $memo->relationLoaded('assessments')
+            ? $memo->assessments->last()
+            : $memo->latestAssessment;
+
         $memo->loadMissing(['deficiencies.lateReporting', 'cashCheck']);
 
         $serialNumbers = $memo->deficiencies
@@ -90,7 +98,7 @@ final class MemoAssessmentService
             ->filter()
             ->unique();
 
-        return ($memo->serviceContract?->penaltyClauses ?? collect())
+        $recordedItems = ($memo->serviceContract?->penaltyClauses ?? collect())
             ->whereIn('serial_number', $serialNumbers)
             ->mapWithKeys(function (ContractPenaltyClause $clause) use ($memo): array {
                 $calculated = $this->lateReportingPenalty($memo, $clause)
@@ -108,6 +116,37 @@ final class MemoAssessmentService
                     'justification' => null,
                 ]];
             });
+
+        if ($latest === null) {
+            return $recordedItems;
+        }
+
+        $items = $latest->items->mapWithKeys(fn ($item): array => [
+            $item->contract_penalty_clause_id => $item->only([
+                'contract_penalty_clause_id', 'calculation_inputs', 'proposed_amount', 'justification',
+            ]),
+        ]);
+
+        // Apply only recorded selection changes made after this assessment. Unchanged
+        // deficiencies must not undo clauses deliberately added or removed by a reviewer.
+        foreach ($this->memos->deficiencyEditsAfterAssessment($memo, $latest) as $edit) {
+            if (! array_key_exists('deficiencies', $edit->before_values ?? [])
+                || ! array_key_exists('deficiencies', $edit->after_values ?? [])) {
+                continue;
+            }
+
+            $serials = fn (array $values): Collection => collect($values['deficiencies'])
+                ->map(fn (array $deficiency): ?int => DeficiencyCatalog::serialNumberFor(
+                    $memo->service_type, DeficiencyType::from($deficiency['type']),
+                ))->filter()->unique();
+            $before = $serials($edit->before_values);
+            $after = $serials($edit->after_values);
+            $clauses = $memo->serviceContract->penaltyClauses;
+            $items = $items->except($clauses->whereIn('serial_number', $before->diff($after))->modelKeys())
+                ->union($recordedItems->only($clauses->whereIn('serial_number', $after->diff($before))->modelKeys()));
+        }
+
+        return $items;
     }
 
     public function negativePointsPrefill(ServiceDeficiencyMemo $memo): ?int

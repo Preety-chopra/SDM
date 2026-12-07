@@ -119,6 +119,88 @@ class CmcStaffBulkVerificationTest extends TestCase
         $this->assertDatabaseCount('memo_assessments', 0);
     }
 
+    #[TestWith([UserRole::CmcStaff])]
+    #[TestWith([UserRole::CmcTeamLead])]
+    public function test_cmc_review_displays_the_actual_processor_after_forwarding(UserRole $role): void
+    {
+        $processor = $role === UserRole::CmcStaff ? $this->cmcStaff : $this->cmcSm;
+        $processor->update(['name' => 'Vinod Yadav', 'employee_number' => '10096']);
+        $memo = $this->pendingMemo('SDM-PROCESSOR', $processor);
+        $this->existingAssessment($memo);
+        if ($role === UserRole::CmcTeamLead) {
+            $memo->update(['cmc_staff_id' => null]);
+            $memo->currentWorkflowStep->update(['role' => $role->value]);
+        }
+
+        $this->actingAs($processor)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'forward',
+            'items' => [['contract_penalty_clause_id' => $this->clauseId, 'proposed_amount' => '100']],
+            'proposed_total' => '100',
+            'negative_points' => 1,
+            'staff_action' => 'warning',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame($processor->id, $memo->latestAssessment()->sole()->proposed_by);
+        $response = $this->actingAs($this->cmcSm)->get(route('sdm-memos.show', $memo))->assertOk();
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $cmcReview = $xpath->query('//article[.//p[text()="CMC Review 1"]]')->item(0);
+        $this->assertNotNull($cmcReview);
+        $this->assertStringContainsString('Process by: Vinod Yadav(10096)', $cmcReview->textContent);
+        $lineReview = $xpath->query('//article[.//p[text()="AM/Manager (Line) Review 1"]]')->item(0);
+        $this->assertNotNull($lineReview);
+        $this->assertStringNotContainsString('Process by:', $lineReview->textContent);
+    }
+
+    #[TestWith([null, null, 'Process by: Unknown user'])]
+    #[TestWith(['Vinod Yadav', null, 'Process by: Vinod Yadav'])]
+    #[TestWith(['Vinod <script>alert(1)</script>', '0010096', 'Process by: Vinod <script>alert(1)</script>(0010096)'])]
+    public function test_cmc_review_handles_missing_processor_details_and_escapes_names(?string $name, ?string $employeeNumber, string $expected): void
+    {
+        $this->cmcStaff->update(['name' => $name ?? 'CMC Staff', 'employee_number' => $employeeNumber]);
+        $memo = $this->pendingMemo('SDM-PROCESSOR-DETAILS');
+        $this->existingAssessment($memo);
+        $memo->assessments()->update([
+            'source_stage' => WorkflowStepType::CmcAssessment->value,
+            'proposed_by' => $name === null ? null : $this->cmcStaff->id,
+        ]);
+
+        $this->actingAs($this->cmcSm)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertSee($expected)
+            ->assertDontSee('Vinod <script>', false)
+            ->assertDontSee('Yadav()');
+    }
+
+    public function test_each_cmc_review_round_keeps_its_own_processor(): void
+    {
+        $this->cmcStaff->update(['name' => 'Vinod Yadav', 'employee_number' => '10096']);
+        $this->cmcSm->update(['name' => 'CMC Manager', 'employee_number' => '10097']);
+        $memo = $this->pendingMemo('SDM-PROCESSOR-ROUNDS');
+        $this->existingAssessment($memo);
+        $memo->assessments()->update([
+            'source_stage' => WorkflowStepType::CmcAssessment->value,
+            'proposed_by' => $this->cmcStaff->id,
+        ]);
+        $memo->assessments()->create([
+            'round' => 2, 'version' => 2, 'source_stage' => WorkflowStepType::CmcAssessment->value,
+            'proposed_by' => $this->cmcSm->id, 'proposed_total' => 100, 'status' => 'proposed',
+        ]);
+
+        $response = $this->actingAs($this->cmcSm)->get(route('sdm-memos.show', $memo))->assertOk();
+
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        foreach ([1 => 'Process by: Vinod Yadav(10096)', 2 => 'Process by: CMC Manager(10097)'] as $round => $expected) {
+            $review = $xpath->query('//article[.//p[text()="CMC Review '.$round.'"]]')->item(0);
+            $this->assertNotNull($review);
+            $this->assertStringContainsString($expected, $review->textContent);
+            $this->assertSame(1, substr_count($review->textContent, 'Process by:'));
+        }
+    }
+
     public function test_bulk_verification_rolls_back_the_batch_when_an_existing_proposal_is_invalid(): void
     {
         $first = $this->pendingMemo('SDM-BULK-ROLLBACK-1');

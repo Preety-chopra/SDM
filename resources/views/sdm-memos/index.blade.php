@@ -282,6 +282,9 @@
                                 </th>
                             @endif
                             @foreach(array_filter(['SDM serial number', 'SDM type', 'SDM deficiency', 'Line', 'Station', 'Incident date', 'Submitted on', $showStatusColumn ? 'Current status' : null, 'Last updated on', $showActionColumn ? 'Action' : null]) as $heading)
+                                @if($cmcSdmTable && $heading === 'Incident date')
+                                    <x-cmc-sdm-operator-headings :options="$operatorFilterOptions" :filters="$filters" />
+                                @endif
                                 @if($cmcSdmTable && $heading === 'Submitted on')
                                     <x-cmc-sdm-assessment-headings />
                                 @endif
@@ -420,6 +423,11 @@
                                     {{ ($headerFilterTable ? ($memo->line_code ?: $memo->line_name) : ($memo->line_name ?: $memo->line_code)) ?: '—' }}
                                 </td>
                                 <td class="min-w-40 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->station_name ?: '—' }}</td>
+                                @if($cmcSdmTable)
+                                    @foreach(['contractor_name', 'staff_name', 'employee_number'] as $column)
+                                        <td class="min-w-40 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ filled($memo->{$column}) ? $memo->{$column} : '—' }}</td>
+                                    @endforeach
+                                @endif
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ \App\Support\IncidentDateTime::format($memo->incident_date, $memo->incident_time, 'd-m-Y') ?? '—' }}</td>
                                 @if($cmcSdmTable)
                                     <x-cmc-sdm-assessment-cells :row="\App\Support\CmcSdmTableRow::fromMemo($memo)" />
@@ -469,7 +477,7 @@
                                 @endif
                             </tr>
                         @empty
-                            <tr><td colspan="{{ 8 + ($showStatusColumn ? 1 : 0) + ($cmcSdmTable ? 4 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
+                            <tr><td colspan="{{ 8 + ($showStatusColumn ? 1 : 0) + ($cmcSdmTable ? 7 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

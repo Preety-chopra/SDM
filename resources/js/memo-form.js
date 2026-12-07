@@ -23,6 +23,7 @@ export function createMemoForm() {
         bookedShiftFrom: '',
         bookedShiftTo: '',
         actualReportingTime: '',
+        attachmentError: '',
         init() {
             this.selected = JSON.parse(this.$el.dataset.selectedDeficiencies || '[]');
             this.optionsByType = JSON.parse(this.$el.dataset.deficiencyOptions || '{}');
@@ -45,6 +46,32 @@ export function createMemoForm() {
         },
         has(type) {
             return this.selected.includes(type);
+        },
+        submitMemo(event) {
+            const input = event.currentTarget.elements.namedItem('attachments[]');
+
+            if (input && !this.validateAttachments(input)) {
+                event.preventDefault();
+                input.reportValidity();
+                return;
+            }
+
+            this.requestSdmConfirmation(event);
+        },
+        validateAttachments(input) {
+            const files = Array.from(input.files || []);
+            const existing = Number(input.dataset.existingAttachments || 0);
+            this.attachmentError = '';
+
+            if (existing + files.length > Number(input.dataset.maxFiles)) {
+                this.attachmentError = 'A memo can contain no more than five attachments.';
+            } else if (files.some((file) => file.size > Number(input.dataset.maxFileSize))) {
+                this.attachmentError = 'Each attachment must be 10 MB or smaller.';
+            }
+
+            input.setCustomValidity(this.attachmentError);
+
+            return this.attachmentError === '';
         },
         removeDeficiency(type) {
             this.selected = this.selected.filter((selectedType) => selectedType !== type);

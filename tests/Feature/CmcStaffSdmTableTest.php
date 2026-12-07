@@ -139,7 +139,7 @@ class CmcStaffSdmTableTest extends TestCase
         $otherViewer->assignRole(UserRole::CmcStaff->value);
 
         $this->actingAs($otherViewer)->get(route('sdm-memos.show', $current))->assertOk()
-            ->assertDontSeeText('Cumulative previous points')
+            ->assertDontSeeText('Cumulative Negative Points')
             ->assertDontSeeText('Previous final warnings');
     }
 
@@ -186,7 +186,7 @@ class CmcStaffSdmTableTest extends TestCase
         $table = '(//table)[1]';
         $this->assertColumns($xpath, $table);
         $this->assertSame(
-            ['CURRENT-SDM', 'CFA', 'Late reporting', 'L-7', 'Central Station', '09-09-2026 14:35', '₹4,321', '14.5', '11', 'Final Warning'],
+            ['CURRENT-SDM Proposed action Final Warning', 'CFA', 'Late reporting', 'L-7', 'Central Station', '09-09-2026 14:35', '₹4,321', '14.5', '11', 'Final Warning'],
             $this->requiredCells($xpath, $table, 'CURRENT-SDM'),
         );
     }
@@ -200,7 +200,7 @@ class CmcStaffSdmTableTest extends TestCase
         $response = $this->get(route('dashboard', $this->dashboardDates()))->assertOk();
 
         $xpath = $this->xpath($response);
-        $recentTable = '(//table[not(ancestor::*[@role="dialog"])])[1]';
+        $recentTable = '//div[@aria-labelledby="recent-workflow-sdms"]/table';
         $this->assertColumns($xpath, $recentTable);
         $this->assertColumns($xpath, '(//table[ancestor::*[@role="dialog"]])[1]');
         $cells = $this->requiredCells($xpath, $recentTable, 'DASHBOARD-SDM');
@@ -319,7 +319,7 @@ class CmcStaffSdmTableTest extends TestCase
 
         $this->actingAs($reviewer);
         $dashboard = $this->xpath($this->get(route('dashboard', $this->dashboardDates()))->assertOk());
-        $recent = '(//table[not(ancestor::*[@role="dialog"])])[1]';
+        $recent = '//div[@aria-labelledby="recent-workflow-sdms"]/table';
         $this->assertColumns($dashboard, $recent);
         $this->assertColumns($dashboard, '(//table[ancestor::*[@role="dialog"]])[1]');
         $expectedProposal = ['₹1,000', '2.5', '5', 'Recall'];
@@ -342,13 +342,37 @@ class CmcStaffSdmTableTest extends TestCase
         $this->assertHighlightedRow($history, $memo, 'Recall');
     }
 
-    public function test_cmc_staff_see_the_action_without_a_reviewer_row_highlight(): void
+    #[TestWith([UserRole::CmcStaff])]
+    #[TestWith([UserRole::CmcTeamLead])]
+    #[TestWith([UserRole::ManagerOperations])]
+    #[TestWith([UserRole::DeputyGeneralManager])]
+    public function test_all_memos_highlights_recall_and_final_warnings_for_cmc_roles(UserRole $role): void
     {
-        $memo = $this->memo('STAFF-RECALL');
-        $this->assessment($memo, 1, 5, 'proposed', ['staff_action' => 'recall']);
+        $viewer = $this->viewer;
+        if ($role !== UserRole::CmcStaff) {
+            $viewer = User::factory()->create();
+            $viewer->assignRole($role->value);
+        }
+        $actions = [
+            'recall' => 'Recall',
+            'final_warning' => 'Final Warning',
+            'final_warning_1' => 'Final Warning 1',
+            'final_warning_2' => 'Final Warning 2',
+            'final_warning_3' => 'Final Warning 3',
+        ];
+        $memos = [];
+        foreach ($actions as $action => $label) {
+            $memo = $this->memo(strtoupper($action));
+            $this->assessment($memo, 1, 5, 'proposed', ['staff_action' => $action]);
+            $memos[$action] = $memo;
+        }
 
-        $response = $this->get(route('sdm-memos.index'))->assertOk()->assertSee('Recall');
-        $this->assertHighlightedRow($this->xpath($response), $memo, null);
+        $response = $this->actingAs($viewer)->get(route('sdm-memos.index'))->assertOk();
+
+        $xpath = $this->xpath($response);
+        foreach ($actions as $action => $label) {
+            $this->assertHighlightedRow($xpath, $memos[$action], $label);
+        }
     }
 
     private function assertHighlightedRow(DOMXPath $xpath, ServiceDeficiencyMemo $memo, ?string $action): void
@@ -388,7 +412,7 @@ class CmcStaffSdmTableTest extends TestCase
         $history = '//section[h3[contains(., "Action required:")]]'
             .'//button[normalize-space()="Add more deficiencies"]/following-sibling::*[1][self::dl]';
 
-        foreach (['Cumulative previous points' => $points, 'Previous final warnings' => $warnings] as $label => $value) {
+        foreach (['Cumulative Negative Points' => $points, 'Previous final warnings' => $warnings] as $label => $value) {
             $this->assertSame($value, $xpath->evaluate("normalize-space($history//dt[normalize-space()='$label']/following-sibling::dd[1])"), $label);
         }
     }

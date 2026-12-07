@@ -11,7 +11,7 @@
     $approvedAssessment = $memo->assessments->last(fn ($assessment) => $assessment->status === 'approved');
     $approvedTotal = $approvedAssessment?->proposed_total;
     $wholeAmountInput = fn ($amount) => $amount === null ? null : number_format((float) $amount, 0, '.', '');
-    $oldAssessmentItems = old('items');
+    $oldAssessmentItems = old('items', old('action') === 'forward' ? [] : null);
     $prefillAssessmentItems = match (true) {
         is_array($oldAssessmentItems) => collect(),
         $cmcStage => $latestAssessment?->items->keyBy('contract_penalty_clause_id') ?? collect(),
@@ -77,13 +77,15 @@
                 @endphp
                 <article class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
                     <div class="flex flex-wrap justify-between gap-2"><p class="font-semibold">{{ $reviewLabel }}</p><span class="text-sm font-semibold {{ $assessment->cap_warning ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300' }}">₹{{ number_format((float) $assessment->proposed_total) }} · {{ str($assessment->status)->headline() }}</span></div>
+                    @if($assessment->source_stage === \App\Enums\WorkflowStepType::CmcAssessment->value)
+                        <p class="text-sm text-gray-500 dark:text-gray-400">Process by: {{ $assessment->proposer?->name ?? 'Unknown user' }}@if(filled($assessment->proposer?->employee_number))({{ $assessment->proposer->employee_number }})@endif</p>
+                    @endif
                     <div class="mt-3 overflow-x-auto">
                         <table class="min-w-full text-sm">
                             <thead class="text-left text-xs uppercase text-gray-500">
                                 <tr>
-                                    <th class="py-2 pr-4">Clause</th>
-                                    <th class="py-2 pr-4">Calculation</th>
-                                    <th class="py-2 text-right">Proposed</th>
+                                    <th class="py-2 pr-4">Discrepancy</th>
+                                    <th class="py-2 text-right">Proposed Penalty on contractor</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -92,11 +94,6 @@
                                         <td class="py-2 pr-4">{{ $item->clause_serial_number }}. {{ $item->clause_description }}
                                             @if(filled($item->justification))
                                                 <p class="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-gray-300">{{ $item->justification }}</p>
-                                            @endif
-                                        </td>
-                                        <td class="py-2 pr-4">{{ $item->calculation_type->label() }}
-                                            @if($item->suggested_amount !== null)<br>
-                                                <span class="text-xs text-gray-500">Calculated ₹{{ number_format((float) $item->suggested_amount) }}</span>
                                             @endif
                                         </td>
                                         <td class="py-2 text-right font-semibold">₹{{ number_format((float) $item->proposed_amount) }}</td>
@@ -293,7 +290,7 @@
 
 
 @can('act', $memo)
-    <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 dark:border-emerald-900 dark:bg-emerald-950/40" @if($assessmentStage) x-data='{ selectedClauses: @json($selectedClauseIds), showAllClauses: false }' @endif>
+    <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 dark:border-emerald-900 dark:bg-emerald-950/40" @if($assessmentStage) x-data='memoAssessment(@json($selectedClauseIds))' @endif>
         <h3 class="font-semibold text-emerald-950 dark:text-emerald-100">Action required: {{ $currentStep->stage->label() }}</h3>
         <form
             method="POST"
@@ -328,7 +325,7 @@
                     @if($staffAssessmentTotals !== null)
                         <dl aria-label="Employee history before this SDM" class="grid gap-3 sm:grid-cols-2">
                             <div class="rounded-xl border border-l-4 border-indigo-200 border-l-indigo-600 bg-white px-4 py-3 shadow-sm dark:border-indigo-900 dark:border-l-indigo-400 dark:bg-gray-900">
-                                <dt class="text-sm font-semibold text-indigo-800 dark:text-indigo-200">Cumulative previous points</dt>
+                                <dt class="text-sm font-semibold text-indigo-800 dark:text-indigo-200">Cumulative Negative Points</dt>
                                 <dd class="mt-1 text-3xl font-bold tabular-nums text-indigo-950 dark:text-indigo-100">{{ $staffAssessmentTotals['points'] ?? 'Unavailable' }}</dd>
                             </div>
                             <div class="rounded-xl border border-l-4 border-amber-200 border-l-amber-500 bg-amber-50 px-4 py-3 shadow-sm dark:border-amber-900 dark:border-l-amber-400 dark:bg-amber-950">
@@ -343,7 +340,7 @@
                 <div class="grid gap-4 md:grid-cols-3">
                     <div>
                         <x-input-label value="Total proposed amount" required/>
-                        <input name="proposed_total" type="number" min="0" step="1" value="{{ old('proposed_total', $wholeAmountInput($latestAssessment?->proposed_total)) }}" class="{{ $inputClass }}" required>
+                        <input name="proposed_total" type="number" min="0" step="1" value="{{ old('proposed_total', $wholeAmountInput($latestAssessment?->proposed_total)) }}" x-model="proposedTotal" class="{{ $inputClass }}" required>
                         <x-input-error :messages="$errors->get('proposed_total')" class="mt-2"/>
                     </div>
                     <div><x-input-label value="Negative points" required/><input name="negative_points" type="number" min="0" value="{{ old('negative_points', $negativePointsPrefill) }}" class="{{ $inputClass }}" required></div>

@@ -48,7 +48,7 @@ class AuthenticatedSessionController extends Controller
             $request->session()->forget('auth.station_id');
         }
 
-        if ($request->user()->hasAnyRole([UserRole::Administrator->value, UserRole::Station->value, 'station_controller'])) {
+        if ($request->user()->hasAnyRole([UserRole::Administrator->value, UserRole::Station->value, 'station_controller', UserRole::Aft->value])) {
             $request->session()->forget('pending_sdm_summary');
         } else {
             $request->session()->flash('pending_sdm_summary', $this->memos->pendingActionSummary($request->user()));

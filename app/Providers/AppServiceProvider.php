@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Contracts\Repositories\AftCashCheckReportRepositoryInterface;
 use App\Contracts\Repositories\AuditLogRepositoryInterface;
+use App\Contracts\Repositories\CmcSdmSummaryRepositoryInterface;
 use App\Contracts\Repositories\DesignationRepositoryInterface;
 use App\Contracts\Repositories\EmployeeHistoryRepositoryInterface;
 use App\Contracts\Repositories\FeedbackRepositoryInterface;
@@ -34,6 +35,7 @@ use App\Policies\ServiceDeficiencyMemoPolicy;
 use App\Policies\UserPolicy;
 use App\Repositories\Eloquent\AftCashCheckReportRepository;
 use App\Repositories\Eloquent\AuditLogRepository;
+use App\Repositories\Eloquent\CmcSdmSummaryRepository;
 use App\Repositories\Eloquent\DesignationRepository;
 use App\Repositories\Eloquent\EmployeeHistoryRepository;
 use App\Repositories\Eloquent\FeedbackRepository;
@@ -69,6 +71,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(CmcSdmSummaryRepositoryInterface::class, CmcSdmSummaryRepository::class);
         $this->app->bind(RecallLetterRepositoryInterface::class, RecallLetterRepository::class);
         $this->app->bind(EmployeeHistoryRepositoryInterface::class, EmployeeHistoryRepository::class);
         $this->app->bind(LineTopologyRepositoryInterface::class, LineTopologyRepository::class);

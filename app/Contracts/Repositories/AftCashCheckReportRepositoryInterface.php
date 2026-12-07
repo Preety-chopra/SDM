@@ -18,4 +18,8 @@ interface AftCashCheckReportRepositoryInterface
     public function findForUpdate(int $id): AftCashCheckReport;
 
     public function stationsForUpdate(array $ids): Collection;
+
+    public function linesForUpdate(array $ids): Collection;
+
+    public function operatorSuggestions(string $term): Collection;
 }

@@ -49,9 +49,9 @@
         @endunless
 
         @can('viewAny', \App\Models\ServiceDeficiencyMemo::class)
-            <a href="{{ route('sdm-memos.index', ['acknowledge_notifications' => 1]) }}" title="Service Deficiency Memos" class="relative {{ $baseClasses }} {{ request()->routeIs('sdm-memos.*') ? $activeClasses : $idleClasses }}">
+            <a href="{{ route('sdm-memos.index', ['acknowledge_notifications' => 1]) }}" title="Service Deficiency Memo (SDM)" class="relative {{ $baseClasses }} {{ request()->routeIs('sdm-memos.*') ? $activeClasses : $idleClasses }}">
                 <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 3.5h8l4 4V20a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2ZM14 3v5h5M9 12h6M9 16h6" /></svg>
-                <span x-show="! collapsed || mobileOpen" x-transition.opacity class="flex-1">All memos</span>
+                <span x-show="! collapsed || mobileOpen" x-transition.opacity class="flex-1">Service Deficiency Memo (SDM)</span>
                 @if ($pendingMemoCount > 0)
                     <span
                         data-memo-notification-count="{{ $pendingMemoCount }}"
@@ -61,13 +61,45 @@
                     >{{ $pendingMemoCount > 99 ? '99+' : $pendingMemoCount }}</span>
                 @endif
             </a>
+            @if (Auth::user()->hasRole(\App\Enums\UserRole::ManagerOperations))
+                <ul x-show="! collapsed || mobileOpen" class="flex flex-col gap-1 border-l border-gray-200 pl-5 dark:border-gray-700" aria-label="SDM submenus">
+                    @foreach ([
+                        '' => 'All Memos',
+                        \App\Enums\AmCmcMemoCategory::ReceivedFromLines->value => 'SDMs Received From Lines',
+                        \App\Enums\AmCmcMemoCategory::ProcessedByCmc->value => 'SDMs Processed By CMC',
+                        \App\Enums\AmCmcMemoCategory::ApprovedByDgmCmc->value => 'SDMs Approved By DGM/CMC',
+                    ] as $memoCategory => $memoLabel)
+                        @php
+                            $isCurrentMemoCategory = request()->routeIs('sdm-memos.index')
+                                && (request()->query('category') ?? '') === $memoCategory;
+                        @endphp
+                        <li>
+                            <a
+                                href="{{ route('sdm-memos.index', $memoCategory === '' ? ['acknowledge_notifications' => 1] : ['category' => $memoCategory]) }}"
+                                title="{{ $memoLabel }}"
+                                @if ($isCurrentMemoCategory) aria-current="page" @endif
+                                class="{{ $baseClasses }} {{ $isCurrentMemoCategory ? $activeClasses : $idleClasses }}"
+                            >{{ $memoLabel }}</a>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
         @endcan
-        @can('create', \App\Models\ServiceDeficiencyMemo::class)
-            <a href="{{ route('sdm-memos.create') }}" title="Create SDM memo" class="{{ $baseClasses }} bg-emerald-700 text-white hover:bg-emerald-800">
-                <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M12 5v14M5 12h14" /></svg>
-                <span x-show="! collapsed || mobileOpen" x-transition.opacity>Create New SDM</span>
-            </a>
-        @endcan
+        @if (Auth::user()->hasRole(\App\Enums\UserRole::Aft))
+            @can('create', \App\Models\AftCashCheckReport::class)
+                <a href="{{ route('aft-cash-check-reports.create') }}" title="Create Cash Check Entry" class="{{ $baseClasses }} bg-emerald-700 text-white hover:bg-emerald-800">
+                    <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M12 5v14M5 12h14" /></svg>
+                    <span x-show="! collapsed || mobileOpen" x-transition.opacity>Create Cash Check Entry</span>
+                </a>
+            @endcan
+        @else
+            @can('create', \App\Models\ServiceDeficiencyMemo::class)
+                <a href="{{ route('sdm-memos.create') }}" title="Create SDM memo" class="{{ $baseClasses }} bg-emerald-700 text-white hover:bg-emerald-800">
+                    <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M12 5v14M5 12h14" /></svg>
+                    <span x-show="! collapsed || mobileOpen" x-transition.opacity>Create New SDM</span>
+                </a>
+            @endcan
+        @endif
 
         @can(\App\Enums\UserPermission::ManageRecallLetters->value)
             <a href="{{ route('recall-letters.index') }}" title="Recall letters" class="{{ $baseClasses }} {{ request()->routeIs('recall-letters.*') ? $activeClasses : $idleClasses }}">

@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-400">SDM Workspace</p>
+                {{-- <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-400">SDM Workspace</p> --}}
                 <h1 class="mt-1 text-2xl font-bold tracking-tight text-gray-950 dark:text-white">Good to see you, {{ auth()->user()->name }}</h1>
             </div>
             <p class="text-sm text-gray-500 dark:text-gray-400">Choose an action and get straight to work.</p>
@@ -22,12 +22,12 @@
                 </div>
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-                    @can('create', \App\Models\ServiceDeficiencyMemo::class)
+                    @if (! auth()->user()->hasRole(\App\Enums\UserRole::Aft) && auth()->user()->can('create', \App\Models\ServiceDeficiencyMemo::class))
                         <a href="{{ route('sdm-memos.create') }}" class="group flex min-h-32 flex-col justify-between rounded-2xl bg-emerald-700 p-5 text-white shadow-sm transition duration-200 hover:-translate-y-1 hover:bg-emerald-800 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900">
                             <span class="text-xs font-bold uppercase tracking-wider text-emerald-100">Start</span>
                             <span class="flex items-end justify-between gap-3 text-base font-bold">Create SDM memo <span aria-hidden="true" class="text-2xl transition-transform group-hover:translate-x-1"></span></span>
                         </a>
-                    @endcan
+                    @endif
 
                     @if ($canUseMemos)
                         <a href="{{ route('sdm-memos.index') }}" class="group flex min-h-32 flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-emerald-700 dark:focus:ring-offset-gray-900">
@@ -80,7 +80,7 @@
             @endif
 
             @if ($isWorkflowDashboardUser)
-                <x-workflow-role-dashboard :dashboard="$workflowRoleDashboard" />
+                <x-workflow-role-dashboard :dashboard="$workflowRoleDashboard" :summary="$cmcSdmSummary" />
             @endif
 {{-- 
             @if (!empty($workflowStages))

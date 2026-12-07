@@ -46,6 +46,15 @@ final class ServiceDeficiencyMemoService
 
     /**
      * @param  array<string, int|string>  $filters
+     * @return array<string, Collection<int, string>>
+     */
+    public function operatorFilterOptionsFor(User $user, array $filters = [], ?WorkflowStage $pendingStage = null, ?string $category = null, ?AmCmcReceivedSdmTab $receivedTab = null, ?CmcVerificationSdmTab $verificationTab = null): array
+    {
+        return $this->memos->operatorFilterOptionsFor($user, $filters, $pendingStage, $category, $receivedTab, $verificationTab);
+    }
+
+    /**
+     * @param  array<string, int|string>  $filters
      * @return Collection<int, ServiceDeficiencyMemo>
      */
     public function recentSubmittedBy(User $user, int $limit = 10, array $filters = []): Collection
@@ -56,6 +65,16 @@ final class ServiceDeficiencyMemoService
     public function paginateDraftsBy(User $user): LengthAwarePaginator
     {
         return $this->memos->paginateDraftsBy($user);
+    }
+
+    public function showStaffRecallWarning(ServiceDeficiencyMemo $memo, User $viewer): bool
+    {
+        if (! $viewer->hasAnyRole([UserRole::CmcStaff->value, UserRole::CmcTeamLead->value])
+            || ! $memo->contractor_id || blank($memo->employee_number)) {
+            return false;
+        }
+
+        return $this->memos->staffHasApprovedRecall($memo);
     }
 
     /** @return array<string, array{memos: Collection, total: int}> */
@@ -243,7 +262,9 @@ final class ServiceDeficiencyMemoService
                 }
                 $beforeAuditValues = $isStationManagerEdit ? $this->auditValues($memo) : [];
                 if ($memo !== null && ! $isStationManagerEdit) {
-                    $beforeAuditValues['cash_check'] = $this->auditValues($memo)['cash_check'];
+                    $previousSections = $this->auditValues($memo);
+                    $beforeAuditValues['cash_check'] = $previousSections['cash_check'];
+                    $beforeAuditValues['deficiencies'] = $previousSections['deficiencies'];
                 }
                 $stationId = $this->submissionStationId($user, $data, $memo);
                 $station = Station::query()->with(['metroLine', 'lineSection'])->whereKey($stationId)->where('is_active', true)->firstOrFail();

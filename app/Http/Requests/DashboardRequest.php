@@ -20,6 +20,7 @@ class DashboardRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...self::summaryFilterRules(),
             'serial_number' => ['nullable', 'string', 'max:100'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
@@ -33,6 +34,45 @@ class DashboardRequest extends FormRequest
                 : Rule::enum(MemoStatus::class)],
             'aging' => ['nullable', Rule::in(['0_2', '3_7', '8_15', 'over_15'])],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (is_array($types = $this->input('summary_types'))) {
+            $this->merge(['summary_types' => array_values(array_filter(
+                $types, fn (mixed $type): bool => $type !== null && $type !== '',
+            ))]);
+        }
+    }
+
+    /** @return array<string, list<mixed>> */
+    public static function summaryFilterRules(): array
+    {
+        return [
+            'summary_months' => ['sometimes', 'array', 'min:1'],
+            'summary_months.*' => ['bail', 'required', 'string', 'date_format:Y-m', 'regex:/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/'],
+            'summary_types' => ['sometimes', 'array', 'min:1'],
+            'summary_types.*' => ['bail', 'required', 'string', Rule::enum(SdmType::class)],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return ['summary_types.min' => 'Select at least one SDM type.'];
+    }
+
+    /** @return list<SdmType> */
+    public function summaryTypes(): array
+    {
+        return collect($this->validated('summary_types', array_column(SdmType::cases(), 'value')))
+            ->unique()->map(fn (string $type): SdmType => SdmType::from($type))->values()->all();
+    }
+
+    /** @return list<string> */
+    public function summaryMonths(): array
+    {
+        return collect($this->validated('summary_months', [CarbonImmutable::now()->format('Y-m')]))
+            ->unique()->sort()->values()->all();
     }
 
     public function dateFrom(): CarbonImmutable

@@ -204,7 +204,7 @@ class SdmWorkflowTest extends TestCase
             [$dgm, 'approve', WorkflowStage::DeputyGeneralManager, MemoStatus::Closed, null],
         ] as [$actor, $action, $stage, $status, $forwardTo]) {
             $destination = match ($actor) {
-                $stationManager => route('sdm-memos.index'),
+                $stationManager => route('sdm-memos.index', ['category' => 'pending']),
                 $lineManager => route('sdm-memos.index', ['category' => 'pending']),
                 default => route('sdm-memos.show', $memo),
             };

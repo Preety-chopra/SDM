@@ -10,6 +10,7 @@ use App\Services\EmployeeHistoryService;
 use App\Services\MasterDataService;
 use App\Support\EmployeeHistoryWorkbook;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -54,6 +55,18 @@ class EmployeeHistoryController extends Controller
             ($filename === '' ? 'employee-history' : 'employee-history-'.$filename).'.xlsx',
             ['Content-Type' => EmployeeHistoryWorkbook::MIME, 'Cache-Control' => 'private, no-store'],
         );
+    }
+
+    public function print(EmployeeHistoryRequest $request): Response
+    {
+        $report = $this->history->reportForPrint(
+            $request->integer('contractor_id'), $request->validated('employee_number'),
+            $request->user(), $request->validated('serial_number'),
+        );
+        abort_if($report === null, 404);
+
+        return response()->view('employee-history.print', ['report' => $report])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function assessments(EmployeeHistoryRequest $request): View
