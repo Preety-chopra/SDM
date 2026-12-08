@@ -29,6 +29,34 @@ final class MemoAssessmentService
         private ServiceDeficiencyMemoRepositoryInterface $memos,
     ) {}
 
+    public function additionalDeficiencyOptions(ServiceDeficiencyMemo $memo): array
+    {
+        $recorded = $memo->deficiencies->pluck('type')->map->value->all();
+
+        return collect(DeficiencyCatalog::for($memo->service_type))
+            ->map(fn (array $option): array => [
+                ...$option,
+                'recorded' => in_array($option['value'], $recorded, true),
+                'clause_id' => $memo->serviceContract?->penaltyClauses->firstWhere('serial_number', $option['serial_number'])?->id,
+                'points' => NegativePointCatalog::for(DeficiencyType::from($option['value'])),
+            ])->filter(fn (array $option): bool => $option['serial_number'] === null || $option['clause_id'] !== null)
+            ->values()->all();
+    }
+
+    public function clauseInputOptions(ServiceDeficiencyMemo $memo): array
+    {
+        return $memo->serviceContract?->penaltyClauses->mapWithKeys(fn (ContractPenaltyClause $clause): array => [
+            $clause->id => [
+                'amount' => $clause->wholeRupeeMaximum() ?? $clause->suggestedAmount([]),
+                'maximum' => $clause->wholeRupeeMaximum(),
+                'base_amount' => $clause->base_amount,
+                'calculation_type' => $clause->calculation_type->value,
+                'inputs' => [],
+                'cash_amounts' => $clause->parameters['cash_mismatch_penalty_amounts'] ?? CashMismatchPenalty::defaultAmounts(),
+            ],
+        ])->all() ?? [];
+    }
+
     public function proposedStaffAction(ServiceDeficiencyMemo $memo): StaffAction
     {
         if (! $memo->contractor_id || blank($memo->employee_number)) {

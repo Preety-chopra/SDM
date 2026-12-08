@@ -54,6 +54,27 @@ class UserManagementTest extends TestCase
             ->assertForbidden();
     }
 
+    #[TestWith([UserRole::Administrator])]
+    #[TestWith([UserRole::StationManager])]
+    #[TestWith([UserRole::AssistantManager])]
+    #[TestWith([UserRole::ManagerOperations])]
+    #[TestWith([UserRole::CmcTeamLead])]
+    #[TestWith([UserRole::CmcStaff])]
+    #[TestWith([UserRole::DeputyGeneralManager])]
+    #[TestWith([UserRole::Aft])]
+    #[TestWith([UserRole::DgmAft])]
+    public function test_dashboards_do_not_display_the_welcome_section(UserRole $role): void
+    {
+        $user = $this->userWithRole($role);
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Good to see you,')
+            ->assertDontSee('Choose an action and get straight to work.')
+            ->assertDontSee('data-page-heading', false);
+    }
+
     public function test_administrator_dashboard_displays_managed_role_counts(): void
     {
         $administrator = $this->userWithRole(UserRole::Administrator);

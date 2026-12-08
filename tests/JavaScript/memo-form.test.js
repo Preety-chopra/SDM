@@ -331,3 +331,46 @@ test('AFT legacy contracts without a station restriction remain available at eve
     form.syncContractor();
     assert.equal(form.contractorId, '1');
 });
+
+test('unmapped contractor warning names the agency and station before submission and cancel preserves the form', () => {
+    const state = contractorForm('2');
+    state.stationId = '20';
+    state.stationName = 'Central Station';
+    state.contractorContracts[0].station_ids = [20];
+    state.contractorContracts.push({ ...state.contractorContracts[0], contractor_id: 2, station_ids: [30] });
+    let submissions = 0;
+    const form = {
+        dataset: {},
+        elements: { namedItem: () => null },
+        reportValidity: () => true,
+        requestSubmit: () => submissions++,
+    };
+    state.$dispatch = () => {};
+    const submitter = { dataset: { sdmConfirm: '' } };
+
+    state.submitMemo({ currentTarget: form, submitter, preventDefault: () => {} });
+
+    assert.equal(state.contractorMappingWarning, 'The contractor - CFA Partner is not mapped with the station - Central Station. Are you sure you want to proceed?');
+    assert.equal(submissions, 0);
+    state.cancelSdmConfirmation();
+    assert.equal(submissions, 0);
+    assert.equal(state.contractorId, '2');
+
+    state.submitMemo({ currentTarget: form, submitter, preventDefault: () => {} });
+    state.confirmSdmAction();
+    state.confirmSdmAction();
+    assert.equal(submissions, 1);
+});
+
+test('mapped contractors have no mapping warning and changing the selected station recalculates the warning', () => {
+    const state = contractorForm('1');
+    state.stationId = '20';
+    state.stationName = 'Central Station';
+    state.contractorContracts[0].station_ids = [20];
+
+    assert.equal(state.contractorMappingWarning, '');
+
+    state.stationId = '30';
+    state.$el.querySelector = () => ({ selectedOptions: [{ dataset: { stationName: 'West Station' } }] });
+    assert.equal(state.contractorMappingWarning, 'The contractor - Ticketing Partner is not mapped with the station - West Station. Are you sure you want to proceed?');
+});

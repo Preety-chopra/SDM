@@ -150,15 +150,18 @@ class AftWorkflowTest extends TestCase
         $this->post(route('sdm-memos.workflow.store', $memo), ['action' => 'forward'])->assertForbidden();
     }
 
-    public function test_aft_station_selection_overrides_login_station_and_requires_a_matching_contract(): void
+    public function test_aft_station_selection_overrides_login_station_and_allows_an_unmapped_contractor(): void
     {
         $other = Station::query()->create(['code' => 'OTHER', 'name' => 'Other station', 'line_id' => $this->station->line_id, 'is_active' => true]);
         $this->withSession(['auth.station_id' => $other->id]);
         $memo = $this->submitReport();
         $this->assertSame($this->station->id, $memo->station_id);
         $this->actingAs($this->users['aft'])->post(route('sdm-memos.store-and-submit'), [...$this->reportData(), 'station_id' => $other->id])
-            ->assertSessionHasErrors('contractor_id');
-        $this->assertDatabaseCount('service_deficiency_memos', 1);
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseCount('service_deficiency_memos', 2);
+        $unmappedMemo = ServiceDeficiencyMemo::query()->where('station_id', $other->id)->sole();
+        $this->assertSame($this->contract->id, $unmappedMemo->service_contract_id);
+        $this->assertSame(WorkflowStepType::DgmAftReview, $unmappedMemo->currentWorkflowStep->stage);
     }
 
     public function test_aft_always_uses_contract_review_even_when_legacy_workflow_is_enabled(): void

@@ -323,6 +323,9 @@ class ServiceDeficiencyMemoController extends Controller
             ),
             'stationManagerConfirmationPreview' => $stationManagerConfirmationPreview,
             'staffAssessmentTotals' => $employeeHistory->staffAssessmentTotals($sdmMemo, $request->user()),
+            'assessmentDeficiencyOptions' => $this->assessments->additionalDeficiencyOptions($sdmMemo),
+            'assessmentClauseOptions' => $this->assessments->clauseInputOptions($sdmMemo),
+            'assessmentNegativePoints' => $this->assessments->negativePointsPrefill($sdmMemo),
             'showStaffRecallWarning' => $this->memos->showStaffRecallWarning($sdmMemo, $request->user()),
             'proposedStaffAction' => $sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::CmcAssessment
                 ? $this->assessments->proposedStaffAction($sdmMemo)
@@ -469,7 +472,7 @@ class ServiceDeficiencyMemoController extends Controller
             'memo' => $memo,
             'station' => $station,
             'contractors' => $this->masterData->contractors(true),
-            'contractorIdsByServiceType' => $memo === null ? $this->contracts->memoContractorIdsByServiceType() : null,
+            'contractorIdsByServiceType' => $this->contracts->memoContractorIdsByServiceType(),
             'contractorContracts' => $this->contracts->memoContractorOptions($isAft ? null : $station->id),
             'complaintStationOptions' => StationOptions::from($stations),
             'defaultComplaintStationId' => $loginStationId,

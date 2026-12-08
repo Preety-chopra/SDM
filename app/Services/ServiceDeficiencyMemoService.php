@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Contracts\Repositories\ServiceContractRepositoryInterface;
 use App\Contracts\Repositories\ServiceDeficiencyMemoRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\Enums\AmCmcReceivedSdmTab;
@@ -36,6 +37,7 @@ final class ServiceDeficiencyMemoService
         private UserRepositoryInterface $users,
         private AuditService $audit,
         private OutsourcedStaffService $outsourcedStaff,
+        private ServiceContractRepositoryInterface $contracts,
     ) {}
 
     /** @param array<string, int|string> $filters */
@@ -567,15 +569,13 @@ final class ServiceDeficiencyMemoService
         }
 
         $incidentDate = CarbonImmutable::createFromFormat('Y-m-d', $data['incident_date'])->toDateString();
-        $contracts = ServiceContract::query()
-            ->where('status', 'published')
-            ->where('contractor_id', $data['contractor_id'])
-            ->where('service_type', $data['service_type'])
-            ->coversStations([$stationId])
-            ->whereDate('effective_from', '<=', $incidentDate)
-            ->whereDate('effective_to', '>=', $incidentDate)
-            ->lockForUpdate()
-            ->get();
+        $contracts = $this->contracts->matchingForMemo(
+            (int) $data['contractor_id'],
+            SdmType::from($data['service_type']),
+            $incidentDate,
+            $stationId,
+            lock: true,
+        );
 
         if ($contracts->count() !== 1) {
             throw ValidationException::withMessages([

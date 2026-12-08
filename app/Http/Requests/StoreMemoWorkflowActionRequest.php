@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
+use App\Http\Requests\Concerns\ValidatesAdditionalMemoDeficiencies;
 use App\Http\Requests\Concerns\ValidatesMemoAssessment;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
@@ -14,6 +15,7 @@ use Illuminate\Validation\Validator;
 
 class StoreMemoWorkflowActionRequest extends FormRequest
 {
+    use ValidatesAdditionalMemoDeficiencies;
     use ValidatesMemoAssessment;
 
     public function authorize(): bool
@@ -101,6 +103,7 @@ class StoreMemoWorkflowActionRequest extends FormRequest
             ],
             'remarks' => [Rule::requiredIf($requiresRemarks), 'nullable', 'string', 'max:5000'],
             ...$this->assessmentRules($requiresAssessment, $requiresCmcAssessment),
+            ...$this->additionalDeficiencyRules($memo, $requiresAssessment && $memo->created_by !== $this->user()->id),
             'cap_acknowledged' => ['nullable', 'boolean'],
         ];
     }
@@ -114,6 +117,7 @@ class StoreMemoWorkflowActionRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
+                $this->validateAdditionalDeficiencyDetails($validator);
                 if (! $this->filled('cmc_staff_id')) {
                     if ($this->filled('forward_to_employee_number')) {
                         $lineManager = User::query()

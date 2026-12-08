@@ -48,6 +48,7 @@ class CmcSdmSummaryTest extends TestCase
 
         $response = $this->actingAs($user)->get(route('dashboard'))
             ->assertOk()->assertSee('Summary of SDM')->assertSee('Download XLSX')->assertSee('Print summary')
+            ->assertSeeInOrder(['My assigned SDMs', 'name="date_from"', 'Total assigned', 'Returned or cancelled', 'Summary of SDM'], false)
             ->assertDontSee('Pending and processed SDMs by month and type')
             ->assertDontSee('x-ref="summaryChart"', false);
         $summary = $response->viewData('cmcSdmSummary');
@@ -57,6 +58,30 @@ class CmcSdmSummaryTest extends TestCase
         $this->assertSame('TVS', $summary['rows'][0]['type']);
         $this->assertSame(1, $summary['rows'][0]['pending']['station_manager']);
         $this->assertSame(1, $summary['rows'][0]['total']);
+    }
+
+    #[DataProvider('cmcRoles')]
+    public function test_summary_filters_can_be_applied_and_cleared_without_resetting_other_dashboard_filters(UserRole $role): void
+    {
+        $otherFilters = ['date_from' => '2026-11-01', 'date_to' => '2026-11-30', 'service_type' => SdmType::Cfs->value, 'serial_number' => 'SDM-123'];
+        $response = $this->actingAs($this->user($role))->get(route('dashboard', [
+            ...$otherFilters,
+            'summary_months' => ['2026-11'],
+            'summary_types' => [SdmType::Ticketing->value],
+            'page' => 2,
+        ]))->assertOk()->assertSee('Apply filter')->assertSee('Clear filter');
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $clearLink = $xpath->evaluate('string(//section[@aria-labelledby="cmc-sdm-summary-heading"]//a[normalize-space(.)="Clear filter"]/@href)');
+
+        $this->assertSame(route('dashboard', $otherFilters).'#cmc-sdm-summary-heading', $clearLink);
+
+        $summary = $this->get($clearLink)->assertOk()->viewData('cmcSdmSummary');
+
+        $this->assertSame(['2026-12'], $summary['months']);
+        $this->assertSame(array_column(SdmType::cases(), 'value'), $summary['types']);
     }
 
     public function test_month_pairs_remain_independent_and_use_submission_dates_excluding_drafts_and_deleted_memos(): void

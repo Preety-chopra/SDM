@@ -76,7 +76,7 @@ class AmCmcMemoTabsTest extends TestCase
 
         $this->get(route('sdm-memos.index', ['category' => 'received_from_lines', 'line_code' => 'YL']))
             ->assertOk()
-            ->assertViewHas('memos', fn ($memos): bool => $memos->pluck('id')->sort()->values()->all() === [$received->id, $legacyReceived->id])
+            ->assertViewHas('memos', fn ($memos): bool => $memos->pluck('id')->sort()->values()->all() === [$received->id, $resubmitted->id, $legacyReceived->id, $legacyReturned->id])
             ->assertSeeInOrder(['Pending SDMs', 'Processed SDMs'])
             ->assertSee('name="category" value="received_from_lines"', false);
 

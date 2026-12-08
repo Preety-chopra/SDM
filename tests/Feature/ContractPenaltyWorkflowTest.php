@@ -445,6 +445,81 @@ class ContractPenaltyWorkflowTest extends TestCase
         $this->assertSame($contract->id, $memo->service_contract_id);
     }
 
+    #[TestWith([false, false])]
+    #[TestWith([true, false])]
+    #[TestWith([false, true])]
+    public function test_unmapped_contractor_submission_keeps_the_contract_workflow_and_audit(bool $fromDraft, bool $stationUnassigned): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 8));
+        [$stationUser, $stationManager, , , , $station] = $this->workflowUsers();
+        $contractor = Contractor::factory()->create();
+        $otherStation = Station::query()->create(['code' => 'RED-OTHER', 'name' => 'Other Station', 'line_id' => $station->line_id, 'is_active' => true]);
+        $contract = $this->contract($contractor, $stationUser, SdmType::Cfs, 'CFA/UNMAPPED');
+        $contract->update(['status' => 'published', 'station_id' => $otherStation->id, 'is_station_unassigned' => $stationUnassigned]);
+        $contract->stations()->sync($stationUnassigned ? [] : [$otherStation->id]);
+        $data = [
+            'service_type' => SdmType::Cfs->value,
+            'contractor_id' => $contractor->id,
+            'incident_date' => '2026-12-08',
+            'incident_time' => '10:00',
+            'staff_name' => 'Unmapped Contractor Employee',
+            'employee_number' => 'EMP-UNMAPPED',
+            'station_manager_employee_number' => $stationManager->employee_number,
+            'outsourced_staff_acknowledged' => '1',
+            'deficiencies' => [DeficiencyType::DressCode->value],
+        ];
+        $this->actingAs($stationUser);
+        $url = route('sdm-memos.store-and-submit');
+        if ($fromDraft) {
+            $this->post(route('sdm-memos.store'), $data)->assertSessionHasNoErrors();
+            $draft = ServiceDeficiencyMemo::query()->sole();
+            $this->get(route('sdm-memos.edit', $draft))->assertOk()
+                ->assertViewHas('contractorIdsByServiceType', fn ($ids) => $ids[SdmType::Cfs->value]->contains($contractor->id));
+            $url = route('sdm-memos.submit', $draft);
+        }
+
+        $this->post($url, $data)->assertSessionHasNoErrors()->assertRedirect();
+
+        $memo = ServiceDeficiencyMemo::query()->sole();
+        $this->assertSame($station->id, $memo->station_id);
+        $this->assertSame($contract->id, $memo->service_contract_id);
+        $this->assertSame(2, $memo->workflow_version);
+        $this->assertSame(WorkflowStepType::StationManager, $memo->currentWorkflowStep->stage);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'memo.submitted', 'auditable_id' => $memo->id]);
+        $this->assertSame($stationUnassigned ? [] : [$otherStation->id], $contract->stations()->pluck('stations.id')->all());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_contract_resolution_prefers_station_mapping_and_rejects_ambiguous_unmapped_contracts(bool $hasMappedContract): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 8));
+        [$stationUser, $stationManager, , , , $station] = $this->workflowUsers();
+        $contractor = Contractor::factory()->create();
+        $otherStation = Station::query()->create(['code' => 'RED-OTHER', 'name' => 'Other Station', 'line_id' => $station->line_id, 'is_active' => true]);
+        $first = $this->contract($contractor, $stationUser, SdmType::Cfs, 'CFA/FIRST');
+        $first->update(['status' => 'published', 'station_id' => $otherStation->id]);
+        $second = $this->contract($contractor, $stationUser, SdmType::Cfs, 'CFA/SECOND');
+        $second->update(['status' => 'published', 'station_id' => $hasMappedContract ? $station->id : $otherStation->id]);
+
+        $response = $this->actingAs($stationUser)->post(route('sdm-memos.store-and-submit'), [
+            'service_type' => SdmType::Cfs->value, 'contractor_id' => $contractor->id,
+            'incident_date' => '2026-12-08', 'incident_time' => '10:00',
+            'staff_name' => 'Contract Employee', 'employee_number' => 'EMP-CONTRACT',
+            'station_manager_employee_number' => $stationManager->employee_number,
+            'outsourced_staff_acknowledged' => '1', 'deficiencies' => [DeficiencyType::DressCode->value],
+        ]);
+
+        if ($hasMappedContract) {
+            $response->assertSessionHasNoErrors()->assertRedirect();
+            $this->assertSame($second->id, ServiceDeficiencyMemo::query()->sole()->service_contract_id);
+        } else {
+            $response->assertSessionHasErrors(['contractor_id' => 'More than one active contract matches these details. Ask an administrator to correct the contract dates.']);
+            $this->assertDatabaseCount('service_deficiency_memos', 0);
+            $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.submitted']);
+        }
+    }
+
     public function test_overlapping_published_contract_versions_are_rejected(): void
     {
         $administrator = $this->user(UserRole::Administrator);
@@ -652,8 +727,8 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertDontSee('Memo CMC Staff')
             ->assertSee("x-data='memoAssessment([\"{$clause->id}\"])'", false)
             ->assertSee('Penalties matching the recorded deficiencies are pre-selected. You may add or remove clauses before forwarding.')
-            ->assertSee("x-show=\"showAllClauses || selectedClauses.includes('{$clause->id}')\"", false)
-            ->assertSee("x-show=\"showAllClauses || selectedClauses.includes('{$addedClause->id}')\"", false)
+            ->assertSee("x-show=\"selectedClauses.includes('{$clause->id}')\"", false)
+            ->assertSee("x-show=\"selectedClauses.includes('{$addedClause->id}')\"", false)
             ->assertSee('x-show="! showAllClauses"', false)
             ->assertSee('@click="showAllClauses = true"', false)
             ->assertSee('Add more deficiency')
@@ -1520,8 +1595,8 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertSee('Verify and forward')
             ->assertSee("x-data='memoAssessment([\"{$clause->id}\"])'", false)
             ->assertSee('x-model="proposedTotal"', false)
-            ->assertSee("x-show=\"showAllClauses || selectedClauses.includes('{$clause->id}')\"", false)
-            ->assertSee("x-show=\"showAllClauses || selectedClauses.includes('{$additionalClause->id}')\"", false)
+            ->assertSee("x-show=\"selectedClauses.includes('{$clause->id}')\"", false)
+            ->assertSee("x-show=\"selectedClauses.includes('{$additionalClause->id}')\"", false)
             ->assertSee('Add more deficiencies')
             ->assertSee('name="proposed_total" type="number" min="0" step="1" value="100"', false)
             ->assertSee('name="negative_points" type="number" min="0" value="3"', false)

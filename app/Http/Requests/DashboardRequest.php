@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\MemoStatus;
 use App\Enums\SdmType;
+use App\Enums\StationManagerDashboardStatus;
 use App\Enums\UserRole;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
@@ -31,7 +32,9 @@ class DashboardRequest extends FormRequest
                     MemoStatus::AwaitingStationManager->value,
                     MemoStatus::LineReview->value,
                 ])
-                : Rule::enum(MemoStatus::class)],
+                : Rule::enum($this->user()?->hasRole(UserRole::StationManager->value)
+                    ? StationManagerDashboardStatus::class
+                    : MemoStatus::class)],
             'aging' => ['nullable', Rule::in(['0_2', '3_7', '8_15', 'over_15'])],
         ];
     }
@@ -101,6 +104,11 @@ class DashboardRequest extends FormRequest
     public function status(): ?MemoStatus
     {
         return MemoStatus::tryFrom($this->string('status')->toString());
+    }
+
+    public function stationManagerStatus(): ?StationManagerDashboardStatus
+    {
+        return StationManagerDashboardStatus::tryFrom($this->string('status')->toString());
     }
 
     public function aging(): ?string

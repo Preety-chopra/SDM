@@ -73,6 +73,10 @@ interface ServiceDeficiencyMemoRepositoryInterface
 
     public function findForUpdate(int $id): ServiceDeficiencyMemo;
 
+    public function appendDeficiency(ServiceDeficiencyMemo $memo, array $details): void;
+
+    public function attachDeficiencyEvidence(ServiceDeficiencyMemo $memo, array $attributes): void;
+
     /** @return Collection<int, AuditLog> */
     public function deficiencyEditsAfterAssessment(ServiceDeficiencyMemo $memo, MemoAssessment $assessment): Collection;
 

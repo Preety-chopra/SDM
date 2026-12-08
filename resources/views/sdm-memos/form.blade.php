@@ -62,6 +62,7 @@
                 data-staff-identifier="{{ old('employee_number', $memo?->employee_number) }}"
                 data-staff-name="{{ old('staff_name', $memo?->staff_name) }}"
                 data-station-id="{{ old('station_id', $memo?->station_id ?? $station?->id) }}"
+                data-station-name="{{ $station?->name }}"
                 data-contractors="{{ $contractors->map->only(['id', 'name'])->values()->toJson() }}"
                 data-contractor-contracts="{{ $contractorContracts->toJson() }}"
                 data-incident-date="{{ old('incident_date', $memo?->incident_date?->toDateString() ?? now('Asia/Kolkata')->toDateString()) }}">
@@ -91,7 +92,7 @@
                                 <select id="station_id" name="station_id" x-model="stationId" @change="syncContractor()" class="{{ $inputClass }}" required>
                                     <option value="">Select inspected station</option>
                                     @foreach($issuanceStations as $issuanceStation)
-                                        <option value="{{ $issuanceStation->id }}">{{ $issuanceStation->code }} · {{ $issuanceStation->name }} ({{ $issuanceStation->operationalLineName() }})</option>
+                                        <option value="{{ $issuanceStation->id }}" data-station-name="{{ $issuanceStation->name }}">{{ $issuanceStation->code }} · {{ $issuanceStation->name }} ({{ $issuanceStation->operationalLineName() }})</option>
                                     @endforeach
                                 </select>
                                 <x-input-error :messages="$errors->get('station_id')" class="mt-2"/>
@@ -451,7 +452,7 @@
                     @endif
                 </div>
 
-                <x-sdm-confirmation-preview />
+                <x-sdm-confirmation-preview warn-unmapped-contractor />
             
             </form>
             @if($memo)

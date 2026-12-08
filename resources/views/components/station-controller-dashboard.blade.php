@@ -36,9 +36,6 @@
                     <span aria-hidden="true">+</span> Create New SDM
                 </a>
             @endcan
-            <a href="{{ route('sdm-memos.index', array_filter(['service_type' => $filters['service_type'], 'status' => $filters['status']])) }}" class="inline-flex min-h-10 items-center justify-center rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-bold text-gray-700 shadow-sm transition hover:border-emerald-300 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:border-emerald-700 dark:hover:text-emerald-300 dark:focus:ring-offset-gray-900">
-                View All SDMs
-            </a>
         </div>
     </div>
 
@@ -169,7 +166,6 @@
                 <h2 class="text-lg font-black text-gray-950 dark:text-white">Recent SDMs</h2>
                 {{-- <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Up to 10 records matching the selected filters.</p> --}}
             </div>
-            <a href="{{ route('sdm-memos.index', array_filter(['service_type' => $filters['service_type'], 'status' => $filters['status']])) }}" class="text-sm font-bold text-emerald-700 hover:underline dark:text-emerald-400">View all SDMs →</a>
         </div>
 
         <div class="overflow-x-auto">

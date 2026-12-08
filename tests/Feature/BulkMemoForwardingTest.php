@@ -189,6 +189,32 @@ class BulkMemoForwardingTest extends TestCase
         $this->get($pending)->assertOk()->assertSee($other->serial_number)->assertDontSee($memo->serial_number);
     }
 
+    public function test_am_cmc_can_bulk_forward_resubmitted_line_sdms(): void
+    {
+        $amCmc = $this->user(UserRole::ManagerOperations);
+        $smCmc = $this->user(UserRole::CmcTeamLead);
+        $memo = $this->memoAtAmStage('RECEIVED-RESUBMITTED', $amCmc, WorkflowStepType::AmCmcToScrutiny, $smCmc);
+        $this->step($memo, $amCmc, WorkflowStepType::AmCmcToScrutiny, 1)
+            ->update(['decision' => 'returned', 'acted_by' => $amCmc->id, 'acted_at' => now()]);
+        $category = ['category' => 'received_from_lines'];
+
+        $this->actingAs($amCmc)->post(route('sdm-memos.bulk-forward'), [
+            ...$category,
+            'destination' => WorkflowStepType::AmCmcToScrutiny->value,
+            'memo_ids' => [$memo->id],
+        ])->assertRedirect(route('sdm-memos.index', $category))->assertSessionHasNoErrors();
+
+        $current = $memo->fresh()->currentWorkflowStep;
+        $this->assertSame(WorkflowStepType::CmcAssignment, $current->stage);
+        $this->assertSame($smCmc->id, $current->assigned_to);
+        $this->assertDatabaseHas('audit_logs', [
+            'auditable_type' => ServiceDeficiencyMemo::class,
+            'auditable_id' => $memo->id,
+            'event' => 'memo.workflow.forward',
+            'actor_id' => $amCmc->id,
+        ]);
+    }
+
     public function test_bulk_forwarding_line_receipts_rejects_memos_outside_the_pending_tab(): void
     {
         $amCmc = $this->user(UserRole::ManagerOperations);

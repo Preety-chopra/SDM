@@ -479,6 +479,8 @@ class CmcTeamLeadMemoTableTest extends TestCase
         $this->get(route('sdm-memos.show', $memo))->assertOk()->assertSee($remarks);
         $this->post($workflowUrl, ['action' => 'assign', 'cmc_staff_id' => $cmcStaff->id])->assertSessionHasNoErrors();
 
+        $this->actingAs($cmcStaff)->get(route('sdm-memos.index', ['category' => 'pending']))
+            ->assertOk()->assertSee($memo->serial_number);
         $this->actingAs($cmcStaff)->post($workflowUrl, [
             'action' => 'forward',
             'items' => [['contract_penalty_clause_id' => $contract->penaltyClauses()->firstOrFail()->id, 'proposed_amount' => 100]],
@@ -490,6 +492,13 @@ class CmcTeamLeadMemoTableTest extends TestCase
         $memo->refresh();
         $this->assertSame(WorkflowStepType::CmcVerification, $memo->currentWorkflowStep->stage);
         $this->assertSame($cmcSm->id, $memo->currentWorkflowStep->assigned_to);
+        $verificationQueue = route('sdm-memos.index', ['category' => 'processed_by_cmc_staff']);
+        $this->actingAs($cmcSm)->get($verificationQueue)->assertOk()->assertSee($memo->serial_number);
+        $this->post($workflowUrl, ['action' => 'forward'])->assertSessionHasNoErrors();
+        $this->get($verificationQueue)->assertOk()->assertDontSee($memo->serial_number);
+        $this->actingAs($memo->fresh()->currentWorkflowStep->assignee)
+            ->get(route('sdm-memos.index', ['category' => 'processed_by_cmc']))
+            ->assertOk()->assertSee($memo->serial_number);
     }
 
     public function test_cmc_staff_reverts_to_the_cmc_sm_who_reassigned_the_sdm(): void

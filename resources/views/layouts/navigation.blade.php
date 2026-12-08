@@ -178,7 +178,7 @@
 
 <header data-account-header class="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-gray-200 bg-white/95 px-4 shadow-sm backdrop-blur sm:px-6 dark:border-gray-700 dark:bg-gray-800/95">
     @if ($showSidebar)
-        <button type="button" @click="mobileOpen = true" class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 md:hidden dark:text-gray-300 dark:hover:bg-gray-700">
+        <button type="button" @click="mobileOpen = true" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 md:hidden dark:text-gray-300 dark:hover:bg-gray-700">
             <span class="sr-only">Open sidebar</span>
             <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
@@ -188,6 +188,10 @@
             <span class="hidden truncate text-sm font-black tracking-tight text-gray-950 sm:block dark:text-white">SDM Workspace</span>
         </a>
     @endif
+
+    @isset($topbarHeading)
+        <div class="min-w-0 flex-1">{{ $topbarHeading }}</div>
+    @endisset
 
     @if ($isStationController)
         <nav data-station-controller-navigation aria-label="Station Controller navigation" class="min-w-0 flex-1 overflow-x-auto">

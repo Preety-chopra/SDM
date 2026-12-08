@@ -7,7 +7,8 @@ function assessment({ selected = ['11'], amounts = { 11: '100', 12: '250', 13: '
     const watchers = {};
     form.$watch = (name, callback) => { watchers[name] = callback; };
     form.$el = {
-        querySelectorAll: () => Object.entries(amounts).map(([id, value]) => ({ dataset: { clauseAmount: id }, value })),
+        querySelectorAll: (selector) => selector === '[data-clause-amount]'
+            ? Object.entries(amounts).map(([id, value]) => ({ dataset: { clauseAmount: id }, value })) : [],
         querySelector: () => total === null ? null : { value: total },
     };
     form.init();
@@ -90,4 +91,108 @@ test('line review works without a total input', () => {
     watchers.selectedClauses();
 
     assert.equal(form.proposedTotal, 350);
+});
+
+test('choosing a deficiency closes the list, adds its clause once and updates the proposal', () => {
+    const { form } = assessment();
+    form.deficiencyOptions = [
+        { value: 'overcharging', clause_id: '12', points: 10 },
+        { value: 'undervalued_tickets', clause_id: '12', points: 10 },
+    ];
+    form.clauses = { 12: { amount: 250 } };
+    form.baseNegativePoints = 3;
+    form.showAllClauses = true;
+
+    form.addDeficiency('overcharging');
+    form.addDeficiency('undervalued_tickets');
+
+    assert.equal(form.showAllClauses, false);
+    assert.deepEqual(form.selectedClauses, ['11', '12']);
+    assert.equal(form.proposedTotal, 350);
+    assert.equal(form.negativePoints, 10);
+    assert.equal(form.additionalDeficiencies.overcharging.type, 'overcharging');
+});
+
+test('removing an added deficiency restores points and removes only its newly added clause', () => {
+    const { form } = assessment();
+    form.deficiencyOptions = [{ value: 'overcharging', clause_id: '12', points: 10 }];
+    form.clauses = { 12: { amount: 250 } };
+    form.baseNegativePoints = 3;
+    form.addDeficiency('overcharging');
+
+    form.removeDeficiency('overcharging');
+
+    assert.deepEqual(form.selectedClauses, ['11']);
+    assert.equal(form.proposedTotal, 100);
+    assert.equal(form.negativePoints, 3);
+});
+
+test('cash details recalculate points and contractual amount including hidden cash', () => {
+    const { form } = assessment();
+    form.deficiencyOptions = [{ value: 'cash_check', clause_id: '12', points: null }];
+    form.clauses = { 12: { amount: 0, cash_amounts: [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1200] } };
+    form.addDeficiency('cash_check');
+    form.additionalDeficiencies.cash_check.amount = 100;
+    form.updateDeficiency('cash_check');
+
+    assert.equal(form.proposedTotal, 1300);
+    assert.equal(form.negativePoints, 5);
+
+    form.additionalDeficiencies.cash_check.hidden_cash_amount = 1;
+    form.updateDeficiency('cash_check');
+
+    assert.equal(form.negativePoints, 10);
+});
+
+test('late reporting inputs recalculate the penalty across midnight', () => {
+    const { form } = assessment();
+    form.deficiencyOptions = [{ value: 'late_reporting', clause_id: '12', points: 0 }];
+    form.clauses = { 12: { amount: 500, maximum: 500 } };
+    form.addDeficiency('late_reporting');
+    Object.assign(form.additionalDeficiencies.late_reporting, { booked_shift_from: '22:00', actual_reporting_time: '00:30' });
+
+    form.updateDeficiency('late_reporting');
+
+    assert.equal(form.clauseAmounts['12'], 500);
+    assert.equal(form.proposedTotal, 600);
+});
+
+test('restoring an existing deficiency selects its clause without adding a duplicate record', () => {
+    const { form } = assessment({ selected: [], total: '' });
+    form.deficiencyOptions = [{ value: 'dress_code_or_instructions', clause_id: '11', points: 0, recorded: true }];
+    form.clauses = { 11: { amount: 200 } };
+
+    form.addDeficiency('dress_code_or_instructions');
+
+    assert.deepEqual(form.selectedClauses, ['11']);
+    assert.deepEqual(form.additionalDeficiencies, {});
+    assert.equal(form.proposedTotal, 200);
+});
+
+test('shared clauses remain selected until the last added deficiency is removed', () => {
+    const { form } = assessment();
+    form.deficiencyOptions = [{ value: 'late_reporting', clause_id: '12', points: 0 }, { value: 'leaving_duty', clause_id: '12', points: 0 }];
+    form.clauses = { 12: { amount: 500 } };
+    form.addDeficiency('late_reporting');
+    form.addDeficiency('leaving_duty');
+
+    form.removeDeficiency('late_reporting');
+
+    assert.deepEqual(form.selectedClauses, ['11', '12']);
+    assert.equal(form.proposedTotal, 600);
+});
+
+test('worker-day and loss-cost inputs recalculate their selected contractual penalties', () => {
+    const { form } = assessment({ selected: ['11', '12'], total: '' });
+    form.clauses = {
+        11: { calculation_type: 'per_day_per_worker', base_amount: 1000, inputs: { workers: 2 } },
+        12: { calculation_type: 'fixed_plus_cost', base_amount: 5000 },
+    };
+
+    form.updateCalculation('11', 'days', 3);
+    form.updateCalculation('12', 'additional_cost', 1500);
+
+    assert.equal(form.clauseAmounts['11'], 6000);
+    assert.equal(form.clauseAmounts['12'], 6500);
+    assert.equal(form.proposedTotal, 12500);
 });

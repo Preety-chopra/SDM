@@ -2,13 +2,13 @@
 
 namespace App\Http\Requests;
 
+use App\Contracts\Repositories\ServiceContractRepositoryInterface;
 use App\Enums\DeficiencyType;
 use App\Enums\MemoStatus;
 use App\Enums\SdmType;
 use App\Enums\UserPermission;
 use App\Enums\UserRole;
 use App\Models\Contractor;
-use App\Models\ServiceContract;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
@@ -212,17 +212,13 @@ abstract class MemoRequest extends FormRequest
             }
 
             if ($this->requiresContractWorkflow()
-                && ! $validator->errors()->hasAny(['contractor_id', 'service_type', 'incident_date'])) {
-                $incidentDate = $this->date('incident_date');
-                $stationId = $this->integer('station_id');
-                $matchingContracts = ServiceContract::query()
-                    ->where('status', 'published')
-                    ->where('contractor_id', $this->integer('contractor_id'))
-                    ->where('service_type', $this->string('service_type')->toString())
-                    ->coversStations([$stationId])
-                    ->whereDate('effective_from', '<=', $incidentDate)
-                    ->whereDate('effective_to', '>=', $incidentDate)
-                    ->count();
+                && ! $validator->errors()->hasAny(['contractor_id', 'service_type', 'incident_date', 'station_id'])) {
+                $matchingContracts = app(ServiceContractRepositoryInterface::class)->matchingForMemo(
+                    $this->integer('contractor_id'),
+                    SdmType::from($this->string('service_type')->toString()),
+                    $this->string('incident_date')->toString(),
+                    $this->integer('station_id'),
+                )->count();
 
                 if ($matchingContracts === 0) {
                     $validator->errors()->add('contractor_id', 'No active published contract matches this contractor, service type, and incident date.');

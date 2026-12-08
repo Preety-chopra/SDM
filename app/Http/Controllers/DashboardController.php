@@ -82,7 +82,7 @@ class DashboardController extends Controller
                     $request->dateFrom(),
                     $request->dateTo(),
                     $request->serviceType(),
-                    $request->status(),
+                    $request->stationManagerStatus(),
                     $request->validated('serial_number'),
                 )
                 : null,

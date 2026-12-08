@@ -14,6 +14,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class WorkflowRoleDashboardTest extends TestCase
@@ -37,6 +38,22 @@ class WorkflowRoleDashboardTest extends TestCase
         Carbon::setTestNow();
 
         parent::tearDown();
+    }
+
+    #[TestWith([UserRole::ManagerOperations])]
+    #[TestWith([UserRole::CmcTeamLead])]
+    #[TestWith([UserRole::CmcStaff])]
+    #[TestWith([UserRole::DeputyGeneralManager])]
+    #[TestWith([UserRole::DgmAft])]
+    public function test_dashboards_hide_recent_assigned_sdms_and_keep_workflow_charts(UserRole $role): void
+    {
+        $this->actingAs($this->user($role))->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Recent assigned SDMs')
+            ->assertDontSee('recent-workflow-sdms', false)
+            ->assertSee('Current workflow status')
+            ->assertSee('x-ref="workflowRoleStatuses"', false)
+            ->assertSee('Select an SDM below to open its full details.');
     }
 
     public function test_am_cmc_dashboard_contains_only_sdms_routed_to_that_user(): void
@@ -69,11 +86,9 @@ class WorkflowRoleDashboardTest extends TestCase
             ->assertSee('Select a bar to view its SDMs.')
             ->assertSee('chartMemosUrl', false)
             ->assertSee('Select an SDM below to open its full details.')
-            ->assertSeeInOrder(['SDM Serial Number', 'data-sdm-serial-search', '>Line</th>', '>Station</th>', '>Proposed Action</th>', '>Status</th>'], false)
-            ->assertSeeInOrder(['>L-1E</td>', '>Central Station</td>'], false)
+            ->assertSeeInOrder(['SDM Serial Number', '>Line</th>', '>Station</th>', '>Proposed Action</th>', '>Status</th>'], false)
             ->assertDontSee('OTHER-AM-CMC')
-            ->assertSee($pending->serial_number)
-            ->assertSee($completed->serial_number);
+            ->assertViewHas('workflowRoleDashboard', fn (array $dashboard): bool => $dashboard['recent_sdms']->modelKeys() === [$completed->id, $pending->id]);
     }
 
     public function test_am_cmc_and_downstream_dashboards_do_not_display_draft_status(): void
@@ -119,8 +134,7 @@ class WorkflowRoleDashboardTest extends TestCase
                 && $dashboard['completed_count'] === 1)
             ->assertSee('CMC Staff Dashboard')
             ->assertDontSee('OTHER-CMC')
-            ->assertSee($pending->serial_number)
-            ->assertSee($lifecycle->serial_number);
+            ->assertViewHas('workflowRoleDashboard', fn (array $dashboard): bool => $dashboard['recent_sdms']->modelKeys() === [$lifecycle->id, $pending->id]);
     }
 
     public function test_cmc_sm_dashboard_contains_only_sdms_routed_to_that_user(): void
@@ -148,8 +162,7 @@ class WorkflowRoleDashboardTest extends TestCase
             ->assertSee('Select a bar to view its SDMs.')
             ->assertSee('chartMemosUrl', false)
             ->assertDontSee('OTHER-CMC-SM')
-            ->assertSee($pending->serial_number)
-            ->assertSee($assigned->serial_number);
+            ->assertViewHas('workflowRoleDashboard', fn (array $dashboard): bool => $dashboard['recent_sdms']->modelKeys() === [$assigned->id, $pending->id]);
     }
 
     public function test_cmc_sm_can_load_only_their_sdms_for_a_selected_status_bar(): void
@@ -201,8 +214,7 @@ class WorkflowRoleDashboardTest extends TestCase
                 && $dashboard['completed_count'] === 1)
             ->assertSee('DGM/CMC Dashboard')
             ->assertDontSee('OTHER-DGM')
-            ->assertSee($pending->serial_number)
-            ->assertSee($approved->serial_number);
+            ->assertViewHas('workflowRoleDashboard', fn (array $dashboard): bool => $dashboard['recent_sdms']->modelKeys() === [$approved->id, $pending->id]);
     }
 
     public function test_workflow_user_can_load_only_their_sdms_for_a_selected_status_bar(): void

@@ -34,4 +34,6 @@ interface ServiceContractRepositoryInterface
     public function contractorServiceTypes(): Collection;
 
     public function activeFor(?SdmType $type, ?int $contractorId = null, ?int $stationId = null): Collection;
+
+    public function matchingForMemo(int $contractorId, SdmType $type, string $incidentDate, int $stationId, bool $lock = false): Collection;
 }

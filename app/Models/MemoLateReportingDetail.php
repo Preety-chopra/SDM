@@ -13,6 +13,9 @@ class MemoLateReportingDetail extends Model
     {
         $bookedMinutes = $this->minutesSinceMidnight($this->booked_shift_from);
         $actualMinutes = $this->minutesSinceMidnight($this->actual_reporting_time);
+        if ($bookedMinutes > $this->minutesSinceMidnight($this->booked_shift_to) && $actualMinutes < $bookedMinutes) {
+            $actualMinutes += 24 * 60;
+        }
 
         return max(0, $actualMinutes - $bookedMinutes);
     }

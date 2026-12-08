@@ -17,6 +17,18 @@ final class MemoTimelineService
     /** @return Collection<int, MemoWorkflowStep> */
     public function visibleSteps(ServiceDeficiencyMemo $memo, User $viewer): Collection
     {
+        return $this->visibleStepsBySequence($memo, $viewer)->sortBy(
+            fn (MemoWorkflowStep $step): array => [
+                $step->acted_at === null,
+                $step->acted_at?->getTimestamp() ?? 0,
+                $step->sequence,
+            ],
+        )->values();
+    }
+
+    /** @return Collection<int, MemoWorkflowStep> */
+    private function visibleStepsBySequence(ServiceDeficiencyMemo $memo, User $viewer): Collection
+    {
         // The creator's automatic SM sign-off is already represented by "SDM created".
         $steps = $memo->workflowSteps->sortBy('sequence')->reject(
             fn (MemoWorkflowStep $step): bool => $step->sequence === 1

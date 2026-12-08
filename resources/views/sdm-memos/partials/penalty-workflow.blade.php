@@ -25,7 +25,7 @@
         fn ($assessment) => $assessment->source_stage === \App\Enums\WorkflowStepType::CmcAssessment->value
             && $assessment->negative_points !== null,
     );
-    $negativePointsPrefill = $previousCmcAssessment?->negative_points ?? $cmcNegativePointsPrefill;
+    $negativePointsPrefill = $latestAssessment?->negative_points ?? $previousCmcAssessment?->negative_points ?? $cmcNegativePointsPrefill;
     $inputClass = 'mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100';
     $remarksLabel = match ($currentStep?->stage) {
         \App\Enums\WorkflowStepType::DgmApproval => 'Remarks (mandatory when returning or cancelling)',
@@ -177,7 +177,6 @@
         <div class="flex items-start justify-between gap-4 border-b border-gray-200 px-6 py-4 dark:border-gray-700">
             <div>
                 <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Case timeline</h3>
-                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Approval levels available to you</p>
             </div>
             <button
                 type="button"
@@ -213,10 +212,10 @@
                 </li>
             </ol>
 
-            @foreach($timelineSteps->groupBy('round') as $round => $roundSteps)
+            @foreach($timelineSteps->chunkWhile(fn ($step, $key, $chunk) => $step->round === $chunk->last()->round) as $roundSteps)
                 <div>
-                    @if(!$loop->first)
-                        <div class="mb-3 flex items-center gap-2"><span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span><h4 class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Reassessment cycle {{ $loop->iteration - 1 }}</h4><span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span></div>
+                    @if($roundSteps->first()->round > 1)
+                        <div class="mb-3 flex items-center gap-2"><span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span><h4 class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Reassessment cycle {{ $roundSteps->first()->round - 1 }}</h4><span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span></div>
                     @endif
                     <ol class="flex flex-col gap-2 border-l-2 border-gray-200 pl-3 dark:border-gray-700">
                         @foreach($roundSteps as $step)
@@ -290,7 +289,13 @@
 
 
 @can('act', $memo)
-    <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 dark:border-emerald-900 dark:bg-emerald-950/40" @if($assessmentStage) x-data='memoAssessment(@json($selectedClauseIds))' @endif>
+    <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 dark:border-emerald-900 dark:bg-emerald-950/40" @if($assessmentStage) x-data='memoAssessment(@json($selectedClauseIds))'
+        data-deficiency-options="{{ json_encode($assessmentDeficiencyOptions) }}"
+        data-assessment-clauses="{{ json_encode($assessmentClauseOptions) }}"
+        data-additional-deficiencies="{{ json_encode(old('additional_deficiencies', (object) [])) }}"
+        data-negative-points="{{ max($negativePointsPrefill ?? 0, $assessmentNegativePoints ?? 0) }}"
+        data-current-negative-points="{{ old('negative_points', $negativePointsPrefill ?? $assessmentNegativePoints ?? 0) }}"
+    @endif>
         <h3 class="font-semibold text-emerald-950 dark:text-emerald-100">Action required: {{ $currentStep->stage->label() }}</h3>
         <form
             method="POST"
@@ -322,6 +327,29 @@
                         <p class="text-sm text-emerald-800 dark:text-emerald-200">Penalties matching the recorded deficiencies are pre-selected. You may add or remove clauses before forwarding.</p>
                     @endif
                     @include('sdm-memos.partials.assessment-clauses', ['addClausesLabel' => $cmcStage ? 'Add more deficiencies' : 'Add more deficiency'])
+                    @if($lineReviewStage)
+                        {{-- <dl class="grid gap-3 sm:grid-cols-2" aria-live="polite">
+                            <div><dt class="text-sm font-semibold">Total proposed amount</dt><dd>₹<span x-text="proposedTotal"></span></dd></div>
+                            <div><dt class="text-sm font-semibold">Negative points for this SDM</dt><dd x-text="negativePoints"></dd></div>
+                        </dl>
+                        <input type="hidden" name="negative_points" x-model="negativePoints"> --}}
+                        <dl class="grid gap-3 sm:grid-cols-2" aria-live="polite">
+                            <div class="rounded-xl border border-l-4 border-indigo-200 border-l-indigo-600 bg-white px-4 py-3 shadow-sm dark:border-indigo-900 dark:border-l-indigo-400 dark:bg-gray-900">
+                                <dt class="text-sm font-semibold text-indigo-800 dark:text-indigo-200">Total proposed amount</dt>
+                                <dd class="mt-1 text-3xl font-bold tabular-nums text-indigo-950 dark:text-indigo-100">
+                                    ₹<span x-text="proposedTotal"></span>
+                                </dd>
+                            </div>
+
+                            <div class="rounded-xl border border-l-4 border-amber-200 border-l-amber-500 bg-amber-50 px-4 py-3 shadow-sm dark:border-amber-900 dark:border-l-amber-400 dark:bg-amber-950">
+                                <dt class="text-sm font-semibold text-amber-800 dark:text-amber-200">Negative points for this SDM</dt>
+                                <dd class="mt-1 text-3xl font-bold tabular-nums text-amber-950 dark:text-amber-100" x-text="negativePoints"></dd>
+                            </div>
+                        </dl>
+
+                        <input type="hidden" name="negative_points" x-model="negativePoints">
+
+                    @endif
                     @if($staffAssessmentTotals !== null)
                         <dl aria-label="Employee history before this SDM" class="grid gap-3 sm:grid-cols-2">
                             <div class="rounded-xl border border-l-4 border-indigo-200 border-l-indigo-600 bg-white px-4 py-3 shadow-sm dark:border-indigo-900 dark:border-l-indigo-400 dark:bg-gray-900">
@@ -343,7 +371,7 @@
                         <input name="proposed_total" type="number" min="0" step="1" value="{{ old('proposed_total', $wholeAmountInput($latestAssessment?->proposed_total)) }}" x-model="proposedTotal" class="{{ $inputClass }}" required>
                         <x-input-error :messages="$errors->get('proposed_total')" class="mt-2"/>
                     </div>
-                    <div><x-input-label value="Negative points" required/><input name="negative_points" type="number" min="0" value="{{ old('negative_points', $negativePointsPrefill) }}" class="{{ $inputClass }}" required></div>
+                    <div><x-input-label value="Negative points" required/><input name="negative_points" type="number" min="0" value="{{ old('negative_points', $negativePointsPrefill) }}" x-model="negativePoints" class="{{ $inputClass }}" required></div>
                     <div>
                         <x-input-label for="staff_action_label" value="Staff action"/>
                         <input id="staff_action_label" name="staff_action_label" value="{{ $proposedStaffAction->label() }}" class="{{ $inputClass }}" readonly aria-describedby="staff-action-help">

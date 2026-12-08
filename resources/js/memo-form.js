@@ -16,6 +16,7 @@ export function createMemoForm() {
         contractorIdsByServiceType: null,
         contractorContracts: [],
         stationId: '',
+        stationName: '',
         incidentDate: '',
         restoredContractorId: '',
         contractorManuallySelected: false,
@@ -35,6 +36,7 @@ export function createMemoForm() {
             this.contractorIdsByServiceType = JSON.parse(this.$el.dataset.contractorIdsByServiceType || 'null');
             this.contractorContracts = JSON.parse(this.$el.dataset.contractorContracts || '[]');
             this.stationId = this.$el.dataset.stationId || '';
+            this.stationName = this.$el.dataset.stationName || '';
             this.incidentDate = this.$el.dataset.incidentDate || '';
             if (!this.contractorId) {
                 this.syncContractor();
@@ -91,6 +93,19 @@ export function createMemoForm() {
                     && contract.effective_from <= this.incidentDate
                     && contract.effective_to >= this.incidentDate)
                 .map((contract) => String(contract.contractor_id)))];
+        },
+        get contractorMappingWarning() {
+            if (!this.contractorId || !this.stationId || this.matchingContractorIds.includes(String(this.contractorId))) {
+                return '';
+            }
+
+            const contractor = this.contractors.find((item) => String(item.id) === String(this.contractorId));
+            const stationName = this.$el?.querySelector?.('[name="station_id"]')?.selectedOptions?.[0]?.dataset.stationName
+                || this.stationName;
+
+            return contractor && stationName
+                ? `The contractor - ${contractor.name} is not mapped with the station - ${stationName}. Are you sure you want to proceed?`
+                : '';
         },
         get availableContractors() {
             const ids = this.contractorIdsByServiceType === null

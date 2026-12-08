@@ -7,6 +7,7 @@ use App\Enums\AmCmcMemoCategory;
 use App\Enums\AmCmcReceivedSdmTab;
 use App\Enums\CmcTeamLeadMemoCategory;
 use App\Enums\CmcVerificationSdmTab;
+use App\Enums\DeficiencyType;
 use App\Enums\MemoStatus;
 use App\Enums\StaffAction;
 use App\Enums\StationControllerMemoStatus;
@@ -18,13 +19,47 @@ use App\Models\MemoAssessment;
 use App\Models\MemoWorkflowStep;
 use App\Models\SdmSerialSequence;
 use App\Models\ServiceDeficiencyMemo;
+use App\Models\Station;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepositoryInterface
 {
+    public function appendDeficiency(ServiceDeficiencyMemo $memo, array $details): void
+    {
+        $type = DeficiencyType::from($details['type']);
+        $deficiency = $memo->deficiencies()->create([
+            'type' => $type, 'remarks' => $details['remarks'] ?? null,
+            'overcharge_amount' => $type === DeficiencyType::Overcharging ? $details['overcharge_amount'] : null,
+            'shortfall_count' => $type === DeficiencyType::ShortDeployment ? $details['shortfall_count'] : null,
+        ]);
+        if ($type === DeficiencyType::LateReporting) {
+            $deficiency->lateReporting()->create(collect($details)->only(['booked_shift_from', 'booked_shift_to', 'actual_reporting_time'])->all());
+        }
+        if ($type === DeficiencyType::PublicComplaint && filled($details['complaint_number'] ?? null)) {
+            $station = Station::query()->findOrFail($details['complaint_station_id']);
+            $memo->publicComplaint()->create([
+                'complaint_serial_number' => $details['complaint_number'], 'station_id' => $station->id, 'station_name' => $station->name,
+            ]);
+        }
+        if ($type === DeficiencyType::CashCheck) {
+            $cash = collect($details)->only(['tom_ccc_number', 'end_of_shift_receipt_number', 'hidden_cash_amount', 'remarks'])->all();
+            $cash['difference_amount'] = filled($details['amount'] ?? null)
+                ? (float) $details['amount'] * (($details['amount_type'] ?? null) === 'short' ? -1 : 1) : null;
+            $cash['checked_at'] = filled($details['check_date'] ?? null) && filled($details['check_time'] ?? null)
+                ? Carbon::createFromFormat('Y-m-d H:i', $details['check_date'].' '.$details['check_time']) : null;
+            $memo->cashCheck()->create($cash);
+        }
+    }
+
+    public function attachDeficiencyEvidence(ServiceDeficiencyMemo $memo, array $attributes): void
+    {
+        $memo->attachments()->create($attributes);
+    }
+
     public function deficiencyEditsAfterAssessment(ServiceDeficiencyMemo $memo, MemoAssessment $assessment): Collection
     {
         $assessmentAuditId = $memo->auditLogs()
@@ -473,10 +508,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                         ->where('current_stage', WorkflowStage::OperationsManager->value)
                         ->whereHas('approvals', fn (Builder $approval) => $approval
                             ->where('role', WorkflowStage::OperationsManager->value)
-                            ->where('decision', 'pending'))
-                        ->whereDoesntHave('auditLogs', fn (Builder $audit) => $audit
-                            ->where('event', 'memo.workflow.return')
-                            ->where('after_values->stage', WorkflowStage::OperationsManager->value));
+                            ->where('decision', 'pending'));
                 });
         });
     }
@@ -492,11 +524,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->whereDoesntHave('workflowSteps', fn (Builder $step) => $step->where('stage', WorkflowStepType::DgmAftReview->value))
             ->whereHas('currentWorkflowStep', fn (Builder $step) => $step
                 ->where('stage', $stage->value)
-                ->where('decision', 'pending'))
-            ->when($tab === AmCmcReceivedSdmTab::Pending, fn (Builder $query) => $query
-                ->whereDoesntHave('workflowSteps', fn (Builder $step) => $step
-                    ->whereIn('stage', [WorkflowStepType::AmCmcToScrutiny->value, WorkflowStepType::AmCmcToDgm->value])
-                    ->whereIn('decision', ['forwarded', 'returned'])));
+                ->where('decision', 'pending'));
     }
 
     public function pendingByStage(int $limit = 5, ?string $serialNumber = null): array

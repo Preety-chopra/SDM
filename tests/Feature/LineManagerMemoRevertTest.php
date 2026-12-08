@@ -109,9 +109,20 @@ class LineManagerMemoRevertTest extends TestCase
         $memo->refresh();
         $this->assertSame($version === 2 ? WorkflowStepType::AmCmcToScrutiny : WorkflowStage::OperationsManager,
             $version === 2 ? $memo->currentWorkflowStep->stage : $memo->current_stage);
+        $receivedQueue = route('sdm-memos.index', ['category' => 'received_from_lines']);
+        $receiver = $version === 2 ? $memo->currentWorkflowStep->assignee : $amCmc;
+        $this->actingAs($receiver)->get($receivedQueue)
+            ->assertOk()->assertSee($memo->serial_number);
         if ($version === 2) {
             $this->actingAs($memo->currentWorkflowStep->assignee)->post($url, ['action' => 'forward'])->assertSessionHasNoErrors();
             $this->assertSame(WorkflowStepType::CmcAssignment, $memo->fresh()->currentWorkflowStep->stage);
+            $this->get($receivedQueue)->assertOk()->assertDontSee($memo->serial_number);
+            $this->get(route('sdm-memos.index', ['category' => 'received_from_lines', 'received_tab' => 'processed']))
+                ->assertOk()->assertSee($memo->serial_number);
+            $this->actingAs($memo->fresh()->currentWorkflowStep->assignee)
+                ->get(route('sdm-memos.index', ['category' => 'pending_cmc_staff_assignment']))
+                ->assertOk()->assertSee($memo->serial_number);
+            $this->actingAs($amCmc);
             $this->post($url, ['action' => 'return_to_line', 'remarks' => $remarks])->assertForbidden();
         }
     }

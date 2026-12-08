@@ -1,4 +1,4 @@
-@props(['name' => 'sdm-action-confirmation', 'askForCancellationRemarks' => false])
+@props(['name' => 'sdm-action-confirmation', 'askForCancellationRemarks' => false, 'warnUnmappedContractor' => false])
 
 <x-modal :name="$name" max-width="lg" focusable>
     <section
@@ -19,6 +19,10 @@
                 <p id="sdm-confirmation-description" class="mt-1 text-sm text-gray-500 dark:text-gray-400">Check the details below before continuing.</p>
             </div>
         </div>
+
+        @if($warnUnmappedContractor)
+            <p x-cloak x-show="contractorMappingWarning" x-text="contractorMappingWarning" role="alert" class="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"></p>
+        @endif
 
         <dl class="mt-6 grid gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 dark:border-gray-700 dark:bg-gray-900/70">
             <template x-for="item in sdmPreview" :key="`${item.label}-${item.value}`">

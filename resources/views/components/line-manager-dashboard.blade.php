@@ -12,19 +12,7 @@
     ];
 @endphp
 
-<section aria-labelledby="line-manager-dashboard-heading" class="flex flex-col gap-6" x-data="lineManagerDashboardCharts(@js($chartConfig))">
-    <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-        <div>
-            {{-- <p class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">My line review portfolio</p> --}}
-            <h1 id="line-manager-dashboard-heading" class="mt-1 text-2xl font-black tracking-tight text-gray-950 dark:text-white sm:text-3xl">AM/Manager (Line) Dashboard</h1>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Track every SDM received for line review, including pending, forwarded, and cancelled cases.</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <a href="{{ route('sdm-memos.index') }}" class="inline-flex min-h-10 items-center justify-center rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-bold text-gray-700 shadow-sm transition hover:border-emerald-300 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:border-emerald-700 dark:hover:text-emerald-300 dark:focus:ring-offset-gray-900">View All SDMs</a>
-            <a href="{{ route('sdm-memos.index', ['category' => 'pending']) }}" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900">Open pending queue</a>
-        </div>
-    </div>
-
+<section aria-labelledby="dashboard-heading" class="flex flex-col gap-6" x-data="lineManagerDashboardCharts(@js($chartConfig))">
     <form method="GET" action="{{ route('dashboard') }}" class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5">
         @if(request()->filled('serial_number'))<input type="hidden" name="serial_number" value="{{ request('serial_number') }}">@endif
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_auto] xl:items-end">

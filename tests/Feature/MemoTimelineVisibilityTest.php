@@ -14,6 +14,7 @@ use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -336,6 +337,48 @@ class MemoTimelineVisibilityTest extends TestCase
             ->assertDontSee($restrictedRemarks)
             ->assertDontSee('data-timeline-state="returned"', false)
             ->assertDontSee('data-timeline-state="cancelled"', false);
+    }
+
+    #[TestWith([UserRole::Administrator])]
+    #[TestWith([UserRole::AssistantManager])]
+    public function test_case_timeline_orders_reassessment_actions_by_date_and_time_across_rounds(UserRole $viewerRole): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-07 08:00:00'));
+        [$memo, $sm] = $this->pendingMemo(2);
+        $events = [
+            [1, 1, WorkflowStepType::StationManager, 'forwarded', '2026-12-07 09:00:00', 'Original SM action'],
+            [2, 1, WorkflowStepType::LineReview, 'returned', '2026-12-07 09:01:00', 'AM Line returns to SM'],
+            [3, 1, WorkflowStepType::AmCmcToScrutiny, 'forwarded', '2026-12-07 09:05:00', 'CMC forwarding after reassessment'],
+            [4, 1, WorkflowStepType::CmcAssessment, 'forwarded', '2026-12-08 08:00:00', 'Later CMC staff scrutiny'],
+            [5, 2, WorkflowStepType::StationManager, 'forwarded', '2026-12-07 09:02:01', 'SM reassessment action'],
+            [6, 2, WorkflowStepType::LineReview, 'forwarded', '2026-12-07 09:02:02', 'AM Line reassessment action'],
+            [7, 2, WorkflowStepType::AmCmcToScrutiny, 'returned', '2026-12-07 09:04:00', 'CMC return action'],
+            [8, 3, WorkflowStepType::LineReview, 'pending', null, 'Current pending review'],
+            [9, 3, WorkflowStepType::CmcAssessment, 'pending', null, 'Future pending scrutiny'],
+        ];
+        foreach ($events as [$sequence, $round, $stage, $decision, $actedAt, $remarks]) {
+            $step = $memo->workflowSteps()->updateOrCreate(['sequence' => $sequence], [
+                'round' => $round, 'stage' => $stage->value, 'role' => $stage->role()->value,
+                'assigned_to' => $sm->id, 'assigned_name' => $sm->name,
+                'decision' => $decision, 'acted_at' => $actedAt, 'remarks' => $remarks,
+            ]);
+            if ($sequence === 8) {
+                $memo->update(['current_workflow_step_id' => $step->id]);
+            }
+        }
+
+        $response = $this->actingAs($this->user($viewerRole))->get(route('sdm-memos.show', $memo));
+
+        $response->assertOk()->assertSeeInOrder([
+            'Case timeline', 'SDM created', 'Original SM action', 'AM Line returns to SM',
+            'SM reassessment action', 'AM Line reassessment action', 'CMC return action',
+            'CMC forwarding after reassessment', 'Later CMC staff scrutiny', 'Current pending review',
+        ]);
+        if ($viewerRole === UserRole::Administrator) {
+            $response->assertSeeInOrder(['Current pending review', 'Future pending scrutiny']);
+        } else {
+            $response->assertDontSee('Future pending scrutiny');
+        }
     }
 
     /** @return array{ServiceDeficiencyMemo, User, User} */

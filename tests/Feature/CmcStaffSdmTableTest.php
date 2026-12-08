@@ -191,22 +191,26 @@ class CmcStaffSdmTableTest extends TestCase
         );
     }
 
-    public function test_cmc_staff_dashboard_shows_sdm_columns_in_recent_and_chart_tables(): void
+    public function test_cmc_staff_dashboard_keeps_sdm_columns_in_chart_table_without_recent_table(): void
     {
         $current = $this->memo('DASHBOARD-SDM');
         $current->deficiencies()->create(['type' => DeficiencyType::LateReporting]);
         $this->assessment($current, 1, 8, 'proposed', ['staff_action' => 'recall', 'proposed_total' => 2500]);
 
-        $response = $this->get(route('dashboard', $this->dashboardDates()))->assertOk();
+        $response = $this->get(route('dashboard', $this->dashboardDates()))->assertOk()
+            ->assertDontSee('Recent assigned SDMs');
 
         $xpath = $this->xpath($response);
         $recentTable = '//div[@aria-labelledby="recent-workflow-sdms"]/table';
-        $this->assertColumns($xpath, $recentTable);
+        $this->assertSame(0, $xpath->query($recentTable)->length);
         $this->assertColumns($xpath, '(//table[ancestor::*[@role="dialog"]])[1]');
-        $cells = $this->requiredCells($xpath, $recentTable, 'DASHBOARD-SDM');
-        $this->assertSame('DASHBOARD-SDM', $cells[0]);
-        $this->assertSame('09 Sep 2026 14:35', $cells[5]);
-        $this->assertSame(['₹2,500', '0', '8', 'Recall'], array_slice($cells, 6));
+        $this->getJson(route('dashboard.chart-sdms', $this->dashboardDates()))->assertOk()
+            ->assertJsonPath('memos.0.serial_number', 'DASHBOARD-SDM')
+            ->assertJsonPath('memos.0.incident_date', '09 Sep 2026 14:35')
+            ->assertJsonPath('memos.0.proposed_penalty_amount', '₹2,500')
+            ->assertJsonPath('memos.0.cumulative_negative_points', '0')
+            ->assertJsonPath('memos.0.proposed_negative_points', 8)
+            ->assertJsonPath('memos.0.proposed_action', 'Recall');
     }
 
     public function test_cmc_staff_chart_data_contains_the_line_proposal_and_prior_points_before_staff_assessment(): void
@@ -320,11 +324,9 @@ class CmcStaffSdmTableTest extends TestCase
         $this->actingAs($reviewer);
         $dashboard = $this->xpath($this->get(route('dashboard', $this->dashboardDates()))->assertOk());
         $recent = '//div[@aria-labelledby="recent-workflow-sdms"]/table';
-        $this->assertColumns($dashboard, $recent);
+        $this->assertSame(0, $dashboard->query($recent)->length);
         $this->assertColumns($dashboard, '(//table[ancestor::*[@role="dialog"]])[1]');
         $expectedProposal = ['₹1,000', '2.5', '5', 'Recall'];
-        $this->assertSame($expectedProposal, array_slice($this->requiredCells($dashboard, $recent, 'REVIEW-RECALL'), 6));
-        $this->assertHighlightedRow($dashboard, $memo, 'Recall');
         $this->getJson(route('dashboard.chart-sdms', $this->dashboardDates()))->assertOk()
             ->assertJsonPath('memos.0.serial_number', 'REVIEW-RECALL')
             ->assertJsonPath('memos.0.proposed_penalty_amount', '₹1,000')
@@ -410,7 +412,7 @@ class CmcStaffSdmTableTest extends TestCase
         $response = $this->get(route('sdm-memos.show', $memo))->assertOk();
         $xpath = $this->xpath($response);
         $history = '//section[h3[contains(., "Action required:")]]'
-            .'//button[normalize-space()="Add more deficiencies"]/following-sibling::*[1][self::dl]';
+            .'//dl[@aria-label="Employee history before this SDM"]';
 
         foreach (['Cumulative Negative Points' => $points, 'Previous final warnings' => $warnings] as $label => $value) {
             $this->assertSame($value, $xpath->evaluate("normalize-space($history//dt[normalize-space()='$label']/following-sibling::dd[1])"), $label);

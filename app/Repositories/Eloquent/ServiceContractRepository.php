@@ -150,4 +150,19 @@ final class ServiceContractRepository implements ServiceContractRepositoryInterf
             ->orderBy('contract_number')
             ->get();
     }
+
+    public function matchingForMemo(int $contractorId, SdmType $type, string $incidentDate, int $stationId, bool $lock = false): Collection
+    {
+        $query = ServiceContract::query()
+            ->where('status', 'published')
+            ->where('contractor_id', $contractorId)
+            ->where('service_type', $type->value)
+            ->whereDate('effective_from', '<=', $incidentDate)
+            ->whereDate('effective_to', '>=', $incidentDate)
+            ->when($lock, fn (Builder $query): Builder => $query->lockForUpdate());
+
+        $mapped = (clone $query)->coversStations([$stationId])->get();
+
+        return $mapped->isNotEmpty() ? $mapped : $query->get();
+    }
 }

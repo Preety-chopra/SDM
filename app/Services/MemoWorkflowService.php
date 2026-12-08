@@ -29,6 +29,7 @@ final class MemoWorkflowService
         private AuditService $audit,
         private ServiceDeficiencyMemoRepositoryInterface $memos,
         private UserRepositoryInterface $users,
+        private MemoDeficiencyService $deficiencies,
     ) {}
 
     /**
@@ -389,6 +390,11 @@ final class MemoWorkflowService
         $assessment = null;
         $assessmentAttachment = null;
         if ($action === 'forward' && in_array($step->stage, [WorkflowStepType::LineReview, WorkflowStepType::CmcAssessment], true)) {
+            $this->deficiencies->addFromAssessment($memo, $actor, $data, $storedPaths);
+            if (filled($data['additional_deficiencies'] ?? [])) {
+                $data['negative_points'] = max((int) ($data['negative_points'] ?? 0), (int) $this->assessments->negativePointsPrefill($memo));
+                $data['proposed_total'] = collect($data['items'])->sum('proposed_amount');
+            }
             $assessment = $this->assessments->create($memo, $actor, $step->stage, $step->round, $data);
 
             if ($step->stage === WorkflowStepType::CmcAssessment

@@ -1,12 +1,17 @@
-<x-app-layout title="Dashboard">
-    <x-slot name="header">
-        <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-                {{-- <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-400">SDM Workspace</p> --}}
-                <h1 class="mt-1 text-2xl font-bold tracking-tight text-gray-950 dark:text-white">Good to see you, {{ auth()->user()->name }}</h1>
-            </div>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Choose an action and get straight to work.</p>
-        </div>
+@php
+    $dashboardTitle = match (true) {
+        $isStationManager => 'Station Manager Dashboard',
+        $isLineManager => 'AM/Manager (Line) Dashboard',
+        $isWorkflowDashboardUser => $workflowRoleDashboard['title'],
+        auth()->user()->hasRole(\App\Enums\UserRole::Administrator) => 'Administrator Dashboard',
+        auth()->user()->hasRole(\App\Enums\UserRole::Aft) => 'AFT Dashboard',
+        default => 'Dashboard',
+    };
+@endphp
+
+<x-app-layout :title="$dashboardTitle">
+    <x-slot name="topbarHeading">
+        <h1 id="dashboard-heading" class="truncate text-xl font-bold tracking-tight text-gray-950 sm:text-3xl dark:text-white">{{ $dashboardTitle }}</h1>
     </x-slot>
 
     <div class="py-8 sm:py-10">
