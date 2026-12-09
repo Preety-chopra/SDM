@@ -8,6 +8,7 @@ use App\Models\Contractor;
 use App\Models\RecallLetter;
 use App\Models\ServiceContract;
 use App\Models\ServiceDeficiencyMemo;
+use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -15,6 +16,8 @@ use Illuminate\Support\Collection;
 
 final class RecallLetterRepository implements RecallLetterRepositoryInterface
 {
+    public function __construct(private TablePagination $pagination) {}
+
     public function pendingAgencies(array $filters): Collection
     {
         return Contractor::query()
@@ -41,7 +44,7 @@ final class RecallLetterRepository implements RecallLetterRepositoryInterface
 
     public function history(): LengthAwarePaginator
     {
-        return RecallLetter::query()->latest('id')->paginate(25, ['id', 'letter_number', 'letter_date', 'agency_name', 'contract_number']);
+        return RecallLetter::query()->latest('id')->paginate($this->pagination->perPage, ['id', 'letter_number', 'letter_date', 'agency_name', 'contract_number'])->withQueryString();
     }
 
     public function lockAgency(int $id): Contractor

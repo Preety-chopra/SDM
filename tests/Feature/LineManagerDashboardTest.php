@@ -67,6 +67,8 @@ class LineManagerDashboardTest extends TestCase
             ->assertSee('Total received')
             ->assertSee('Forwarded onward')
             ->assertSee('Line-wise received SDMs')
+            ->assertDontSeeText('SDMs by service')
+            ->assertDontSee('x-ref="lineManagerServices"', false)
             ->assertSee('Select a bar to view its SDMs.')
             ->assertSee('lineMemosUrl', false)
             ->assertSee('Select a station name below to open the SDM details.')

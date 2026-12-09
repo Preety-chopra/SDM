@@ -2,7 +2,7 @@
 
 import Alpine from 'alpinejs';
 import { createCmcSdmSummary } from './cmc-sdm-summary';
-import { createDashboardCharts, createLineManagerDashboardCharts, createStationManagerDashboardCharts, createWorkflowRoleDashboardCharts } from './dashboard-charts';
+import { createDashboardCharts, createLineManagerDashboardCharts, createWorkflowRoleDashboardCharts } from './dashboard-charts';
 import { createSdmConfirmation } from './sdm-confirmation';
 import { createBulkMemoSelection } from './bulk-memo-selection';
 import { createCmcMemoSelection } from './cmc-memo-selection';
@@ -24,6 +24,7 @@ import { createSdmTextSuggestions } from './sdm-text-suggestions';
 import { createEmployeeHistorySearch } from './employee-history-search';
 import { createTableScroll } from './table-scroll';
 import { createTableOutput, installTableOutputs } from './table-output';
+import { installTablePagination } from './table-pagination';
 
 preventInputWheelChanges();
 
@@ -123,10 +124,12 @@ Alpine.data('bulkMemoSelection', () => createBulkMemoSelection());
 Alpine.data('cmcMemoSelection', () => createCmcMemoSelection());
 Alpine.data('memoCancellationDialog', () => createMemoCancellationDialog());
 Alpine.data('dashboardCharts', (config) => createDashboardCharts(config));
-Alpine.data('stationManagerDashboardCharts', (config) => createStationManagerDashboardCharts(config));
 Alpine.data('lineManagerDashboardCharts', (config) => createLineManagerDashboardCharts(config));
 Alpine.data('workflowRoleDashboardCharts', (config) => createWorkflowRoleDashboardCharts(config));
 Alpine.data('cmcSdmSummary', createCmcSdmSummary);
 
 Alpine.start();
-Alpine.nextTick(() => installTableOutputs());
+Alpine.nextTick(() => {
+    installTablePagination();
+    installTableOutputs();
+});

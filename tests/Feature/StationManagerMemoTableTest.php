@@ -12,11 +12,36 @@ use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class StationManagerMemoTableTest extends TestCase
 {
     use RefreshDatabase;
+
+    #[TestWith([])]
+    #[TestWith(['?acknowledge_notifications=1'])]
+    public function test_station_manager_memo_list_hides_the_new_memo_button(string $query = ''): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $stationManager = User::factory()->create();
+        $stationManager->assignRole(UserRole::StationManager->value);
+
+        $this->actingAs($stationManager)->get('/sdm-memos'.$query)
+            ->assertOk()
+            ->assertDontSeeText('New memo');
+    }
+
+    public function test_administrator_memo_list_keeps_the_new_memo_button(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $administrator = User::factory()->create();
+        $administrator->assignRole(UserRole::Administrator->value);
+
+        $this->actingAs($administrator)->get(route('sdm-memos.index'))
+            ->assertOk()
+            ->assertSeeText('New memo');
+    }
 
     public function test_station_manager_notification_list_uses_header_filters_line_codes_and_no_action_column(): void
     {
@@ -94,9 +119,9 @@ class StationManagerMemoTableTest extends TestCase
         $this->assertSame($line->code, $xpath->evaluate('normalize-space('.$lineOption.')'));
         $this->assertSame($line->name, $xpath->evaluate('string('.$lineOption.'/@data-search-label)'));
         $this->assertSame($line->name, $xpath->evaluate('string('.$lineOption.'/@data-option-detail)'));
-        $this->assertSame($line->code, $xpath->evaluate('normalize-space(//tbody/tr/td[4])'));
-        $this->assertSame($station->name, $xpath->evaluate('normalize-space(//tbody/tr/td[5])'));
-        $this->assertSame('09-09-2026 14:35', $xpath->evaluate('normalize-space(//tbody/tr/td[6])'));
+        $this->assertSame($line->code, $xpath->evaluate('normalize-space(//tbody/tr/td[5])'));
+        $this->assertSame($station->name, $xpath->evaluate('normalize-space(//tbody/tr/td[6])'));
+        $this->assertSame('09-09-2026 14:35', $xpath->evaluate('normalize-space(//tbody/tr/td[7])'));
 
         $this->assertDoesNotMatchRegularExpression('/>\s*Action\s*</', $response->getContent());
 

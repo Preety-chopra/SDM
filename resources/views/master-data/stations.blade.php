@@ -49,6 +49,7 @@
                             <table aria-labelledby="station-line-{{ $line->id }}" class="w-full min-w-[48rem] table-fixed text-left text-sm">
                                 <thead class="bg-gray-50 text-xs text-gray-500 dark:bg-gray-900/30 dark:text-gray-400">
                                     <tr>
+                                        <x-table-serial-heading />
                                         <th scope="col" class="w-12 px-3 py-2">Seq.</th>
                                         <th scope="col" class="w-24 px-2 py-2">Code</th>
                                         <th scope="col" class="px-2 py-2">Station name</th>
@@ -60,6 +61,7 @@
                                 <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                                     @foreach ($stations as $station)
                                         <tr data-station-id="{{ $station->id }}" class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
+                                            <x-table-serial-cell :number="$loop->iteration" />
                                             <td class="px-3 py-2 tabular-nums text-gray-500 dark:text-gray-400">{{ $station->sequence_no ?? '—' }}</td>
                                             <td class="px-2 py-2">
                                                 <x-text-input form="station-update-{{ $station->id }}" name="code" :value="$station->code" aria-label="Station code for {{ $station->name }}" class="w-full px-2 py-1 text-sm" required />

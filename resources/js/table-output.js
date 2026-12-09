@@ -183,6 +183,18 @@ export function createTableOutput() {
     };
 }
 
+export function tableOutputHost(table) {
+    const viewport = table.closest('.overflow-x-auto, .overflow-auto');
+    let host = viewport && viewport.querySelectorAll('table').length === 1 ? viewport : table;
+    while (host.parentElement
+        && ['DIV', 'SECTION', 'ARTICLE'].includes(host.parentElement.tagName)
+        && host.parentElement.matches('.border, .overflow-hidden, .overflow-x-auto, .overflow-auto')
+        && host.parentElement.querySelectorAll('table').length === 1) {
+        host = host.parentElement;
+    }
+    return host;
+}
+
 export function installTableOutputs(document = globalThis.document) {
     const template = document.querySelector('[data-table-output-template]');
     if (!template) return;
@@ -194,10 +206,15 @@ export function installTableOutputs(document = globalThis.document) {
             const toolbar = template.content.firstElementChild.cloneNode(true);
             toolbar.tableOutputSource = table;
             toolbar.dataset.endpoint = template.dataset.endpoint;
-            const viewport = table.closest('.overflow-x-auto, .overflow-auto');
-            // Keep the toolbar outside horizontal scrolling, paired with this table.
-            const host = viewport && viewport.querySelectorAll('table').length === 1 ? viewport : table;
-            host.before(toolbar);
+            const host = tableOutputHost(table);
+            const group = document.createElement('div');
+            group.dataset.tableOutputGroup = '';
+            group.className = 'flex min-w-0 flex-col gap-3';
+            // The table and its controls remain one item in the surrounding grid.
+            const gridClasses = Array.from(host.classList).filter((name) => /(?:^|:)(?:col|row)-(?:span|start|end)-/.test(name));
+            group.classList.add(...gridClasses);
+            host.before(group);
+            group.append(toolbar, host);
         });
     }
     install();

@@ -47,9 +47,8 @@ interface ServiceDeficiencyMemoRepositoryInterface
 
     /**
      * @param  array<string, int|string>  $filters
-     * @return Collection<int, ServiceDeficiencyMemo>
      */
-    public function recentSubmittedBy(User $user, int $limit = 10, array $filters = []): Collection;
+    public function paginateSubmittedBy(User $user, array $filters = []): LengthAwarePaginator;
 
     public function paginateDraftsBy(User $user): LengthAwarePaginator;
 

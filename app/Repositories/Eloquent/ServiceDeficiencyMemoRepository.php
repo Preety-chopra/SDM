@@ -22,6 +22,7 @@ use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
 use App\Support\CmcSdmTableRow;
+use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -29,6 +30,8 @@ use Illuminate\Support\Collection;
 
 final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepositoryInterface
 {
+    public function __construct(private TablePagination $pagination) {}
+
     public function appendDeficiency(ServiceDeficiencyMemo $memo, array $details): void
     {
         $type = DeficiencyType::from($details['type']);
@@ -118,7 +121,10 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
 
         return $this->scopeToList($query, $user, $filters, $pendingStage, $category, $receivedTab, $verificationTab)
             ->latest()
-            ->paginate(15)
+            ->paginate(
+                $isStationManager ? fn (int $total): int => max(1, $total) : $this->pagination->perPage,
+                page: $isStationManager ? 1 : null,
+            )
             ->withQueryString();
     }
 
@@ -327,7 +333,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
     }
 
     /** @param array<string, int|string> $filters */
-    public function recentSubmittedBy(User $user, int $limit = 10, array $filters = []): Collection
+    public function paginateSubmittedBy(User $user, array $filters = []): LengthAwarePaginator
     {
         return ServiceDeficiencyMemo::query()
             ->select(['id', 'service_type', 'serial_number', 'is_urgent', 'line_code', 'line_name', 'station_name', 'status', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'created_by', 'submitted_at', 'station_manager_opened_at'])
@@ -369,8 +375,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ])
             ->latest('submitted_at')
             ->latest('id')
-            ->limit($limit)
-            ->get();
+            ->paginate($this->pagination->perPage)->withQueryString();
     }
 
     private function scopeToSubmissionRecipient(Builder $query, string $recipient): Builder
@@ -395,7 +400,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->with('deficiencies:id,memo_id,type')
             ->latest('updated_at')
             ->latest('id')
-            ->paginate(15);
+            ->paginate($this->pagination->perPage)->withQueryString();
     }
 
     private function scopeToInboxCategory(Builder $query, User $user, string $category, ?AmCmcReceivedSdmTab $receivedTab, ?CmcVerificationSdmTab $verificationTab): Builder

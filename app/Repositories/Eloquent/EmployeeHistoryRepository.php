@@ -7,12 +7,15 @@ use App\Enums\MemoStatus;
 use App\Models\Contractor;
 use App\Models\HistoricalSdm;
 use App\Models\ServiceDeficiencyMemo;
+use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterface
 {
+    public function __construct(private TablePagination $pagination) {}
+
     public function priorTotalsForMemo(int $memoId): array
     {
         $query = ServiceDeficiencyMemo::query()->select('id')->whereKey($memoId);
@@ -66,7 +69,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
             ->tap(CmcSdmTableQuery::forLiveMemos(...))
             ->when($highlightStaffProposal, CmcSdmTableQuery::withStaffProposal(...))
             ->orderByDesc('incident_date')->orderByDesc('id')
-            ->paginate(20, ['*'], 'memos_page')->withQueryString();
+            ->paginate($this->pagination->perPage, ['*'], 'memos_page')->withQueryString();
     }
 
     public function historicalRecords(?int $contractorId, ?string $employeeNumber, ?string $serialNumber = null, array $assessmentFilters = []): LengthAwarePaginator
@@ -80,7 +83,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
             ->when(filled($serialNumber), fn (Builder $query) => $query->where('memo_number', $serialNumber))
             ->tap(fn (Builder $query) => AssessmentColumnQuery::apply($query, $assessmentFilters))
             ->orderByDesc('incident_date')->orderByDesc('id')
-            ->paginate(20, ['*'], 'historical_page')->withQueryString();
+            ->paginate($this->pagination->perPage, ['*'], 'historical_page')->withQueryString();
     }
 
     public function employeeNumberSuggestions(string $term, ?int $contractorId): Collection

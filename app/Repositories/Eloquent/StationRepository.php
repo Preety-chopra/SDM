@@ -5,6 +5,7 @@ namespace App\Repositories\Eloquent;
 use App\Contracts\Repositories\StationRepositoryInterface;
 use App\Models\Line;
 use App\Models\Station;
+use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,6 +16,8 @@ use RuntimeException;
 
 final class StationRepository implements StationRepositoryInterface
 {
+    public function __construct(private TablePagination $pagination) {}
+
     public function nameById(int $id): ?string
     {
         return Station::query()->whereKey($id)->value('name');
@@ -22,7 +25,7 @@ final class StationRepository implements StationRepositoryInterface
 
     public function paginateForContractMapping(?string $stationSearch): LengthAwarePaginator
     {
-        return $this->contractMappingQuery($stationSearch)->paginate(30);
+        return $this->contractMappingQuery($stationSearch)->paginate($this->pagination->perPage)->withQueryString();
     }
 
     public function allForContractMapping(?string $stationSearch): Collection

@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div>
             <h2 class="text-xl font-semibold text-gray-900 dark:text-white">View All SDMs</h2>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Your 10 most recently submitted SDMs.</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400">Your submitted SDMs, most recent first.</p>
         </div>
     </x-slot>
 
@@ -30,7 +30,7 @@
             <x-input-error :messages="$errors->all()" class="mb-3" />
             <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <table data-server-paginated class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50 dark:bg-gray-900">
                             <tr>
                                 @foreach (['S. No.', 'SDM serial number', 'SDM type', 'Deficiency', 'Line', 'Station', 'Submitted on', 'Submitted to', 'Status'] as $heading)
@@ -100,7 +100,7 @@
                                     $isPending = $memo->stationControllerStatusLabel() === 'Pending';
                                 @endphp
                                 <tr>
-                                    <td class="px-4 py-4 text-sm font-semibold text-gray-900 dark:text-white">{{ $loop->iteration }}</td>
+                                    <td class="px-4 py-4 text-sm font-semibold text-gray-900 dark:text-white">{{ $memos->firstItem() + $loop->index }}</td>
                                     <td class="min-w-64 px-4 py-4 text-sm text-gray-700 dark:text-gray-200">
                                         <span class="inline-flex items-center gap-2"><a href="{{ route('sdm-memos.show', $memo) }}" class="rounded font-semibold text-emerald-700 hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-400">{{ $memo->serial_number ?: '—' }}</a><x-urgent-flag :memo="$memo" /></span>
                                         <x-memo-revert-remarks :memo="$memo" />
@@ -133,6 +133,7 @@
                             @endforelse
                         </tbody>
                     </table>
+                    {{ $memos->links() }}
                 </div>
             </div>
         </div>

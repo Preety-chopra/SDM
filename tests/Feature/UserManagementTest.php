@@ -129,8 +129,8 @@ class UserManagementTest extends TestCase
             ->assertSee(route('users.update', $managedUser), false);
     }
 
-    #[TestWith([1, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15']])]
-    #[TestWith([2, ['16', '17']])]
+    #[TestWith([1, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']])]
+    #[TestWith([2, ['11', '12', '13', '14', '15', '16', '17']])]
     public function test_assistant_manager_table_displays_serial_numbers_as_the_first_column(int $page, array $expectedSerialNumbers): void
     {
         $administrator = $this->userWithRole(UserRole::Administrator);
@@ -153,7 +153,7 @@ class UserManagementTest extends TestCase
     }
 
     #[TestWith([UserRole::AssistantManager, '7'])]
-    #[TestWith([UserRole::StationManager, '6'])]
+    #[TestWith([UserRole::StationManager, '7'])]
     public function test_empty_user_table_spans_all_columns(UserRole $role, string $expectedColumnCount): void
     {
         $administrator = $this->userWithRole(UserRole::Administrator);

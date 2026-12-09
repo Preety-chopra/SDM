@@ -62,11 +62,10 @@ final class ServiceDeficiencyMemoService
 
     /**
      * @param  array<string, int|string>  $filters
-     * @return Collection<int, ServiceDeficiencyMemo>
      */
-    public function recentSubmittedBy(User $user, int $limit = 10, array $filters = []): Collection
+    public function paginateSubmittedBy(User $user, array $filters = []): LengthAwarePaginator
     {
-        return $this->memos->recentSubmittedBy($user, $limit, $filters);
+        return $this->memos->paginateSubmittedBy($user, $filters);
     }
 
     public function paginateDraftsBy(User $user): LengthAwarePaginator

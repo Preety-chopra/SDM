@@ -30,9 +30,8 @@ final readonly class EmployeeHistoryReport
     /** @param array{name: string, number: string, aadhaar: ?string, contractor: string, contract: string} $details */
     public function __construct(public string $heading, public Collection $rows, public array $details) {}
 
-    public function paginate(int $page, array $options): LengthAwarePaginator
+    public function paginate(int $page, array $options, int $perPage = 10): LengthAwarePaginator
     {
-        $perPage = 25;
         $count = $this->rows->count();
         $page = max(1, min($page, (int) ceil($count / $perPage)));
 

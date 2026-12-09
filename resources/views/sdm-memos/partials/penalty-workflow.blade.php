@@ -83,14 +83,14 @@
                     <div class="mt-3 overflow-x-auto">
                         <table class="min-w-full text-sm">
                             <thead class="text-left text-xs uppercase text-gray-500">
-                                <tr>
+                                <tr><x-table-serial-heading />
                                     <th class="py-2 pr-4">Discrepancy</th>
                                     <th class="py-2 text-right">Proposed Penalty on contractor</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach($assessment->items as $item)
-                                    <tr class="border-t border-gray-100 dark:border-gray-700">
+                                    <tr class="border-t border-gray-100 dark:border-gray-700"><x-table-serial-cell :number="$loop->iteration" />
                                         <td class="py-2 pr-4">{{ $item->clause_serial_number }}. {{ $item->clause_description }}
                                             @if(filled($item->justification))
                                                 <p class="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-gray-300">{{ $item->justification }}</p>

@@ -25,7 +25,7 @@
                             </dl>
                         @endforeach
                     </div>
-                    <table aria-labelledby="working-record-heading" class="employee-working-record w-full bg-[#e8ebf5] text-left text-sm text-gray-950 dark:bg-gray-900 dark:text-gray-100">
+                    <table data-server-paginated aria-labelledby="working-record-heading" class="employee-working-record w-full bg-[#e8ebf5] text-left text-sm text-gray-950 dark:bg-gray-900 dark:text-gray-100">
                         <thead class="text-center">
                             <tr>
                                 @foreach($report::COLUMNS as $key => $label)

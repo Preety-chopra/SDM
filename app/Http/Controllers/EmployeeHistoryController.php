@@ -10,6 +10,7 @@ use App\Services\EmployeeHistoryService;
 use App\Services\MasterDataService;
 use App\Support\CmcSdmTableRow;
 use App\Support\EmployeeHistoryWorkbook;
+use App\Support\TablePagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -21,7 +22,7 @@ class EmployeeHistoryController extends Controller
 {
     public function __construct(private EmployeeHistoryService $history, private MasterDataService $masterData) {}
 
-    public function index(EmployeeHistoryRequest $request): View
+    public function index(EmployeeHistoryRequest $request, TablePagination $pagination): View
     {
         $filters = $request->safe()->only(['contractor_id', 'employee_number', 'serial_number', ...array_keys(CmcSdmTableRow::ASSESSMENT_COLUMNS)]);
         $report = $request->filled('contractor_id') && $request->filled('employee_number')
@@ -35,7 +36,7 @@ class EmployeeHistoryController extends Controller
             ...($report === null ? $this->history->search($filters, highlightStaffProposal: $request->user()->hasAnyRole(UserRole::cmcReviewers())) : []),
             ...$working,
             'filters' => $filters, 'report' => $report,
-            'records' => $report?->paginate($request->integer('page', 1), ['path' => $request->url(), 'query' => $filters]),
+            'records' => $report?->paginate($request->integer('page', 1), ['path' => $request->url(), 'query' => [...$filters, 'per_page' => $pagination->perPage]], $pagination->perPage),
             'contractors' => $this->masterData->contractors(), 'memo' => null,
         ]);
     }

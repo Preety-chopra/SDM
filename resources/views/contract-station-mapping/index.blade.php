@@ -53,10 +53,11 @@
         </form>
 
         <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-            <table class="w-full text-left text-sm text-gray-700 dark:text-gray-200">
+            <table data-server-paginated class="w-full text-left text-sm text-gray-700 dark:text-gray-200">
                 <caption class="sr-only">Station contracts and contractor agencies</caption>
                 <thead class="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-900 dark:text-gray-300">
                     <tr>
+                        <x-table-serial-heading />
                         <th scope="col" class="px-4 py-3">Station</th>
                         <th scope="col" class="px-4 py-3">Service</th>
                         <th scope="col" class="px-4 py-3">Contractor agency</th>
@@ -71,17 +72,19 @@
                     @php($lineCode = $lineStations->first()->metroLine?->code)
                     <tbody>
                         <tr>
-                            <th colspan="{{ $status === 'published' ? 6 : 5 }}" class="bg-gray-100 px-4 py-2 font-semibold text-gray-900 dark:bg-gray-900/70 dark:text-white">
+                            <th colspan="{{ $status === 'published' ? 7 : 6 }}" class="bg-gray-100 px-4 py-2 font-semibold text-gray-900 dark:bg-gray-900/70 dark:text-white">
                                 {{ $lineCode === null ? 'Unassigned line' : (ctype_digit($lineCode) ? 'Line '.$lineCode : $lineCode) }}
                             </th>
                         </tr>
                     </tbody>
                     @foreach ($lineStations as $station)
+                        @php($stationSerial = $stations->firstItem() + $stations->getCollection()->search(fn ($item) => $item->id === $station->id))
                         @php($stationContracts = $contractsByStation->get($station->id, []))
                         <tbody class="border-t border-gray-200 dark:border-gray-700">
                             @forelse ($stationContracts as $contract)
                                 <tr class="align-top">
                                     @if ($loop->first)
+                                        <x-table-serial-cell :number="$stationSerial" :rowspan="$loop->count" />
                                         <th scope="rowgroup" rowspan="{{ $loop->count }}" class="min-w-40 px-4 py-3 text-left font-semibold text-gray-900 dark:text-white">
                                             <span class="block">{{ $station->name }}</span>
                                             <span class="block text-xs font-normal text-gray-500 dark:text-gray-400">{{ $station->code }}</span>
@@ -104,6 +107,7 @@
                                 </tr>
                             @empty
                                 <tr>
+                                    <x-table-serial-cell :number="$stationSerial" />
                                     <th scope="row" class="px-4 py-3 text-left font-semibold text-gray-900 dark:text-white">
                                         <span class="block">{{ $station->name }}</span>
                                         <span class="block text-xs font-normal text-gray-500 dark:text-gray-400">{{ $station->code }}</span>
@@ -114,7 +118,7 @@
                         </tbody>
                     @endforeach
                 @empty
-                    <tbody><tr><td colspan="{{ $status === 'published' ? 6 : 5 }}" class="p-8 text-center text-gray-500 dark:text-gray-400">{{ $stationSearch === null ? 'No stations found.' : 'No stations match your search.' }}</td></tr></tbody>
+                    <tbody><tr><td colspan="{{ $status === 'published' ? 7 : 6 }}" class="p-8 text-center text-gray-500 dark:text-gray-400">{{ $stationSearch === null ? 'No stations found.' : 'No stations match your search.' }}</td></tr></tbody>
                 @endforelse
             </table>
         </div>

@@ -3,7 +3,15 @@
         <div class="flex items-center justify-between gap-4">
             <div>
                 <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ match ($category) { 'pending_action' => 'Pending SDMs awaiting your action', 'urgent_pending_action' => 'Urgent SDMs awaiting your action', default => 'Service Deficiency Memos' } }}</h2>
-                <p class="text-sm text-gray-500 dark:text-gray-400">{{ in_array($category, ['pending_action', 'urgent_pending_action'], true) ? 'Only SDMs currently pending at your level, including handed-over assignments.' : 'Draft and submitted CFA/TVS records.' }}</p></div>@can('create', \App\Models\ServiceDeficiencyMemo::class)<a href="{{ route('sdm-memos.create') }}" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">New memo</a>@endcan</div></x-slot>
+                <p class="text-sm text-gray-500 dark:text-gray-400">{{ in_array($category, ['pending_action', 'urgent_pending_action'], true) ? 'Only SDMs currently pending at your level, including handed-over assignments.' : 'Draft and submitted CFA/TVS records.' }}</p>
+            </div>
+            @unless($stationManagerStatusView)
+                @can('create', \App\Models\ServiceDeficiencyMemo::class)
+                    <a href="{{ route('sdm-memos.create') }}" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">New memo</a>
+                @endcan
+            @endunless
+        </div>
+    </x-slot>
     <div class="py-10"><div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         @php
             $showStatusColumn = ! in_array($category, ['pending', 'pending_action', 'urgent_pending_action'], true);
@@ -270,9 +278,10 @@
             @endif
         @endif
         <x-scrollable-table label="SDM list">
-                <table x-ref="table" class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                {{-- SMs see every assigned submission without server or browser pagination. --}}
+                <table @if($stationManagerStatusView) data-table-pagination-ignore @else data-server-paginated @endif x-ref="table" class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                     <thead class="bg-gray-50 dark:bg-gray-900">
-                        <tr>
+                        <tr><x-table-serial-heading />
                             @if($bulkFormId)
                                 <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                                     <label class="inline-flex items-center gap-2 normal-case tracking-normal">
@@ -372,7 +381,7 @@
                                     : $memo->current_stage === \App\Enums\WorkflowStage::LineManager;
                                 $canSeeSerial = $canSeeAllSerials || $memo->created_by === auth()->id();
                             @endphp
-                            <tr class="align-top" @if($highlightedProposal) data-cmc-proposal="{{ $highlightedProposal }}" @endif>
+                            <tr class="align-top" @if($highlightedProposal) data-cmc-proposal="{{ $highlightedProposal }}" @endif><x-table-serial-cell :number="$memos->firstItem() + $loop->index" />
                                 @if($bulkFormId)
                                     <td class="whitespace-nowrap px-5 py-4">
                                         @if(! $bulkCmcStaffVerification || $bulkCmcActions->get($memo->id))
@@ -477,11 +486,14 @@
                                 @endif
                             </tr>
                         @empty
-                            <tr><td colspan="{{ 8 + ($showStatusColumn ? 1 : 0) + ($cmcSdmTable ? 7 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
+                            <tr><td colspan="{{ 9 + ($showStatusColumn ? 1 : 0) + ($cmcSdmTable ? 7 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
-        </x-scrollable-table><div class="mt-5">{{ $memos->links() }}</div>
+        </x-scrollable-table>
+        @unless($stationManagerStatusView)
+            <div class="mt-5">{{ $memos->links() }}</div>
+        @endunless
         @if($bulkFormId)
         </div>
         @endif

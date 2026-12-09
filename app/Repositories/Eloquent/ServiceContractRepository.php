@@ -5,12 +5,15 @@ namespace App\Repositories\Eloquent;
 use App\Contracts\Repositories\ServiceContractRepositoryInterface;
 use App\Enums\SdmType;
 use App\Models\ServiceContract;
+use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 final class ServiceContractRepository implements ServiceContractRepositoryInterface
 {
+    public function __construct(private TablePagination $pagination) {}
+
     public function paginate(string $status, ?SdmType $serviceType = null): LengthAwarePaginator
     {
         return ServiceContract::query()
@@ -18,7 +21,7 @@ final class ServiceContractRepository implements ServiceContractRepositoryInterf
             ->when($serviceType, fn (Builder $query): Builder => $query->where('service_type', $serviceType->value))
             ->with(['contractor:id,name', 'line:id,code,name', 'station:id,code,name'])
             ->latest('id')
-            ->paginate(15);
+            ->paginate($this->pagination->perPage)->withQueryString();
     }
 
     public function create(array $attributes): ServiceContract

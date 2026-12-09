@@ -6,7 +6,6 @@
     $total = max(1, $dashboard['total_received']);
     $chartConfig = [
         'monthlyTrend' => $dashboard['monthly_trend'],
-        'serviceDistribution' => $dashboard['service_distribution'],
         'statusDistribution' => $dashboard['status_distribution'],
         'chartMemosUrl' => route('dashboard.chart-sdms'),
         'filters' => $filters,
@@ -81,17 +80,11 @@
         <x-cmc-sdm-summary :summary="$summary" />
     @endif
 
-    <div class="grid grid-cols-1 gap-5 xl:grid-cols-5">
-        <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800 xl:col-span-3">
-            <h2 class="text-lg font-black text-gray-950 dark:text-white">Assigned SDMs over time</h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Latest six months, grouped by service type.</p>
-            <div class="mt-5 h-72 min-w-0"><canvas x-ref="workflowRoleTrend" role="img" aria-label="Monthly assigned SDMs by service type"></canvas></div>
-        </article>
-        <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800 xl:col-span-2">
-            <h2 class="text-lg font-black text-gray-950 dark:text-white">SDMs by service</h2>
-            <div class="mx-auto mt-5 h-64 max-w-sm min-w-0"><canvas x-ref="workflowRoleServices" role="img" aria-label="Assigned SDMs grouped by service"></canvas></div>
-        </article>
-    </div>
+    <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+        <h2 class="text-lg font-black text-gray-950 dark:text-white">Assigned SDMs over time</h2>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Latest six months, grouped by service type.</p>
+        <div class="mt-5 h-72 min-w-0"><canvas x-ref="workflowRoleTrend" role="img" aria-label="Monthly assigned SDMs by service type"></canvas></div>
+    </article>
 
     <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <h2 class="text-lg font-black text-gray-950 dark:text-white">Current workflow status</h2>

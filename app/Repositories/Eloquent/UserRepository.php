@@ -4,12 +4,15 @@ namespace App\Repositories\Eloquent;
 
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\Models\User;
+use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 final class UserRepository implements UserRepositoryInterface
 {
+    public function __construct(private TablePagination $pagination) {}
+
     public function findByLoginIdentifier(string $identifier): ?User
     {
         return User::query()->where('name', $identifier)->first()
@@ -32,7 +35,7 @@ final class UserRepository implements UserRepositoryInterface
             })
             ->when($enabled !== null, fn (Builder $query) => $query->where('is_enabled', $enabled))
             ->latest()
-            ->paginate(15)
+            ->paginate($this->pagination->perPage)
             ->withQueryString();
     }
 

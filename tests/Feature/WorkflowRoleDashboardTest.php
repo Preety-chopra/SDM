@@ -51,6 +51,8 @@ class WorkflowRoleDashboardTest extends TestCase
             ->assertDontSee('Recent assigned SDMs')
             ->assertDontSee('recent-workflow-sdms', false)
             ->assertSee('Current workflow status')
+            ->assertDontSeeText('SDMs by service')
+            ->assertDontSee('x-ref="workflowRoleServices"', false)
             ->assertSee('x-ref="workflowRoleStatuses"', false)
             ->assertSee('Select an SDM below to open its full details.');
     }

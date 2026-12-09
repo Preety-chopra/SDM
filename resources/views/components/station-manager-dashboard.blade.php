@@ -2,14 +2,9 @@
 
 @php
     $filters = $dashboard['filters'];
-    $chartConfig = [
-        'monthlyTrend' => $dashboard['monthly_trend'],
-        'stationDistribution' => $dashboard['station_distribution'],
-        'serviceDistribution' => $dashboard['service_distribution'],
-    ];
 @endphp
 
-<section aria-labelledby="dashboard-heading" class="flex flex-col gap-6" x-data="stationManagerDashboardCharts(@js($chartConfig))">
+<section aria-labelledby="dashboard-heading" class="flex flex-col gap-6">
     {{-- <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div class="flex max-w-full flex-nowrap gap-2 overflow-x-auto xl:max-w-none xl:shrink-0">
             @can('create', \App\Models\ServiceDeficiencyMemo::class)
@@ -72,64 +67,4 @@
         @endforeach
     </div>
 
-    <div class="grid grid-cols-1 gap-5 xl:grid-cols-5">
-        <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800 xl:col-span-3">
-            <h2 class="text-lg font-black text-gray-950 dark:text-white">SDMs submitted over time</h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Latest six months, with one line for each SDM type forwarded by you.</p>
-            <div class="mt-5 h-72 min-w-0"><canvas x-ref="managerTrend" role="img" aria-label="Monthly SDMs forwarded by this Station Manager"></canvas></div>
-        </article>
-        <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800 xl:col-span-2">
-            <h2 class="text-lg font-black text-gray-950 dark:text-white">Station-wise SDMs</h2>
-            {{-- <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Distribution of submissions by originating station.</p> --}}
-            <div class="mx-auto mt-5 h-72 max-w-sm min-w-0">
-                <canvas x-ref="managerStations" role="img" aria-label="SDMs submitted to this Station Manager grouped by station"></canvas>
-            </div>
-        </article>
-    </div>
-
-    <div class="grid grid-cols-1 gap-5 xl:grid-cols-5">
-        <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800 xl:col-span-2">
-            <h2 class="text-lg font-black text-gray-950 dark:text-white">SDMs by service</h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Service mix for all matching submissions.</p>
-            <div class="mx-auto mt-5 h-64 max-w-sm min-w-0"><canvas x-ref="managerServices" role="img" aria-label="SDMs submitted to this Station Manager grouped by service"></canvas></div>
-        </article>
-
-        <article class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800 xl:col-span-3">
-            <div class="flex items-end justify-between gap-3 border-b border-gray-100 px-5 py-5 dark:border-gray-700 sm:px-6">
-                <div>
-                    <h2 class="text-lg font-black text-gray-950 dark:text-white">Recent submissions</h2>
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Latest SDMs submitted to you.</p>
-                </div>
-                <a href="{{ route('sdm-memos.index') }}" class="shrink-0 text-sm font-bold text-emerald-700 hover:underline dark:text-emerald-400">View all →</a>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
-                    <thead class="bg-gray-50 dark:bg-gray-900/60">
-                        <tr class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            <th scope="col" class="px-5 py-3 sm:px-6">SDM Serial Number<x-sdm-serial-search /></th>
-                            <th scope="col" class="px-5 py-3 sm:px-6">Line</th>
-                            <th scope="col" class="px-5 py-3 sm:px-6">Station</th>
-                            <th scope="col" class="px-5 py-3 sm:px-6">Status</th>
-                            <th scope="col" class="px-5 py-3 text-right sm:px-6">Submitted</th>
-                            <th scope="col" class="px-5 py-3 sm:px-6">Priority</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
-                        @forelse ($dashboard['recent_sdms'] as $memo)
-                            <tr class="transition hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20">
-                                <td class="whitespace-nowrap px-5 py-4 text-sm sm:px-6"><a href="{{ route('sdm-memos.show', $memo) }}" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Open SDM</a></td>
-                                <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->line_code ?: 'Not recorded' }}</td>
-                                <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->station_name ?: 'Not recorded' }}</td>
-                                <td class="whitespace-nowrap px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-200 sm:px-6">{{ $memo->status->label() }}</td>
-                                <td class="whitespace-nowrap px-5 py-4 text-right text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->submitted_at?->format('d M Y') }}</td>
-                                <td class="px-5 py-4 sm:px-6"><x-memo-priority :memo="$memo" /></td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="6" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">{{ request()->filled('serial_number') ? 'No SDM found in this list' : 'No SDMs match the selected filters.' }}</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </article>
-    </div>
 </section>

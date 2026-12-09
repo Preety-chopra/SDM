@@ -68,14 +68,13 @@ final class StationManagerDashboardRepository implements StationManagerDashboard
             ->get();
     }
 
-    public function recentMemos(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?StationManagerDashboardStatus $status, int $limit = 10, ?string $serialNumber = null): Collection
+    public function recentMemos(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?StationManagerDashboardStatus $status, ?string $serialNumber = null): Collection
     {
         return $this->filteredQuery($manager, $from, $to, $serviceType, $status)
             ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
             ->select(['id', 'serial_number', 'service_type', 'is_urgent', 'line_manager_opened_at', 'station_name', 'line_code', 'status', 'submitted_at', 'created_at'])
             ->latest('submitted_at')
             ->latest('id')
-            ->limit($limit)
             ->get();
     }
 

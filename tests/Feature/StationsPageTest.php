@@ -53,7 +53,9 @@ class StationsPageTest extends TestCase
         $document = new \DOMDocument;
         @$document->loadHTML($response->getContent());
         $xpath = new \DOMXPath($document);
-        $this->assertSame('17', trim($xpath->evaluate('string(//tr[@data-station-id="'.$station->id.'"]/td[1])')));
+        $this->assertSame('S. No.', trim($xpath->evaluate('string(//table/thead/tr/th[1])')));
+        $this->assertSame('1', trim($xpath->evaluate('string(//tr[@data-station-id="'.$station->id.'"]/td[1])')));
+        $this->assertSame('17', trim($xpath->evaluate('string(//tr[@data-station-id="'.$station->id.'"]/td[2])')));
         $response->assertSee(route('stations.update', $station), false)
             ->assertSee(route('stations.destroy', $station), false);
     }

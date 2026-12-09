@@ -150,10 +150,6 @@ function segmentPercentageLabelsPlugin(id) {
     });
 }
 
-function segmentCountLabelsPlugin(id) {
-    return segmentLabelsPlugin(`count-${id}`, formatCountLabel);
-}
-
 export function createDashboardCharts(config) {
     return {
         charts: [],
@@ -362,90 +358,6 @@ export function createDashboardCharts(config) {
     };
 }
 
-export function createStationManagerDashboardCharts(config) {
-    const doughnutOptions = () => ({
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '62%',
-        plugins: {
-            legend: {
-                position: 'bottom',
-                labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, padding: 14 },
-            },
-        },
-    });
-
-    return {
-        charts: [],
-        init() {
-            this.$nextTick(() => {
-                this.charts.push(new Chart(this.$refs.managerTrend, {
-                    type: 'line',
-                    data: {
-                        labels: config.monthlyTrend.labels,
-                        datasets: config.monthlyTrend.datasets.map((dataset, index) => ({
-                            label: dataset.label,
-                            data: dataset.data,
-                            borderColor: palette[index % palette.length],
-                            backgroundColor: palette[index % palette.length],
-                            fill: false,
-                            borderWidth: 2.5,
-                            pointRadius: 3,
-                            pointHoverRadius: 5,
-                            tension: 0.3,
-                        })),
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        interaction: { intersect: false, mode: 'index' },
-                        plugins: {
-                            legend: {
-                                position: 'bottom',
-                                labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, padding: 16 },
-                            },
-                            tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${context.parsed.y} SDMs` } },
-                        },
-                        scales: {
-                            x: { grid: { display: false } },
-                            y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#e5e7eb' } },
-                        },
-                    },
-                }));
-
-                this.charts.push(new Chart(this.$refs.managerStations, {
-                    type: 'doughnut',
-                    plugins: [
-                        centerTotalPlugin('station-manager-stations'),
-                        segmentCountLabelsPlugin('station-manager-stations'),
-                    ],
-                    data: {
-                        labels: config.stationDistribution.labels,
-                        datasets: [{ data: config.stationDistribution.counts, backgroundColor: palette, borderColor: '#ffffff', borderWidth: 3 }],
-                    },
-                    options: doughnutOptions(),
-                }));
-
-                this.charts.push(new Chart(this.$refs.managerServices, {
-                    type: 'doughnut',
-                    plugins: [
-                        centerTotalPlugin('station-manager-services'),
-                        segmentPercentageLabelsPlugin('station-manager-services'),
-                    ],
-                    data: {
-                        labels: config.serviceDistribution.labels,
-                        datasets: [{ data: config.serviceDistribution.counts, backgroundColor: palette, borderColor: '#ffffff', borderWidth: 3 }],
-                    },
-                    options: doughnutOptions(),
-                }));
-            });
-        },
-        destroy() {
-            this.charts.forEach((chart) => chart.destroy());
-        },
-    };
-}
-
 export function createLineManagerDashboardCharts(config) {
     return {
         charts: [],
@@ -489,34 +401,6 @@ export function createLineManagerDashboardCharts(config) {
                         scales: {
                             x: { grid: { display: false } },
                             y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#e5e7eb' } },
-                        },
-                    },
-                }));
-
-                this.charts.push(new Chart(this.$refs.lineManagerServices, {
-                    type: 'doughnut',
-                    plugins: [
-                        centerTotalPlugin('line-manager-services'),
-                        segmentPercentageLabelsPlugin('line-manager-services'),
-                    ],
-                    data: {
-                        labels: config.serviceDistribution.labels,
-                        datasets: [{
-                            data: config.serviceDistribution.counts,
-                            backgroundColor: palette,
-                            borderColor: '#ffffff',
-                            borderWidth: 3,
-                        }],
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        cutout: '62%',
-                        plugins: {
-                            legend: {
-                                position: 'bottom',
-                                labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, padding: 14 },
-                            },
                         },
                     },
                 }));
@@ -642,24 +526,6 @@ export function createWorkflowRoleDashboardCharts(config) {
                             y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#e5e7eb' } },
                         },
                     },
-                }));
-
-                this.charts.push(new Chart(this.$refs.workflowRoleServices, {
-                    type: 'doughnut',
-                    plugins: [
-                        centerTotalPlugin('workflow-role-services'),
-                        segmentPercentageLabelsPlugin('workflow-role-services'),
-                    ],
-                    data: {
-                        labels: config.serviceDistribution.labels,
-                        datasets: [{
-                            data: config.serviceDistribution.counts,
-                            backgroundColor: palette,
-                            borderColor: '#ffffff',
-                            borderWidth: 3,
-                        }],
-                    },
-                    options: { ...baseOptions(), cutout: '62%' },
                 }));
 
                 this.charts.push(new Chart(this.$refs.workflowRoleStatuses, {

@@ -5,10 +5,10 @@
         <div class="mx-auto grid max-w-5xl gap-6 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:px-8">
             <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                    <thead class="bg-gray-50 dark:bg-gray-900"><tr><th class="px-5 py-3 text-left text-xs font-semibold uppercase text-gray-500">Designation</th><th class="px-5 py-3 text-left text-xs font-semibold uppercase text-gray-500">Status</th><th class="px-5 py-3"></th></tr></thead>
+                    <thead class="bg-gray-50 dark:bg-gray-900"><tr><x-table-serial-heading /><th class="px-5 py-3 text-left text-xs font-semibold uppercase text-gray-500">Designation</th><th class="px-5 py-3 text-left text-xs font-semibold uppercase text-gray-500">Status</th><th class="px-5 py-3"></th></tr></thead>
                     <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
                         @foreach ($designations as $designation)
-                            <tr>
+                            <tr><x-table-serial-cell :number="$loop->iteration" />
                                 <td class="px-5 py-4 text-sm text-gray-900 dark:text-gray-100">{{ $designation->name }} ({{ $designation->code }})</td>
                                 <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $designation->is_active ? 'Active' : 'Inactive' }}</td>
                                 <td class="px-5 py-4 text-right"><form method="POST" action="{{ route('designations.destroy', $designation) }}">@csrf @method('DELETE')<button class="text-sm font-semibold text-rose-700 hover:underline">Delete</button></form></td>

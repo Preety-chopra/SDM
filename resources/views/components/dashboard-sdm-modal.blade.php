@@ -41,7 +41,7 @@
 
             <table class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
                 <thead class="sticky top-0 bg-gray-50 dark:bg-gray-900">
-                    <tr class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                    <tr class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400"><x-table-serial-heading />
                         <th scope="col" class="whitespace-nowrap px-5 py-3 sm:px-6">
                             SDM Serial Number
                             <x-sdm-popup-search model="chartSerialNumber" load="loadChartMemos()" />
@@ -63,8 +63,8 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
-                    <template x-for="memo in chartMemos" :key="memo.id">
-                        <tr class="transition hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20" :data-cmc-proposal="memo.highlighted_proposal">
+                    <template x-for="(memo, index) in chartMemos" :key="memo.id">
+                        <tr class="transition hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20" :data-cmc-proposal="memo.highlighted_proposal"><td class="px-4 py-3 text-sm tabular-nums text-gray-600 dark:text-gray-300" x-text="index + 1"></td>
                             <td class="whitespace-nowrap px-5 py-4 text-sm font-black sm:px-6">
                                 <a :href="memo.url" class="text-emerald-700 hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-400"
                                     @if ($cmcSdmTable) x-text="memo.serial_number ?? 'Open SDM'" @endif>Open SDM</a>

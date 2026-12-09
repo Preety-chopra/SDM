@@ -68,7 +68,7 @@ class ServiceDeficiencyMemoController extends Controller
 
         if ($request->user()->isStationController() && ! in_array($category, ['pending_action', 'urgent_pending_action'], true)) {
             return view('sdm-memos.station-controller.index', [
-                'memos' => $this->memos->recentSubmittedBy($request->user(), filters: $filters),
+                'memos' => $this->memos->paginateSubmittedBy($request->user(), $filters),
                 'filters' => $filters,
                 'deficiencyOptions' => $deficiencyOptions,
                 'sdmTypes' => SdmType::cases(),

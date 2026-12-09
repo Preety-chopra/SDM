@@ -24,5 +24,5 @@ interface StationManagerDashboardRepositoryInterface
     public function monthlyTrend(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?StationManagerDashboardStatus $status): Collection;
 
     /** @return Collection<int, ServiceDeficiencyMemo> */
-    public function recentMemos(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?StationManagerDashboardStatus $status, int $limit = 10, ?string $serialNumber = null): Collection;
+    public function recentMemos(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?StationManagerDashboardStatus $status, ?string $serialNumber = null): Collection;
 }

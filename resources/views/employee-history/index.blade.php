@@ -69,10 +69,10 @@
             <section class="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <h3 id="live-history-heading" class="font-semibold text-gray-900 dark:text-white">SDM records ({{ $memos->total() }})</h3>
                 <div class="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500" role="region" aria-labelledby="live-history-heading" tabindex="0">
-                    <table class="min-w-full text-left text-sm text-gray-700 dark:text-gray-200">
+                    <table data-server-paginated class="min-w-full text-left text-sm text-gray-700 dark:text-gray-200">
                         <caption class="sr-only">SDM records, most recent incident first</caption>
                         <thead class="border-b border-gray-200 text-xs uppercase text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                            <tr>
+                            <tr><x-table-serial-heading />
                                 @foreach ($cmcSdmHeadings as $heading)
                                     <th scope="col" class="whitespace-nowrap px-3 py-3">{{ $heading }}@if($heading === 'SDM Serial Number')<x-sdm-serial-search />@endif</th>
                                 @endforeach
@@ -86,7 +86,7 @@
                         <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                             @forelse($memos as $record)
                                 @php($highlightedProposal = \App\Support\CmcSdmTableRow::highlightedProposal($record))
-                                <tr @if($highlightedProposal) data-cmc-proposal="{{ $highlightedProposal }}" @endif>
+                                <tr @if($highlightedProposal) data-cmc-proposal="{{ $highlightedProposal }}" @endif><x-table-serial-cell :number="$memos->firstItem() + $loop->index" />
                                     @php($row = \App\Support\CmcSdmTableRow::fromMemo($record))
                                     <td class="whitespace-nowrap px-3 py-4 align-top">
                                         <a href="{{ route('sdm-memos.show', $record) }}" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-300">{{ $row['serial_number'] ?? 'SDM #'.$record->id }}</a>
@@ -111,7 +111,7 @@
                                     @unless($memo)<td class="px-3 py-4 align-top">{{ $record->contractor?->name ?: $record->contractor_name ?: '—' }}</td>@endunless
                                 </tr>
                             @empty
-                                <tr><td colspan="{{ $memo ? 13 : 14 }}" class="px-3 py-6 text-gray-500 dark:text-gray-400">{{ filled($filters['serial_number'] ?? null) ? 'No SDM found in this list' : 'No SDM records found.' }}</td></tr>
+                                <tr><td colspan="{{ $memo ? 14 : 15 }}" class="px-3 py-6 text-gray-500 dark:text-gray-400">{{ filled($filters['serial_number'] ?? null) ? 'No SDM found in this list' : 'No SDM records found.' }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -122,10 +122,10 @@
             <section class="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <div><h3 id="imported-history-heading" class="font-semibold text-gray-900 dark:text-white">Imported historical records ({{ $historicalRecords->total() }})</h3><p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Values retained from historical imports.</p></div>
                 <div class="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500" role="region" aria-labelledby="imported-history-heading" tabindex="0">
-                    <table class="min-w-full text-left text-sm text-gray-700 dark:text-gray-200">
+                    <table data-server-paginated class="min-w-full text-left text-sm text-gray-700 dark:text-gray-200">
                         <caption class="sr-only">Imported employee records, most recent incident first</caption>
                         <thead class="border-b border-gray-200 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                            <tr>
+                            <tr><x-table-serial-heading />
                                 @foreach($cmcSdmHeadings as $heading)
                                     <th scope="col" class="whitespace-nowrap px-3 py-3">{{ $heading }}@if($heading === 'SDM Serial Number')<x-sdm-serial-search />@endif</th>
                                 @endforeach
@@ -140,7 +140,7 @@
                         </thead>
                         <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                             @forelse($historicalRecords as $record)
-                                <tr>
+                                <tr><x-table-serial-cell :number="$historicalRecords->firstItem() + $loop->index" />
                                     @php($row = \App\Support\CmcSdmTableRow::fromHistorical($record))
                                     <td class="whitespace-nowrap px-3 py-4 align-top font-semibold">{{ $row['serial_number'] ?? '—' }}</td>
                                     <td class="px-3 py-4 align-top">{{ $row['service'] ?? '—' }}</td>
@@ -163,7 +163,7 @@
                                     @unless($memo)<td class="px-3 py-4 align-top">{{ $record->contractor?->name ?? '—' }}</td>@endunless
                                 </tr>
                             @empty
-                                <tr><td colspan="{{ $memo ? 15 : 16 }}" class="px-3 py-6 text-gray-500 dark:text-gray-400">{{ filled($filters['serial_number'] ?? null) ? 'No SDM found in this list' : 'No imported records found.' }}</td></tr>
+                                <tr><td colspan="{{ $memo ? 16 : 17 }}" class="px-3 py-6 text-gray-500 dark:text-gray-400">{{ filled($filters['serial_number'] ?? null) ? 'No SDM found in this list' : 'No imported records found.' }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>

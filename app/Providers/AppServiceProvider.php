@@ -55,8 +55,10 @@ use App\Repositories\Eloquent\StationRepository;
 use App\Repositories\Eloquent\UserActivityReportRepository;
 use App\Repositories\Eloquent\UserRepository;
 use App\Repositories\Eloquent\WorkflowRoleDashboardRepository;
+use App\Support\TablePagination;
 use App\View\Composers\NavigationComposer;
 use Closure;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
@@ -71,6 +73,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->scoped(TablePagination::class, fn ($app) => new TablePagination($app['request']->query('per_page')));
         $this->app->bind(CmcSdmSummaryRepositoryInterface::class, CmcSdmSummaryRepository::class);
         $this->app->bind(RecallLetterRepositoryInterface::class, RecallLetterRepository::class);
         $this->app->bind(EmployeeHistoryRepositoryInterface::class, EmployeeHistoryRepository::class);
@@ -100,6 +103,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Paginator::defaultView('pagination.table');
         Gate::policy(AftCashCheckReport::class, AftCashCheckReportPolicy::class);
         Password::defaults(fn (): Password => Password::min(8)->mixedCase()->numbers()->rules([
             // Laravel's symbols() rule also accepts spaces; require a symbol or punctuation.

@@ -19,10 +19,10 @@
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
                 <caption class="px-4 pb-3 text-left text-xs text-gray-500 dark:text-gray-400">The level shown is where the action was completed. Select a User above to review their contribution at each level.</caption>
-                <thead class="bg-gray-50 text-left text-xs text-gray-600 dark:bg-gray-900 dark:text-gray-300"><tr><th scope="col" class="px-4 py-3">Workflow level</th><th scope="col" class="px-4 py-3 text-right">SDMs forwarded</th><th scope="col" class="px-4 py-3 text-right">Forwarding actions</th><th scope="col" class="px-4 py-3 text-right">SDMs approved</th></tr></thead>
+                <thead class="bg-gray-50 text-left text-xs text-gray-600 dark:bg-gray-900 dark:text-gray-300"><tr><x-table-serial-heading /><th scope="col" class="px-4 py-3">Workflow level</th><th scope="col" class="px-4 py-3 text-right">SDMs forwarded</th><th scope="col" class="px-4 py-3 text-right">Forwarding actions</th><th scope="col" class="px-4 py-3 text-right">SDMs approved</th></tr></thead>
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     @foreach ($hrSummary['levels'] as $level)
-                        <tr class="text-gray-700 dark:text-gray-300"><th scope="row" class="px-4 py-3 text-left font-medium">{{ $level['label'] }}</th><td class="px-4 py-3 text-right tabular-nums">{{ number_format($level['forwarded']) }}</td><td class="px-4 py-3 text-right tabular-nums">{{ number_format($level['forward_actions']) }}</td><td class="px-4 py-3 text-right tabular-nums">{{ number_format($level['approved']) }}</td></tr>
+                        <tr class="text-gray-700 dark:text-gray-300"><x-table-serial-cell :number="$loop->iteration" /><th scope="row" class="px-4 py-3 text-left font-medium">{{ $level['label'] }}</th><td class="px-4 py-3 text-right tabular-nums">{{ number_format($level['forwarded']) }}</td><td class="px-4 py-3 text-right tabular-nums">{{ number_format($level['forward_actions']) }}</td><td class="px-4 py-3 text-right tabular-nums">{{ number_format($level['approved']) }}</td></tr>
                     @endforeach
                 </tbody>
             </table>
@@ -34,12 +34,12 @@
         <div class="max-h-96 overflow-auto">
             <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
                 <caption class="px-4 pb-3 text-left text-xs text-gray-500 dark:text-gray-400">Credit goes to the original creator or the person who completed the action. These counts describe recorded work volume.</caption>
-                <thead class="bg-gray-50 text-left text-xs text-gray-600 dark:bg-gray-900 dark:text-gray-300"><tr><th scope="col" class="px-4 py-3">User / employee number</th><th scope="col" class="px-4 py-3 text-right">SDMs created</th><th scope="col" class="px-4 py-3 text-right">SDMs forwarded</th><th scope="col" class="px-4 py-3 text-right">Forwarding actions</th><th scope="col" class="px-4 py-3 text-right">SDMs approved</th></tr></thead>
+                <thead class="bg-gray-50 text-left text-xs text-gray-600 dark:bg-gray-900 dark:text-gray-300"><tr><x-table-serial-heading /><th scope="col" class="px-4 py-3">User / employee number</th><th scope="col" class="px-4 py-3 text-right">SDMs created</th><th scope="col" class="px-4 py-3 text-right">SDMs forwarded</th><th scope="col" class="px-4 py-3 text-right">Forwarding actions</th><th scope="col" class="px-4 py-3 text-right">SDMs approved</th></tr></thead>
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     @forelse ($hrSummary['people'] as $person)
-                        <tr class="text-gray-700 dark:text-gray-300"><th scope="row" class="px-4 py-3 text-left font-medium">{{ $person['name'] }}<span class="mt-1 block text-xs font-normal text-gray-500 dark:text-gray-400">{{ $person['employee_number'] ?: ($person['id'] ? 'User #'.$person['id'] : 'User unavailable') }}</span></th><td class="px-4 py-3 text-right tabular-nums">{{ number_format($person['created']) }}</td><td class="px-4 py-3 text-right tabular-nums">{{ number_format($person['forwarded']) }}</td><td class="px-4 py-3 text-right tabular-nums">{{ number_format($person['forward_actions']) }}</td><td class="px-4 py-3 text-right tabular-nums">{{ number_format($person['approved']) }}</td></tr>
+                        <tr class="text-gray-700 dark:text-gray-300"><x-table-serial-cell :number="$loop->iteration" /><th scope="row" class="px-4 py-3 text-left font-medium">{{ $person['name'] }}<span class="mt-1 block text-xs font-normal text-gray-500 dark:text-gray-400">{{ $person['employee_number'] ?: ($person['id'] ? 'User #'.$person['id'] : 'User unavailable') }}</span></th><td class="px-4 py-3 text-right tabular-nums">{{ number_format($person['created']) }}</td><td class="px-4 py-3 text-right tabular-nums">{{ number_format($person['forwarded']) }}</td><td class="px-4 py-3 text-right tabular-nums">{{ number_format($person['forward_actions']) }}</td><td class="px-4 py-3 text-right tabular-nums">{{ number_format($person['approved']) }}</td></tr>
                     @empty
-                        <tr><td colspan="5" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">No SDM creation or completed forwarding activity matches the selected user and dates.</td></tr>
+                        <tr><td colspan="6" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">No SDM creation or completed forwarding activity matches the selected user and dates.</td></tr>
                     @endforelse
                 </tbody>
             </table>

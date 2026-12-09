@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { expandTableRows, projectTable, createTableOutput, tableCellText, readTableOutput } from '../../resources/js/table-output.js';
+import { expandTableRows, projectTable, createTableOutput, tableCellText, readTableOutput, tableOutputHost } from '../../resources/js/table-output.js';
 
 const cell = (value, colSpan = 1, rowSpan = 1) => ({ dataset: { exportValue: value }, colSpan, rowSpan, hasAttribute: () => false });
 const row = (...cells) => ({ cells, hasAttribute: () => false });
@@ -12,6 +12,45 @@ function element(tagName, children = [], extra = {}) {
     };
 }
 const text = (textContent) => ({ nodeType: 3, textContent });
+
+function container(classes, children = [], tagName = 'DIV') {
+    const node = {
+        tagName, children, classList: new Set(classes.split(' ')),
+        querySelectorAll: () => children.flatMap((child) => child.tagName === 'TABLE' ? [child] : child.querySelectorAll('table')),
+        matches(selector) { return selector.split(',').some((value) => this.classList.has(value.trim().slice(1))); },
+        closest(selector) { return this.matches(selector) ? this : this.parentElement?.closest(selector) ?? null; },
+    };
+    children.forEach((child) => { child.parentElement = node; });
+    return node;
+}
+
+test('table controls are placed outside the complete scrollable table component', () => {
+    const table = container('', [], 'TABLE');
+    const viewport = container('overflow-x-auto', [table]);
+    const card = container('border rounded-2xl', [container('sticky'), viewport]);
+    container('grid', [card]);
+
+    assert.equal(tableOutputHost(table), card);
+});
+
+test('table controls are placed above the outer card rather than inside its scroll viewport', () => {
+    const table = container('', [], 'TABLE');
+    const card = container('overflow-hidden border', [container('overflow-x-auto', [table])]);
+    container('grid', [card]);
+
+    assert.equal(tableOutputHost(table), card);
+});
+
+test('a shared card with multiple tables keeps controls paired with each table', () => {
+    const first = container('', [], 'TABLE');
+    const second = container('', [], 'TABLE');
+    const firstViewport = container('overflow-x-auto', [first]);
+    const secondViewport = container('overflow-x-auto', [second]);
+    container('border overflow-hidden', [firstViewport, secondViewport]);
+
+    assert.equal(tableOutputHost(first), firstViewport);
+    assert.equal(tableOutputHost(second), secondViewport);
+});
 
 test('heading filters contribute their label without their choices, forms, or icons', () => {
     const filter = element('DIV', [text('All stations Private filter choice')], {

@@ -164,9 +164,16 @@ class SdmSerialSearchTest extends TestCase
         }
 
         $response = $this->actingAs($user)->get(route('dashboard', ['serial_number' => $match->serial_number]))
-            ->assertOk()->assertSee('data-sdm-serial-search', false)
+            ->assertOk()
             ->assertViewHas($viewKey, fn ($dashboard) => $dashboard['recent_sdms']->pluck('id')->all() === [$match->id]);
 
+        if ($role === UserRole::StationManager) {
+            $response->assertDontSee('data-sdm-serial-search', false);
+
+            return;
+        }
+
+        $response->assertSee('data-sdm-serial-search', false);
         $this->assertSearchesAreInColumnHeaders($response->getContent());
     }
 

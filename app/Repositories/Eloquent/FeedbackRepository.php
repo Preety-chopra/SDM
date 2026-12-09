@@ -6,11 +6,14 @@ use App\Contracts\Repositories\FeedbackRepositoryInterface;
 use App\Models\Feedback;
 use App\Models\FeedbackReply;
 use App\Models\User;
+use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 
 final class FeedbackRepository implements FeedbackRepositoryInterface
 {
+    public function __construct(private TablePagination $pagination) {}
+
     public function create(array $data): Feedback
     {
         return Feedback::query()->create($data);
@@ -24,7 +27,7 @@ final class FeedbackRepository implements FeedbackRepositoryInterface
             ->withExists(['replies as has_unread_follow_ups' => fn (Builder $query) => $query->where('from_sender', true)->whereNull('read_at')])
             ->latest()
             ->latest('id')
-            ->paginate(25);
+            ->paginate($this->pagination->perPage)->withQueryString();
     }
 
     public function latestId(): int
@@ -76,7 +79,7 @@ final class FeedbackRepository implements FeedbackRepositoryInterface
             ->withMax('replies', 'id')
             ->orderByDesc('replies_max_id')
             ->latest('id')
-            ->paginate(25);
+            ->paginate($this->pagination->perPage)->withQueryString();
     }
 
     public function unreadReplyCount(User $sender): int

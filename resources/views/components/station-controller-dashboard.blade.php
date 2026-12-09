@@ -171,7 +171,7 @@
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
                 <thead class="bg-gray-50 dark:bg-gray-900/60">
-                    <tr class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                    <tr class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400"><x-table-serial-heading />
                         <th scope="col" class="px-5 py-3 sm:px-6">Submitted On</th>
                         <th scope="col" class="px-5 py-3 sm:px-6">Service</th>
                         <th scope="col" class="px-5 py-3 sm:px-6">Status</th>
@@ -180,7 +180,7 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     @forelse ($recentSdms as $memo)
-                        <tr class="transition hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20">
+                        <tr class="transition hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20"><x-table-serial-cell :number="$loop->iteration" />
                             <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->created_at->format('d M Y') }}</td>
                             <td class="whitespace-nowrap px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-200 sm:px-6">{{ $memo->service_type->code() }}</td>
                             <td class="whitespace-nowrap px-5 py-4 text-sm sm:px-6">
@@ -199,7 +199,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">No SDMs match the selected filters.</td>
+                            <td colspan="5" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6">No SDMs match the selected filters.</td>
                         </tr>
                     @endforelse
                 </tbody>

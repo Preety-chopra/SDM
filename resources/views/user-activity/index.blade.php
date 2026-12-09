@@ -53,13 +53,13 @@
 
             <section aria-label="Recorded user activity" class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200 text-left text-sm dark:divide-gray-700">
+                    <table data-server-paginated class="min-w-full divide-y divide-gray-200 text-left text-sm dark:divide-gray-700">
                         <thead class="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-900 dark:text-gray-400">
-                            <tr><th scope="col" class="px-5 py-4">Time</th><th scope="col" class="px-5 py-4">User</th><th scope="col" class="px-5 py-4">Action</th><th scope="col" class="px-5 py-4">Record / page</th><th scope="col" class="px-5 py-4">IP address / location</th><th scope="col" class="px-5 py-4">Details</th></tr>
+                            <tr><x-table-serial-heading /><th scope="col" class="px-5 py-4">Time</th><th scope="col" class="px-5 py-4">User</th><th scope="col" class="px-5 py-4">Action</th><th scope="col" class="px-5 py-4">Record / page</th><th scope="col" class="px-5 py-4">IP address / location</th><th scope="col" class="px-5 py-4">Details</th></tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
                             @forelse ($activities as $activity)
-                                <tr class="align-top text-gray-700 dark:text-gray-300">
+                                <tr class="align-top text-gray-700 dark:text-gray-300"><x-table-serial-cell :number="$activities->firstItem() + $loop->index" />
                                     <td class="whitespace-nowrap px-5 py-4"><time datetime="{{ $activity->created_at->toIso8601String() }}">{{ $activity->created_at->format('d M Y, H:i:s') }}</time><span class="mt-1 block text-xs text-gray-400">Entry #{{ $activity->id }}</span></td>
                                     <td class="px-5 py-4"><span class="font-semibold text-gray-900 dark:text-gray-100">{{ $activity->actor?->name ?? 'System / deleted user' }}</span>@if ($activity->actor)<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ $activity->actor->employee_number ?: 'User #'.$activity->actor_id }}</span>@endif</td>
                                     <td class="px-5 py-4">
@@ -100,12 +100,12 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="px-5 py-14 text-center text-gray-500 dark:text-gray-400">No activity matches these filters.</td></tr>
+                                <tr><td colspan="7" class="px-5 py-14 text-center text-gray-500 dark:text-gray-400">No activity matches these filters.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
-                @if ($activities->hasPages())<div class="border-t border-gray-200 p-5 dark:border-gray-700">{{ $activities->links() }}</div>@endif
+                <div class="border-t border-gray-200 p-5 dark:border-gray-700">{{ $activities->links() }}</div>
             </section>
         </div>
     </div>
