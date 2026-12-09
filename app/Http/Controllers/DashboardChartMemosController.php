@@ -39,6 +39,7 @@ class DashboardChartMemosController extends Controller
                 $request->status(),
                 101,
                 $request->validated('serial_number'),
+                $request->safe()->only(array_keys(CmcSdmTableRow::ASSESSMENT_COLUMNS)),
             )
             : $this->stationDashboard->memosForBar(
                 $user,
@@ -53,6 +54,9 @@ class DashboardChartMemosController extends Controller
         return response()->json([
             'memos' => $this->serialize($memos->take(100), $workflowRole),
             'has_more' => $memos->count() > 100,
+            'assessment_filter_options' => in_array($workflowRole, UserRole::cmcRoles(), true)
+                ? $this->workflowDashboard->assessmentFilterOptions($user, $workflowRole, $request->dateFrom(), $request->dateTo(), $request->serviceType(), $request->status(), $request->validated('serial_number'))
+                : [],
         ]);
     }
 

@@ -23,6 +23,7 @@ import { createColumnFilterDropdown } from './column-filter-dropdown';
 import { createSdmTextSuggestions } from './sdm-text-suggestions';
 import { createEmployeeHistorySearch } from './employee-history-search';
 import { createTableScroll } from './table-scroll';
+import { createTableOutput, installTableOutputs } from './table-output';
 
 preventInputWheelChanges();
 
@@ -38,6 +39,7 @@ Alpine.data('columnFilterDropdown', () => createColumnFilterDropdown());
 Alpine.data('sdmTextSuggestions', createSdmTextSuggestions);
 Alpine.data('employeeHistorySearch', createEmployeeHistorySearch);
 Alpine.data('tableScroll', createTableScroll);
+Alpine.data('tableOutput', createTableOutput);
 Alpine.data('feedbackForm', () => createFeedbackForm());
 Alpine.data('recallLetterNumber', createRecallLetterNumber);
 Alpine.data('recallLetterEmployee', createRecallLetterEmployee);
@@ -127,3 +129,4 @@ Alpine.data('workflowRoleDashboardCharts', (config) => createWorkflowRoleDashboa
 Alpine.data('cmcSdmSummary', createCmcSdmSummary);
 
 Alpine.start();
+Alpine.nextTick(() => installTableOutputs());

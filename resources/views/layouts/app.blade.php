@@ -16,6 +16,7 @@
         @stack('styles')
     </head>
     <body class="font-sans antialiased">
+        <x-table-output />
         <div data-app-shell x-data="appShell" @keydown.escape.window="mobileOpen = false" class="min-h-screen bg-gray-50 dark:bg-gray-900">
             <div
                 @if ($showSidebar) :class="collapsed ? 'md:pl-20' : 'md:pl-72'" @endif
@@ -53,7 +54,7 @@
             <x-sdm-action-feedback />
         @endif
 
-        @if(session('pending_sdm_summary'))
+        @if(session('pending_sdm_summary') && auth()->user()->can('viewAny', \App\Models\ServiceDeficiencyMemo::class))
             @php
                 $user = auth()->user();
                 $pendingSdmParameters = match (true) {

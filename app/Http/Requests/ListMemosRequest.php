@@ -15,6 +15,8 @@ use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Models\Line;
 use App\Models\LineSection;
+use App\Support\AssessmentColumnFilters;
+use App\Support\CmcSdmTableRow;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -36,6 +38,7 @@ class ListMemosRequest extends FormRequest
         };
 
         return [
+            ...AssessmentColumnFilters::rules(),
             'serial_number' => ['nullable', 'string', 'max:100'],
             'contractor_name' => ['nullable', 'string', 'max:255'],
             'staff_name' => ['nullable', 'string', 'max:255'],
@@ -109,6 +112,7 @@ class ListMemosRequest extends FormRequest
     {
         return array_filter(
             $this->safe()->only([
+                ...array_keys(CmcSdmTableRow::ASSESSMENT_COLUMNS),
                 'serial_number',
                 'contractor_name',
                 'staff_name',
@@ -148,6 +152,10 @@ class ListMemosRequest extends FormRequest
     private function allowedCategories(): array
     {
         $categories = ['pending', 'transferred', 'pending_action', 'urgent_pending_action'];
+
+        if ($this->user()?->hasRole(UserRole::CmcStaff->value)) {
+            $categories[] = 'processed';
+        }
 
         if ($this->user()?->hasRole(UserRole::ManagerOperations->value)) {
             $categories = [...$categories, ...array_column(AmCmcMemoCategory::cases(), 'value')];

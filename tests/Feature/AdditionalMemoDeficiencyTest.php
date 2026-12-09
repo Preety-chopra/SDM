@@ -49,6 +49,41 @@ class AdditionalMemoDeficiencyTest extends TestCase
         ]);
     }
 
+    #[TestWith([WorkflowStepType::LineReview])]
+    #[TestWith([WorkflowStepType::CmcAssessment])]
+    public function test_forwarding_multiple_added_deficiencies_saves_every_penalty_in_the_total(WorkflowStepType $stage): void
+    {
+        [$memo, $reviewer, $overcharging] = $this->reviewMemo($stage);
+        $dressCode = $memo->serviceContract->penaltyClauses()->where('serial_number', 1)->sole();
+        $mobilePhone = $memo->serviceContract->penaltyClauses()->where('serial_number', 2)->sole();
+
+        $this->actingAs($reviewer)->post(route('sdm-memos.workflow.store', $memo), [
+            ...$this->proposal($overcharging->id),
+            'items' => [
+                ['contract_penalty_clause_id' => $dressCode->id, 'proposed_amount' => 200],
+                ['contract_penalty_clause_id' => $mobilePhone->id, 'proposed_amount' => 200],
+                ['contract_penalty_clause_id' => $overcharging->id, 'proposed_amount' => 1000],
+            ],
+            'proposed_total' => 400,
+            'additional_deficiencies' => [
+                DeficiencyType::MobilePhoneOnDuty->value => ['type' => DeficiencyType::MobilePhoneOnDuty->value],
+                'overcharging' => ['type' => 'overcharging', 'overcharge_amount' => 125],
+            ],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $assessment = $memo->assessments()->sole();
+        $this->assertSame('1400.00', $assessment->proposed_total);
+        $this->assertSame([
+            $dressCode->id => '200.00',
+            $mobilePhone->id => '200.00',
+            $overcharging->id => '1000.00',
+        ], $assessment->items()->orderBy('contract_penalty_clause_id')->pluck('proposed_amount', 'contract_penalty_clause_id')->all());
+        $this->assertSame(3, $memo->deficiencies()->count());
+        $this->assertDatabaseHas('audit_logs', [
+            'auditable_id' => $memo->id, 'actor_id' => $reviewer->id, 'event' => 'memo.assessment.created',
+        ]);
+    }
+
     public function test_missing_required_details_do_not_change_the_memo_or_workflow(): void
     {
         [$memo, $reviewer, $clause] = $this->reviewMemo();

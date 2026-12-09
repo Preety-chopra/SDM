@@ -56,19 +56,20 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
         ])->values();
     }
 
-    public function memos(?int $contractorId, ?string $employeeNumber, ?int $excludeMemoId = null, bool $highlightStaffProposal = false, ?string $serialNumber = null): LengthAwarePaginator
+    public function memos(?int $contractorId, ?string $employeeNumber, ?int $excludeMemoId = null, bool $highlightStaffProposal = false, ?string $serialNumber = null, array $assessmentFilters = []): LengthAwarePaginator
     {
         return $this->employeeMemos($contractorId, $employeeNumber)->select('service_deficiency_memos.*')
             ->with('contractor:id,name')
             ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
             ->when($excludeMemoId, fn (Builder $query) => $query->whereKeyNot($excludeMemoId))
+            ->tap(fn (Builder $query) => AssessmentColumnQuery::apply($query, $assessmentFilters))
             ->tap(CmcSdmTableQuery::forLiveMemos(...))
             ->when($highlightStaffProposal, CmcSdmTableQuery::withStaffProposal(...))
             ->orderByDesc('incident_date')->orderByDesc('id')
             ->paginate(20, ['*'], 'memos_page')->withQueryString();
     }
 
-    public function historicalRecords(?int $contractorId, ?string $employeeNumber, ?string $serialNumber = null): LengthAwarePaginator
+    public function historicalRecords(?int $contractorId, ?string $employeeNumber, ?string $serialNumber = null, array $assessmentFilters = []): LengthAwarePaginator
     {
         return $this->employeeImports($contractorId, $employeeNumber)->select([
             'id', 'contractor_id', 'memo_number', 'employee_name', 'employee_number', 'aadhaar_number', 'incident_date', 'source_date',
@@ -77,6 +78,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
         ])->with('contractor:id,name')
             ->tap(CmcSdmTableQuery::forImportedMemos(...))
             ->when(filled($serialNumber), fn (Builder $query) => $query->where('memo_number', $serialNumber))
+            ->tap(fn (Builder $query) => AssessmentColumnQuery::apply($query, $assessmentFilters))
             ->orderByDesc('incident_date')->orderByDesc('id')
             ->paginate(20, ['*'], 'historical_page')->withQueryString();
     }
@@ -90,6 +92,17 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
             ->whereRaw("employee_number LIKE ? ESCAPE '!'", [$prefix])->toBase();
 
         return $numbers->union($imported)->orderBy('employee_number')->limit(20)->pluck('employee_number');
+    }
+
+    public function assessmentFilterOptions(?int $contractorId, ?string $employeeNumber, ?int $excludeMemoId = null, ?string $serialNumber = null): array
+    {
+        return [
+            'live' => AssessmentColumnQuery::options($this->employeeMemos($contractorId, $employeeNumber)
+                ->when($excludeMemoId, fn (Builder $query) => $query->whereKeyNot($excludeMemoId))
+                ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))),
+            'imported' => AssessmentColumnQuery::options($this->employeeImports($contractorId, $employeeNumber)
+                ->when(filled($serialNumber), fn (Builder $query) => $query->where('memo_number', $serialNumber))),
+        ];
     }
 
     private function employeeMemos(?int $contractorId, ?string $employeeNumber): Builder

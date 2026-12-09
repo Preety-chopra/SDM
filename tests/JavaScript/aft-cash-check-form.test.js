@@ -51,6 +51,22 @@ test('the editor always retains at least one row and restores draft values', () 
     assert.equal(component.entries[0].check_type, 'SURP');
 });
 
+test('AFT overcharge and remarks restore independently for each row and start blank on new rows', () => {
+    const component = form([
+        { overcharge_amount: 0, aft_remarks: 'First remark' },
+        { overcharge_amount: 125, aft_remarks: 'Second remark\nNext line' },
+    ]);
+    assert.equal(component.entries[0].overcharge_amount, '0');
+    assert.equal(component.entries[0].aft_remarks, 'First remark');
+    assert.equal(component.entries[1].overcharge_amount, '125');
+    assert.equal(component.entries[1].aft_remarks, 'Second remark\nNext line');
+    component.remove(0);
+    component.add();
+    assert.equal(component.entries[0].aft_remarks, 'Second remark\nNext line');
+    assert.equal(component.entries[1].overcharge_amount, '');
+    assert.equal(component.entries[1].aft_remarks, '');
+});
+
 test('station suggestions follow the selected line and clear stale selections', () => {
     const component = form();
     component.stations = [

@@ -21,6 +21,8 @@ function chartMemoModal(config) {
         chartModalError: '',
         chartMemos: [],
         chartMemosTruncated: false,
+        chartAssessmentFilters: {},
+        chartAssessmentOptions: {},
         chartModalTitle: '',
         chartModalTrigger: null,
         chartSerialNumber: '',
@@ -31,6 +33,8 @@ function chartMemoModal(config) {
             this.chartModalTitle = title;
             this.chartModalOpen = true;
             this.chartSelectedFilters = selectedFilters;
+            this.chartAssessmentFilters = {};
+            this.chartAssessmentOptions = {};
             this.chartSerialNumber = config.filters.serial_number || '';
             this.$nextTick(() => this.$refs.chartModalClose?.focus());
             await this.loadChartMemos();
@@ -43,7 +47,7 @@ function chartMemoModal(config) {
             this.chartMemosTruncated = false;
 
             const url = buildChartMemosUrl(config.chartMemosUrl, config.filters, {
-                ...this.chartSelectedFilters, serial_number: this.chartSerialNumber.trim(),
+                ...this.chartSelectedFilters, ...this.chartAssessmentFilters, serial_number: this.chartSerialNumber.trim(),
             });
 
             try {
@@ -57,6 +61,7 @@ function chartMemoModal(config) {
                 const payload = await response.json();
                 if (requestId !== this.chartRequestId) return;
                 this.chartMemos = payload.memos;
+                this.chartAssessmentOptions = payload.assessment_filter_options || {};
                 this.chartMemosTruncated = payload.has_more;
             } catch (error) {
                 if (requestId === this.chartRequestId) this.chartModalError = error.message || 'Unable to load the SDMs for this chart bar.';

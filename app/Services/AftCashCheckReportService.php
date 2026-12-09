@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 
 final class AftCashCheckReportService
 {
-    private const array INPUT_FIELDS = ['check_date', 'station_id', 'check_type', 'tom_number', 'check_time', 'operator_name', 'employee_number', 'employer', 'eos_number', 'cash_as_per_eos', 'actual_cash', 'hidden_amount'];
+    private const array INPUT_FIELDS = ['check_date', 'station_id', 'check_type', 'tom_number', 'check_time', 'operator_name', 'employee_number', 'employer', 'eos_number', 'cash_as_per_eos', 'actual_cash', 'hidden_amount', 'overcharge_amount', 'aft_remarks'];
 
     public function __construct(
         private AftCashCheckReportRepositoryInterface $reports,

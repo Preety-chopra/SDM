@@ -38,6 +38,90 @@ class CmcStaffSdmTableTest extends TestCase
 
     private Station $station;
 
+    #[TestWith(['proposed_penalty_amount', '2500'])]
+    #[TestWith(['proposed_negative_points', '0'])]
+    #[TestWith(['cumulative_negative_points', '2.5'])]
+    #[TestWith(['proposed_action', 'Recall'])]
+    public function test_assessment_dropdowns_filter_lists_and_charts_before_pagination(string $field, string $value): void
+    {
+        $this->importedRecord('PRIOR-POINTS');
+        $match = $this->memo('FILTER-MATCH');
+        $this->assessment($match, 1, 0, 'proposed', ['proposed_total' => 2500, 'staff_action' => 'recall']);
+        // Superseded proposals must not match the dropdown selection.
+        $other = $this->memo('FILTER-OTHER', ['employee_number' => 'OTHER']);
+        $this->assessment($other, 1, 0, 'proposed', ['proposed_total' => 2500, 'staff_action' => 'recall']);
+        $this->assessment($other, 2, 4, 'proposed', ['proposed_total' => 1000]);
+        for ($index = 0; $index < 16; $index++) {
+            $this->assessment($this->memo('FILTER-FILLER-'.$index, ['employee_number' => 'OTHER']), 1, 4, 'proposed');
+        }
+
+        $response = $this->get(route('sdm-memos.index', [$field => $value]))->assertOk();
+
+        $this->assertSame(['FILTER-MATCH'], $response->viewData('memos')->pluck('serial_number')->all());
+        foreach (['Proposed Penalty Amount', 'Cumulative Negative Points', 'Proposed Negative Points', 'Proposed Action'] as $label) {
+            $response->assertSee('data-column-filter="'.$label.'"', false);
+        }
+        $this->getJson(route('dashboard.chart-sdms', [...$this->dashboardDates(), $field => $value]))
+            ->assertOk()->assertJsonCount(1, 'memos')->assertJsonPath('memos.0.serial_number', 'FILTER-MATCH');
+    }
+
+    public function test_history_assessment_dropdowns_filter_live_imported_and_working_records(): void
+    {
+        $this->importedRecord('HISTORY-MATCH', ['contractor_penalty' => 2500, 'recommended_action' => 'Recall']);
+        $this->importedRecord('HISTORY-OTHER');
+        $match = $this->memo('LIVE-MATCH');
+        $this->assessment($match, 1, 2, 'approved', ['proposed_total' => 2500, 'staff_action' => 'recall']);
+        $this->assessment($this->memo('LIVE-OTHER'), 1, 4, 'approved');
+        $filters = ['contractor_id' => $this->contractor->id, 'employee_number' => '009001', 'proposed_penalty_amount' => '2500'];
+
+        $details = $this->get(route('employee-history.assessments', $filters))->assertOk();
+
+        $this->assertSame(['LIVE-MATCH'], $details->viewData('memos')->pluck('serial_number')->all());
+        $this->assertSame(['HISTORY-MATCH'], $details->viewData('historicalRecords')->pluck('memo_number')->all());
+        $working = $this->get(route('employee-history.index', $filters))->assertOk();
+        $this->assertSame(['HISTORY-MATCH', 'LIVE-MATCH'], $working->viewData('records')->pluck('memo')->all());
+        $this->assertSame([2.5, 7.0], $working->viewData('records')->pluck('cumulative')->all());
+        $working->assertSee('data-column-filter="Proposed Penalty Amount on Contractor"', false);
+    }
+
+    public function test_assessment_choices_span_pages_and_preserve_zero_and_scoped_values(): void
+    {
+        $this->assessment($this->memo('ZERO'), 1, 0, 'proposed', ['proposed_total' => 0]);
+        for ($index = 0; $index < 16; $index++) {
+            $this->assessment($this->memo('OTHER-'.$index), 1, 4, 'proposed', ['proposed_total' => 2500]);
+        }
+        $this->assessment($this->memo('HIDDEN-DRAFT', ['status' => MemoStatus::Draft, 'created_by' => User::factory()->create()->id]), 1, 99, 'proposed', ['proposed_total' => 99999]);
+
+        $response = $this->get(route('sdm-memos.index', ['page' => 2, 'proposed_penalty_amount' => '2500']))->assertOk();
+
+        $this->assertSame(['0', '2500'], $response->viewData('assessmentFilterOptions')['proposed_penalty_amount']->pluck('value')->all());
+        $this->assertSame(16, $response->viewData('memos')->total());
+        $this->assertCount(1, $response->viewData('memos')->items());
+        $response->assertSee('value="2500" selected', false);
+        $this->get(route('sdm-memos.index', ['proposed_penalty_amount' => '']))->assertOk()
+            ->assertViewHas('memos', fn ($memos): bool => $memos->total() === 17);
+        $this->get(route('sdm-memos.index', ['proposed_negative_points' => '0']))->assertOk()
+            ->assertSee(route('sdm-memos.index', ['proposed_negative_points' => '0', 'category' => 'processed']));
+    }
+
+    public function test_missing_assessment_values_are_distinct_from_zero(): void
+    {
+        $this->memo('UNASSESSED', ['employee_number' => null]);
+        $this->assessment($this->memo('ZERO'), 1, 0, 'proposed', ['proposed_total' => 0]);
+
+        $response = $this->get(route('sdm-memos.index', ['proposed_penalty_amount' => '__unavailable__']))->assertOk();
+
+        $this->assertSame(['UNASSESSED'], $response->viewData('memos')->pluck('serial_number')->all());
+        $this->get(route('sdm-memos.index', ['cumulative_negative_points' => '__unavailable__']))->assertOk()
+            ->assertViewHas('memos', fn ($memos): bool => $memos->pluck('serial_number')->all() === ['UNASSESSED']);
+    }
+
+    public function test_assessment_filters_validate_numeric_values(): void
+    {
+        $this->get(route('sdm-memos.index', ['proposed_penalty_amount' => '-1', 'cumulative_negative_points' => 'invalid', 'proposed_negative_points' => ['1']]))
+            ->assertRedirect()->assertSessionHasErrors(['proposed_penalty_amount', 'cumulative_negative_points', 'proposed_negative_points']);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

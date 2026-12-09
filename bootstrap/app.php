@@ -38,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 || ($request->routeIs('recall-letters.staff-lookup') && $request->expectsJson())
                 || ($request->routeIs('employee-history.employee-numbers') && $request->expectsJson())
                 || ($request->routeIs('aft-cash-check-reports.operator-suggestions') && $request->expectsJson())
+                || ($request->routeIs('tables.output') && $request->expectsJson())
                 || ($request->routeIs('feedback.store') && $request->expectsJson()),
         );
 

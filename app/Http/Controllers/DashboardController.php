@@ -7,7 +7,9 @@ use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
 use App\Http\Requests\DashboardRequest;
+use App\Models\AftCashCheckReport;
 use App\Models\ServiceDeficiencyMemo;
+use App\Services\AftCashCheckReportService;
 use App\Services\CmcSdmSummaryService;
 use App\Services\LineManagerDashboardService;
 use App\Services\RoleService;
@@ -16,6 +18,7 @@ use App\Services\StationControllerDashboardService;
 use App\Services\StationManagerDashboardService;
 use App\Services\UserService;
 use App\Services\WorkflowRoleDashboardService;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -29,10 +32,21 @@ class DashboardController extends Controller
         private LineManagerDashboardService $lineManagerDashboard,
         private WorkflowRoleDashboardService $workflowRoleDashboard,
         private CmcSdmSummaryService $cmcSdmSummary,
+        private AftCashCheckReportService $cashChecks,
     ) {}
 
     public function __invoke(DashboardRequest $request): View
     {
+        if ($request->user()->hasRole(UserRole::DgmAft)) {
+            Gate::authorize('viewAny', AftCashCheckReport::class);
+
+            return view('aft-cash-check-reports.index', [
+                'title' => 'DGM AFT Dashboard',
+                'reports' => $this->cashChecks->paginateFor($request->user(), pending: true),
+                'pending' => true,
+            ]);
+        }
+
         $canManageUsers = $request->user()->can(UserPermission::ViewUsers->value);
         $canUseMemos = $request->user()->can('viewAny', ServiceDeficiencyMemo::class);
 
@@ -48,7 +62,6 @@ class DashboardController extends Controller
             UserRole::CmcTeamLead,
             UserRole::CmcStaff,
             UserRole::DeputyGeneralManager,
-            UserRole::DgmAft,
         ])->first(fn (UserRole $role): bool => $request->user()->hasRole($role->value));
 
         return view('dashboard', [

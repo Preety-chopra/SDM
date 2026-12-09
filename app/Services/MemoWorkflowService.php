@@ -336,13 +336,7 @@ final class MemoWorkflowService
         $action = $data['action'];
         $isCancellationRequest = $action === 'request_cancellation';
         $isCancellation = in_array($action, ['cancel', 'cancel_after_counselling'], true);
-        $isCmcTeamLeadVerification = $step->stage === WorkflowStepType::CmcAssessment
-            && ! $memo->isAftInspection()
-            && $actor->is_enabled
-            && $actor->hasRole(UserRole::CmcTeamLead->value)
-            && $actor->can(UserPermission::ActOnRoutedMemos->value);
-
-        if (($step->assigned_to !== $actor->id && ! $isCmcTeamLeadVerification) || $step->decision !== 'pending') {
+        if ($step->assigned_to !== $actor->id || $step->decision !== 'pending') {
             abort(403);
         }
 

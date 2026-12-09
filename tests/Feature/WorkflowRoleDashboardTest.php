@@ -44,7 +44,6 @@ class WorkflowRoleDashboardTest extends TestCase
     #[TestWith([UserRole::CmcTeamLead])]
     #[TestWith([UserRole::CmcStaff])]
     #[TestWith([UserRole::DeputyGeneralManager])]
-    #[TestWith([UserRole::DgmAft])]
     public function test_dashboards_hide_recent_assigned_sdms_and_keep_workflow_charts(UserRole $role): void
     {
         $this->actingAs($this->user($role))->get(route('dashboard'))
@@ -86,7 +85,7 @@ class WorkflowRoleDashboardTest extends TestCase
             ->assertSee('Select a bar to view its SDMs.')
             ->assertSee('chartMemosUrl', false)
             ->assertSee('Select an SDM below to open its full details.')
-            ->assertSeeInOrder(['SDM Serial Number', '>Line</th>', '>Station</th>', '>Proposed Action</th>', '>Status</th>'], false)
+            ->assertSeeInOrder(['SDM Serial Number', '>Line</th>', '>Station</th>', 'aria-label="Open Proposed Action filter"', '>Status</th>'], false)
             ->assertDontSee('OTHER-AM-CMC')
             ->assertViewHas('workflowRoleDashboard', fn (array $dashboard): bool => $dashboard['recent_sdms']->modelKeys() === [$completed->id, $pending->id]);
     }

@@ -1,5 +1,5 @@
 @php($printing = $printing ?? false)
-@if($report->rows->isEmpty() && ! filled($filters['serial_number'] ?? null))
+@if($report->rows->isEmpty() && ! filled($filters['serial_number'] ?? null) && empty(array_intersect_key($filters, \App\Support\CmcSdmTableRow::ASSESSMENT_COLUMNS)))
     <p class="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
         {{ filled($filters['serial_number'] ?? null) ? 'No SDM found in this list' : 'No working records found for employee '.$filters['employee_number'].' at this agency.' }}
     </p>
@@ -29,7 +29,13 @@
                         <thead class="text-center">
                             <tr>
                                 @foreach($report::COLUMNS as $key => $label)
-                                    <th scope="col" @class(['px-2 py-3 align-middle', 'w-1/5 min-w-48' => $key === 'discrepancies', 'min-w-40' => $key === 'action'])>{{ $label }}</th>
+                                    <th scope="col" @class(['px-2 py-3 align-middle', 'w-1/5 min-w-48' => $key === 'discrepancies', 'min-w-40' => $key === 'action'])>
+                                        @if(! $printing && ($field = array_search($key, \App\Support\AssessmentColumnFilters::REPORT_FIELDS, true)))
+                                            <x-assessment-column-filter :field="$field" :label="$label" :options="$assessmentFilterOptions[$field] ?? []" :selected="$filters[$field] ?? ''" tone="plain" />
+                                        @else
+                                            {{ $label }}
+                                        @endif
+                                    </th>
                                     @if($key === 'sequence')
                                         <th scope="col" class="px-2 py-3 align-middle">SDM serial number @unless($printing)<x-sdm-serial-search />@endunless</th>
                                     @endif

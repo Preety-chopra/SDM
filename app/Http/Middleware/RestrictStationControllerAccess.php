@@ -12,6 +12,7 @@ class RestrictStationControllerAccess
     private const ALLOWED_ROUTES = [
         'profile.edit',
         'password.update',
+        'tables.output',
         'feedback.store',
         'feedback.inbox',
         'feedback.thread',

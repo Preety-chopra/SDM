@@ -27,7 +27,7 @@
                 </p>
                 <div>
                     <x-input-label :for="$prefix.'-proposed-amount'" value="Proposed amount" required/>
-                    <input id="{{ $prefix }}-proposed-amount" type="number" min="0" step="1" x-model="clauseAmounts['{{ $clause->id }}']" class="{{ $inputClass }}">
+                    <input id="{{ $prefix }}-proposed-amount" type="number" min="0" step="1" x-model="clauseAmounts['{{ $clause->id }}']" @input="updateClauseAmount('{{ $clause->id }}', $event.target.value)" class="{{ $inputClass }}">
                 </div>
             @endif
             <div class="grid gap-3 md:grid-cols-3">

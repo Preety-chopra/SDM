@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\AmCmcMemoCategory;
 use App\Enums\AmCmcReceivedSdmTab;
+use App\Enums\CmcTeamLeadMemoCategory;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStepType;
 use App\Http\Requests\BulkCmcMemoActionRequest;
@@ -27,8 +28,17 @@ class MemoWorkflowController extends Controller
         $forwardingToCmcTeamLead = $data['action'] === 'forward'
             && $sdmMemo->workflow_version >= 2
             && $sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::AmCmcToScrutiny;
+        $returningToCmcStaff = $data['action'] === 'return'
+            && $sdmMemo->workflow_version >= 2
+            && $sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::CmcVerification
+            && $request->user()->hasRole(UserRole::CmcTeamLead->value);
 
         $this->workflow->act($sdmMemo, $request->user(), $data);
+
+        if ($returningToCmcStaff) {
+            return redirect()->route('sdm-memos.index', ['category' => CmcTeamLeadMemoCategory::ProcessedByStaff->value])
+                ->with('status', 'SDM workflow updated.');
+        }
 
         if ($forwardingToCmcTeamLead) {
             return redirect()->route('sdm-memos.index', ['category' => AmCmcMemoCategory::ReceivedFromLines->value])

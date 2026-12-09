@@ -158,7 +158,7 @@ class EmployeeHistoryTest extends TestCase
         $document = new \DOMDocument;
         $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($document);
-        $cells = fn (string $query) => array_map(fn ($cell) => trim($cell->nodeName === 'th' ? $xpath->evaluate('string(text()[1])', $cell) : $cell->textContent), iterator_to_array($xpath->query($query)));
+        $cells = fn (string $query) => array_map(fn ($cell) => trim($cell->nodeName === 'th' ? $xpath->evaluate('string(.//button[@popovertarget]/span[1] | ./text()[normalize-space()])', $cell) : $cell->textContent), iterator_to_array($xpath->query($query)));
 
         $this->assertSame(['Sr.No.', 'SDM serial number', 'Incident Date', 'Line', 'Station', 'Discrepancies', 'Proposed Action on outsourced Staff', 'Proposed Penalty Amount on Contractor', 'Proposed Negative Points on Outsourced staff', 'Cumulative Negative Points on staff'], $cells('//table/thead/tr[last()]/th'));
         $this->assertSame(['1', '00047', '01-Jan-25', '2S', 'HCC', 'Left post early', 'Warning', '200', '2.5', '2.5'], $cells('//table/tbody/tr[1]/td'));
@@ -407,7 +407,7 @@ class EmployeeHistoryTest extends TestCase
         $this->assertSame([
             'SDM Serial Number', 'SDM Type', 'SDM Deficiency', 'Line', 'Station', 'Incident Date', 'Proposed Penalty Amount',
             'Cumulative Negative Points', 'Proposed Negative Points', 'Proposed Action', 'SNO', 'ON DUTY STAFF', 'FILE NO', 'Aadhar Number', 'C&P No',
-        ], array_map(fn (\DOMNode $cell): string => trim($xpath->evaluate('string(text()[1])', $cell)), iterator_to_array($xpath->query($table.'/thead/tr/th'))));
+        ], array_map(fn (\DOMNode $cell): string => trim($xpath->evaluate('string(.//button[@popovertarget]/span[1] | ./text()[normalize-space()])', $cell)), iterator_to_array($xpath->query($table.'/thead/tr/th'))));
         $this->assertSame([
             'HISTORY-42', '—', 'Reported late', '8 E', 'TEST STATION', '01 Jan 2025', '₹1,235', '0', '2.5', 'Written warning',
             '1', 'Workbook Staff', '009001', 'XXXX XXXX 9012', 'CP/42',

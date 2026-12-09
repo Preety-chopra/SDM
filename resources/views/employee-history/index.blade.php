@@ -76,7 +76,7 @@
                                 @foreach ($cmcSdmHeadings as $heading)
                                     <th scope="col" class="whitespace-nowrap px-3 py-3">{{ $heading }}@if($heading === 'SDM Serial Number')<x-sdm-serial-search />@endif</th>
                                 @endforeach
-                                <x-cmc-sdm-assessment-headings />
+                                <x-cmc-sdm-assessment-headings :options="$assessmentFilterOptions['live'] ?? []" :filters="$filters" />
                                 <th scope="col" class="whitespace-nowrap px-3 py-3">Employee</th>
                                 <th scope="col" class="whitespace-nowrap px-3 py-3">Status</th>
                                 <th scope="col" class="whitespace-nowrap px-3 py-3">Assessment status</th>
@@ -129,7 +129,7 @@
                                 @foreach($cmcSdmHeadings as $heading)
                                     <th scope="col" class="whitespace-nowrap px-3 py-3">{{ $heading }}@if($heading === 'SDM Serial Number')<x-sdm-serial-search />@endif</th>
                                 @endforeach
-                                <x-cmc-sdm-assessment-headings />
+                                <x-cmc-sdm-assessment-headings :options="$assessmentFilterOptions['imported'] ?? []" :filters="$filters" />
                                 <th scope="col" class="px-3 py-3">SNO</th>
                                 <th scope="col" class="whitespace-nowrap px-3 py-3">ON DUTY STAFF</th>
                                 <th scope="col" class="whitespace-nowrap px-3 py-3">FILE NO</th>

@@ -1,5 +1,11 @@
-<x-app-layout title="AFT Cash Check Reports">
-    <x-slot name="header"><div class="flex flex-wrap items-center justify-between gap-3"><div><h1 class="text-xl font-bold text-gray-900 dark:text-white">AFT Cash Check Reports</h1><p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Cash inspections and review progress.</p></div>@can('create', \App\Models\AftCashCheckReport::class)<a href="{{ route('aft-cash-check-reports.create') }}" class="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">New cash-check report</a>@endcan</div></x-slot>
+<x-app-layout :title="$title ?? 'AFT Cash Check Reports'">
+    @isset($title)
+        <x-slot name="topbarHeading">
+            <h1 id="dashboard-heading" class="truncate text-xl font-bold tracking-tight text-gray-950 sm:text-3xl dark:text-white">{{ $title }}</h1>
+        </x-slot>
+    @else
+        <x-slot name="header"><div class="flex flex-wrap items-center justify-between gap-3"><div><h1 class="text-xl font-bold text-gray-900 dark:text-white">AFT Cash Check Reports</h1><p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Cash inspections and review progress.</p></div>@can('create', \App\Models\AftCashCheckReport::class)<a href="{{ route('aft-cash-check-reports.create') }}" class="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">New cash-check report</a>@endcan</div></x-slot>
+    @endisset
     <div class="py-8"><div class="mx-auto flex max-w-7xl flex-col gap-5 px-4 sm:px-6 lg:px-8">
         <x-auth-session-status :status="session('status')" />
         <x-input-error :messages="$errors->all()" />

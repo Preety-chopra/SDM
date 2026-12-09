@@ -33,7 +33,7 @@
                             ...$filters,
                             'pending_stage' => $pendingStage?->value,
                             'category' => $tab['category'],
-                        ]);
+                        ], filled(...));
                     @endphp
                     <a
                         href="{{ route('sdm-memos.index', $tabParameters) }}"
@@ -52,7 +52,7 @@
                 @foreach ([null, ...$sdmTypes] as $type)
                     @php
                         $typeIsActive = ($filters['service_type'] ?? null) === $type?->value;
-                        $typeParameters = array_filter([...$filters, 'pending_stage' => $pendingStage?->value, 'category' => $category, 'service_type' => $type?->value]);
+                        $typeParameters = array_filter([...$filters, 'pending_stage' => $pendingStage?->value, 'category' => $category, 'service_type' => $type?->value], filled(...));
                     @endphp
                     <a href="{{ route('sdm-memos.index', $typeParameters) }}"
                         @if($typeIsActive) aria-current="page" @endif
@@ -68,7 +68,7 @@
             <nav aria-label="{{ $verificationTab ? 'CMC verification queue' : 'SDMs received from Lines' }}" class="mb-5 flex flex-wrap gap-2">
                 @foreach ($queueTabs as $tab)
                     <a
-                        href="{{ route('sdm-memos.index', array_filter([...$filters, 'pending_stage' => $pendingStage?->value, 'category' => $category, $queueTabParameter => $tab->value])) }}"
+                        href="{{ route('sdm-memos.index', array_filter([...$filters, 'pending_stage' => $pendingStage?->value, 'category' => $category, $queueTabParameter => $tab->value], filled(...))) }}"
                         @if($queueTab === $tab) aria-current="page" @endif
                         @class([
                             'rounded-lg border px-4 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500',
@@ -83,7 +83,7 @@
         @if ($pendingStage)
             <div class="mb-5 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
                 <p><strong>Pending at {{ $pendingStage->levelLabel() }}:</strong> showing memos awaiting {{ $pendingStage->label() }} action.</p>
-                <a href="{{ route('sdm-memos.index', array_filter([...$filters, 'category' => $category, ...$queueTabParameters])) }}" class="shrink-0 font-bold text-amber-900 hover:underline dark:text-amber-200">Clear pending-stage filter</a>
+                <a href="{{ route('sdm-memos.index', array_filter([...$filters, 'category' => $category, ...$queueTabParameters], filled(...))) }}" class="shrink-0 font-bold text-amber-900 hover:underline dark:text-amber-200">Clear pending-stage filter</a>
             </div>
         @endif
         @unless($headerFilterTable)
@@ -286,7 +286,7 @@
                                     <x-cmc-sdm-operator-headings :options="$operatorFilterOptions" :filters="$filters" />
                                 @endif
                                 @if($cmcSdmTable && $heading === 'Submitted on')
-                                    <x-cmc-sdm-assessment-headings />
+                                    <x-cmc-sdm-assessment-headings :options="$assessmentFilterOptions" :filters="$filters" form="sdm-filter-form" />
                                 @endif
                                 <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                                     @if($heading === 'SDM serial number')

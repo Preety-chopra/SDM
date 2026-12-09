@@ -101,6 +101,11 @@ export function createMemoAssessment(selectedClauses = []) {
             this.updateProposedTotal();
         },
 
+        updateClauseAmount(id, value) {
+            this.clauseAmounts[id] = value;
+            this.updateProposedTotal();
+        },
+
         updateCalculation(id, field, value) {
             const clause = this.clauses[id];
             if (!clause) return;

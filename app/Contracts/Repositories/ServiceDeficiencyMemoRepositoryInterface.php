@@ -24,6 +24,8 @@ interface ServiceDeficiencyMemoRepositoryInterface
      */
     public function operatorFilterOptionsFor(User $user, array $filters = [], ?WorkflowStage $pendingStage = null, ?string $category = null, ?AmCmcReceivedSdmTab $receivedTab = null, ?CmcVerificationSdmTab $verificationTab = null): array;
 
+    public function assessmentFilterOptionsFor(User $user, array $filters = [], ?WorkflowStage $pendingStage = null, ?string $category = null, ?AmCmcReceivedSdmTab $receivedTab = null, ?CmcVerificationSdmTab $verificationTab = null): array;
+
     /**
      * @param  array<string, int|string>  $filters
      * @param  list<int>  $memoIds

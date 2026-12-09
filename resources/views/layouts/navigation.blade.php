@@ -61,17 +61,29 @@
                     >{{ $pendingMemoCount > 99 ? '99+' : $pendingMemoCount }}</span>
                 @endif
             </a>
-            @if (Auth::user()->hasRole(\App\Enums\UserRole::ManagerOperations))
-                <ul x-show="! collapsed || mobileOpen" class="flex flex-col gap-1 border-l border-gray-200 pl-5 dark:border-gray-700" aria-label="SDM submenus">
-                    @foreach ([
+            @php
+                $sdmSubmenus = match (true) {
+                    Auth::user()->hasRole(\App\Enums\UserRole::ManagerOperations) => [
                         '' => 'All Memos',
                         \App\Enums\AmCmcMemoCategory::ReceivedFromLines->value => 'SDMs Received From Lines',
                         \App\Enums\AmCmcMemoCategory::ProcessedByCmc->value => 'SDMs Processed By CMC',
                         \App\Enums\AmCmcMemoCategory::ApprovedByDgmCmc->value => 'SDMs Approved By DGM/CMC',
-                    ] as $memoCategory => $memoLabel)
+                    ],
+                    Auth::user()->hasRole(\App\Enums\UserRole::CmcStaff) => [
+                        '' => 'All SDMs',
+                        'pending' => 'Pending SDMs',
+                        'processed' => 'Processed SDMs',
+                    ],
+                    default => [],
+                };
+            @endphp
+            @if ($sdmSubmenus)
+                <ul x-show="! collapsed || mobileOpen" class="flex flex-col gap-1 border-l border-gray-200 pl-5 dark:border-gray-700" aria-label="SDM submenus">
+                    @foreach ($sdmSubmenus as $memoCategory => $memoLabel)
                         @php
                             $isCurrentMemoCategory = request()->routeIs('sdm-memos.index')
-                                && (request()->query('category') ?? '') === $memoCategory;
+                                && ((request()->query('category') ?? '') === $memoCategory
+                                    || ($memoCategory === 'pending' && in_array(request()->query('category'), ['pending_action', 'urgent_pending_action'], true)));
                         @endphp
                         <li>
                             <a

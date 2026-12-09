@@ -83,6 +83,7 @@ class ServiceDeficiencyMemoController extends Controller
         $isLineManager = $request->user()->hasRole(UserRole::AssistantManager->value);
         $isAmCmc = $request->user()->hasRole(UserRole::ManagerOperations->value);
         $isCmcTeamLead = $request->user()->hasRole(UserRole::CmcTeamLead->value);
+        $isCmcStaff = $request->user()->hasRole(UserRole::CmcStaff->value);
         $usesHeaderFilterTable = $request->user()->hasAnyRole([
             UserRole::Aft->value,
             UserRole::DgmAft->value,
@@ -109,13 +110,17 @@ class ServiceDeficiencyMemoController extends Controller
                 ->all(),
             default => MemoStatus::cases(),
         };
-        $memoCategoryTabs = [['category' => null, 'label' => 'All Memos']];
+        $memoCategoryTabs = [['category' => null, 'label' => $isCmcStaff ? 'All SDMs' : 'All Memos']];
 
         if (! $isAmCmc && ! $isCmcTeamLead) {
             $memoCategoryTabs[] = [
                 'category' => in_array($category, ['pending_action', 'urgent_pending_action'], true) ? 'pending_action' : 'pending',
-                'label' => 'Pending Memos',
+                'label' => $isCmcStaff ? 'Pending SDMs' : 'Pending Memos',
             ];
+        }
+
+        if ($isCmcStaff) {
+            $memoCategoryTabs[] = ['category' => 'processed', 'label' => 'Processed SDMs'];
         }
 
         if (! $isDownstreamWorkflowUser) {
@@ -193,6 +198,9 @@ class ServiceDeficiencyMemoController extends Controller
             'lineManagerStatusView' => $isLineManager,
             'cmcTeamLeadTable' => $isCmcTeamLead,
             'cmcSdmTable' => $request->user()->hasAnyRole(UserRole::cmcRoles()),
+            'assessmentFilterOptions' => $request->user()->hasAnyRole(UserRole::cmcRoles())
+                ? $this->memos->assessmentFilterOptionsFor($request->user(), $filters, $pendingStage, $category, $receivedTab, $verificationTab)
+                : [],
             'operatorFilterOptions' => $request->user()->hasAnyRole(UserRole::cmcRoles())
                 ? $this->memos->operatorFilterOptionsFor($request->user(), $filters, $pendingStage, $category, $receivedTab, $verificationTab)
                 : [],

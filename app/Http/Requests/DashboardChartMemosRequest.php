@@ -3,9 +3,15 @@
 namespace App\Http\Requests;
 
 use App\Enums\UserRole;
+use App\Support\AssessmentColumnFilters;
 
 class DashboardChartMemosRequest extends DashboardRequest
 {
+    public function rules(): array
+    {
+        return [...parent::rules(), ...AssessmentColumnFilters::rules()];
+    }
+
     public function authorize(): bool
     {
         $user = $this->user();
@@ -18,7 +24,6 @@ class DashboardChartMemosRequest extends DashboardRequest
                 UserRole::CmcTeamLead->value,
                 UserRole::CmcStaff->value,
                 UserRole::DeputyGeneralManager->value,
-                UserRole::DgmAft->value,
             ], true),
         ) ?? false;
     }

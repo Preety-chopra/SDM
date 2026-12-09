@@ -20,14 +20,14 @@ export function createAftCashCheckForm() {
             const row = {
                 check_date: this.today, line_id: '', station_id: '', check_type: 'SURP', tom_number: '', check_time: '',
                 operator_name: '', employee_number: '', employer: '', eos_number: '',
-                cash_as_per_eos: '', actual_cash: '', hidden_amount: '',
+                cash_as_per_eos: '', actual_cash: '', hidden_amount: '', overcharge_amount: '', aft_remarks: '',
                 ...values, _key: this.nextKey++, _operators: [], _autoOperator: '', _autoEmployer: '', _resolvedEmployee: '', _lookupVersion: 0, _operatorMessage: '',
             };
             row.line_id = String(values.line_id || station?.line_id || line?.id || '');
             row.check_type = 'SURP';
             row.station_search = station ? this.stationLabel(station) : '';
             row.check_date = String(row.check_date || '').replace(/^(\d{2})-(\d{2})-(\d{4})$/, '$3-$2-$1');
-            for (const field of ['cash_as_per_eos', 'actual_cash', 'hidden_amount']) {
+            for (const field of ['cash_as_per_eos', 'actual_cash', 'hidden_amount', 'overcharge_amount']) {
                 row[field] = String(row[field] ?? '').replace(/^(\d+)\.00$/, '$1');
             }
             return row;

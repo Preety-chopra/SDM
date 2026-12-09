@@ -41,6 +41,12 @@
 }
 
 @layer components {
+    .table-column-options {
+        max-width: calc(100vw - 2rem);
+        max-height: calc(100dvh - 2rem);
+        overflow: auto;
+    }
+
     .column-filter-panel {
         max-width: calc(100vw - 2rem);
         max-height: min(28rem, calc(100dvh - 2rem));
@@ -120,5 +126,34 @@
 
     tr[data-cmc-proposal='Recall'] .cmc-proposal-label {
         @apply bg-white text-red-800;
+    }
+}
+
+@media print {
+    body.table-output-print {
+        color-scheme: light;
+        color: #000;
+        background: #fff;
+    }
+
+    .table-output-print table {
+        width: 100%;
+        table-layout: fixed;
+        font-size: 9pt;
+    }
+
+    .table-output-print :is(th, td) {
+        overflow-wrap: anywhere;
+        color: #000 !important;
+        background: #fff !important;
+        border-color: #777 !important;
+    }
+
+    .table-output-print thead {
+        display: table-header-group;
+    }
+
+    .table-output-print tr {
+        break-inside: avoid;
     }
 }

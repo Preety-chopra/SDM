@@ -414,6 +414,86 @@ class CmcTeamLeadMemoTableTest extends TestCase
             ->assertViewHas('memos', fn ($memos): bool => $memos->pluck('id')->all() === [$secondForward->id]);
     }
 
+    public function test_reverting_to_cmc_staff_redirects_to_the_processed_by_staff_queue(): void
+    {
+        $cmcSm = $this->user(UserRole::CmcTeamLead, 'RECHECK-SM');
+        $staff = $this->user(UserRole::CmcStaff, 'RECHECK-STAFF');
+        $memo = $this->memoAtStage('RECHECK-REDIRECT', $cmcSm, WorkflowStepType::CmcVerification, $staff);
+        $verificationStep = $memo->currentWorkflowStep;
+        $queue = route('sdm-memos.index', ['category' => 'processed_by_cmc_staff']);
+
+        $this->actingAs($cmcSm)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'return',
+            'remarks' => 'Recheck the penalty calculation.',
+        ])->assertSessionHasNoErrors()
+            ->assertRedirect($queue)
+            ->assertSessionHas('status', 'SDM workflow updated.');
+
+        $memo->refresh();
+        $this->assertSame(WorkflowStepType::CmcAssessment, $memo->currentWorkflowStep->stage);
+        $this->assertSame($staff->id, $memo->currentWorkflowStep->assigned_to);
+        $this->assertSame(2, $memo->currentWorkflowStep->round);
+        $this->assertDatabaseHas('memo_workflow_steps', [
+            'id' => $verificationStep->id,
+            'decision' => 'returned',
+            'acted_by' => $cmcSm->id,
+            'remarks' => 'Recheck the penalty calculation.',
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'auditable_type' => ServiceDeficiencyMemo::class,
+            'auditable_id' => $memo->id,
+            'actor_id' => $cmcSm->id,
+            'event' => 'memo.workflow.return',
+        ]);
+        $this->get($queue)->assertOk()->assertDontSee($memo->serial_number);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_cmc_sm_cannot_verify_while_the_sdm_is_assigned_to_cmc_staff(bool $rechecking): void
+    {
+        $cmcSm = $this->user(UserRole::CmcTeamLead, 'STAFF-ONLY-SM');
+        $staff = $this->user(UserRole::CmcStaff, 'STAFF-ONLY-ASSIGNEE');
+        $contract = ServiceContract::query()->create([
+            'contract_group' => str()->ulid()->toString(),
+            'contractor_id' => Contractor::factory()->create()->id,
+            'service_type' => SdmType::Cfs->value,
+            'contract_number' => 'CFA/STAFF-ONLY',
+            'title' => 'Staff assessment contract',
+            'effective_from' => '2026-01-01',
+            'effective_to' => '2026-12-31',
+        ]);
+        $contract->seedPenaltyClauses();
+        $memo = $this->memoAtStage(
+            'STAFF-ONLY-VERIFY', $cmcSm,
+            $rechecking ? WorkflowStepType::CmcVerification : WorkflowStepType::CmcAssignment,
+            $staff,
+        );
+        $memo->update(['service_contract_id' => $contract->id]);
+        $workflowUrl = route('sdm-memos.workflow.store', $memo);
+        $this->actingAs($cmcSm)->post($workflowUrl, $rechecking
+            ? ['action' => 'return', 'remarks' => 'Recheck the report.']
+            : ['action' => 'assign', 'cmc_staff_id' => $staff->id])
+            ->assertSessionHasNoErrors();
+        $memo->refresh();
+        $step = $memo->currentWorkflowStep;
+
+        $this->get(route('sdm-memos.show', $memo))->assertOk()->assertDontSee('Verify and forward');
+        $this->post($workflowUrl, ['action' => 'forward'])->assertForbidden();
+
+        $this->assertDatabaseHas('memo_workflow_steps', [
+            'id' => $step->id, 'assigned_to' => $staff->id, 'decision' => 'pending',
+        ]);
+        $this->assertDatabaseMissing('audit_logs', [
+            'auditable_type' => ServiceDeficiencyMemo::class,
+            'auditable_id' => $memo->id,
+            'actor_id' => $cmcSm->id,
+            'event' => 'memo.workflow.forward',
+        ]);
+        $this->actingAs($staff)->get(route('sdm-memos.show', $memo))
+            ->assertOk()->assertSee('Verify and forward');
+    }
+
     public function test_all_memos_table_marks_a_reverted_sdm_and_displays_its_latest_revert_remarks(): void
     {
         $cmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-REVERT-LABEL');

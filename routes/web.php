@@ -30,6 +30,7 @@ use App\Http\Controllers\ServiceContractController;
 use App\Http\Controllers\ServiceDeficiencyMemoController;
 use App\Http\Controllers\StationController;
 use App\Http\Controllers\StationHierarchyController;
+use App\Http\Controllers\TableOutputController;
 use App\Http\Controllers\UserActivityController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -56,6 +57,7 @@ Route::middleware(['auth', 'enabled', 'verified'])->prefix('dashboard/sdm-summar
     });
 
 Route::middleware(['auth', 'enabled'])->group(function () {
+    Route::post('/tables/output', TableOutputController::class)->middleware('throttle:30,1')->name('tables.output');
     Route::prefix('recall-letters')->name('recall-letters.')->controller(RecallLetterController::class)
         ->middleware(['can:'.UserPermission::ManageRecallLetters->value, 'cache.headers:private;no_store'])
         ->group(function () {

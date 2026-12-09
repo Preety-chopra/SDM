@@ -68,7 +68,9 @@ class ManagerCmcSidebarTest extends TestCase
 
             $this->actingAs($user)->get(route('profile.edit'))
                 ->assertOk()
-                ->assertDontSee('aria-label="SDM submenus"', false);
+                ->assertDontSee('title="SDMs Received From Lines"', false)
+                ->assertDontSee('title="SDMs Processed By CMC"', false)
+                ->assertDontSee('title="SDMs Approved By DGM/CMC"', false);
         }
     }
 

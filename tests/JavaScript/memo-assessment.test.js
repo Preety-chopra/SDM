@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { createMemoAssessment } from '../../resources/js/memo-assessment.js';
 
 function assessment({ selected = ['11'], amounts = { 11: '100', 12: '250', 13: '' }, total = '100' } = {}) {
@@ -112,6 +114,43 @@ test('choosing a deficiency closes the list, adds its clause once and updates th
     assert.equal(form.negativePoints, 10);
     assert.equal(form.additionalDeficiencies.overcharging.type, 'overcharging');
 });
+
+for (const template of ['assessment-clauses', 'additional-deficiency-details']) {
+    test(`${template}: the last added penalty updates the total during its input event`, () => {
+        const { form } = assessment();
+        form.deficiencyOptions = [
+            { value: 'dress_code_or_instructions', clause_id: '12', points: 0 },
+            { value: 'overcharging', clause_id: '13', points: 10 },
+        ];
+        form.clauses = { 12: { amount: 200 }, 13: { amount: 1000 } };
+        form.addDeficiency('dress_code_or_instructions');
+        form.addDeficiency('overcharging');
+        assert.equal(form.proposedTotal, 1300);
+
+        const source = readFileSync(new URL(`../../resources/views/sdm-memos/partials/${template}.blade.php`, import.meta.url), 'utf8');
+        const input = source.match(/<input\b(?:[^">]|"[^"]*")*>/g)
+            .find((element) => element.includes('x-model="clauseAmounts['));
+        const handler = input.match(/@input="([^"]+)"/)?.[1]
+            ?? `${input.match(/x-model="([^"]+)"/)[1]} = $event.target.value`;
+        const onInput = (value) => runInNewContext(`with (form) { ${handler.replaceAll('{{ $clause->id }}', '13')} }`, {
+            form, $event: { target: { value } },
+        });
+
+        onInput('750');
+
+        assert.equal(form.proposedTotal, 1050);
+        assert.equal(form.clauseAmounts['13'], '750');
+
+        onInput('');
+
+        assert.equal(form.proposedTotal, 300);
+
+        onInput('500');
+        form.removeDeficiency('dress_code_or_instructions');
+
+        assert.equal(form.proposedTotal, 600);
+    });
+}
 
 test('removing an added deficiency restores points and removes only its newly added clause', () => {
     const { form } = assessment();

@@ -56,7 +56,7 @@
                         <th scope="col" class="px-5 py-3">Station</th>
                         @if ($cmcSdmTable)
                             <th scope="col" class="whitespace-nowrap px-5 py-3">Incident date</th>
-                            <x-cmc-sdm-assessment-headings />
+                            <x-cmc-sdm-assessment-headings dynamic />
                         @endif
                         <th scope="col" class="px-5 py-3">Status</th>
                         <th scope="col" class="px-5 py-3 text-right sm:px-6">Received</th>

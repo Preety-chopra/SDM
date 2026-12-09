@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStepType;
 use App\Models\AftCashCheckReport;
+use App\Models\AuditLog;
 use App\Models\Contractor;
 use App\Models\Line;
 use App\Models\OutsourcedStaff;
+use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -73,6 +75,80 @@ class AftCashCheckReportTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 
+    public function test_dgm_aft_dashboard_shows_submitted_cash_reports_without_sdms(): void
+    {
+        $aft = $this->user(UserRole::Aft);
+        $reviewers = $this->reviewers();
+        $report = $this->submit($aft, $this->station());
+        $this->actingAs($aft)->post(route('aft-cash-check-reports.store'), [
+            'action' => 'save', 'entries' => [['operator_name' => 'Unsubmitted operator']],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->actingAs($reviewers['dgm_aft'])->withSession(['pending_sdm_summary' => ['total' => 1, 'urgent' => 1]])
+            ->get(route('dashboard'))
+            ->assertOk()->assertSee('DGM AFT Dashboard')->assertSee($report->report_number)
+            ->assertSee('Pending with me')->assertSee('AFT cash checks')
+            ->assertDontSee('Service Deficiency Memo (SDM)')
+            ->assertDontSee('Current workflow status')
+            ->assertDontSee('Pending SDMs awaiting your action')
+            ->assertDontSee('Unsubmitted operator')
+            ->assertViewHas('reports', fn ($reports) => $reports->getCollection()->modelKeys() === [$report->id]);
+
+        $otherDgmAft = $this->user(UserRole::DgmAft);
+        $this->actingAs($otherDgmAft)->get(route('dashboard'))
+            ->assertOk()->assertDontSee($report->report_number);
+        $this->get(route('aft-cash-check-reports.show', $report))->assertForbidden();
+    }
+
+    public function test_dgm_aft_cannot_view_sdms_or_fetch_sdm_chart_data(): void
+    {
+        $dgmAft = $this->user(UserRole::DgmAft);
+        $memo = ServiceDeficiencyMemo::factory()->create();
+
+        $this->actingAs($dgmAft)->get(route('sdm-memos.index'))->assertForbidden();
+        $this->get(route('sdm-memos.show', $memo))->assertForbidden();
+        $this->getJson(route('dashboard.chart-sdms'))->assertForbidden();
+    }
+
+    public function test_dgm_aft_login_does_not_show_the_pending_sdm_popup(): void
+    {
+        $user = $this->user(UserRole::DgmAft);
+
+        $this->withSession(['pending_sdm_summary' => ['total' => 1, 'urgent' => 1]])
+            ->post(route('login'), ['username' => $user->name, 'password' => 'password'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('dashboard', absolute: false))
+            ->assertSessionMissing('pending_sdm_summary');
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'auth.login', 'actor_id' => $user->id]);
+    }
+
+    public function test_dgm_aft_can_check_and_forward_an_aft_cash_report_to_dgm_cmc(): void
+    {
+        $aft = $this->user(UserRole::Aft);
+        $reviewers = $this->reviewers();
+        $report = $this->submit($aft, $this->station());
+
+        $this->actingAs($reviewers['dgm_aft'])->get(route('aft-cash-check-reports.show', $report))
+            ->assertOk()->assertSee('SARTAJ AHAMAD')->assertSee('Forward to DGM CMC')
+            ->assertDontSee('Service Deficiency Memo (SDM)');
+        $this->post(route('aft-cash-check-reports.workflow', $report), [
+            'action' => 'forward', 'remarks' => 'Cash-check report checked.',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('aft-cash-check-reports.show', $report));
+
+        $this->assertSame($reviewers['dgm']->id, $report->fresh()->currentStep->assigned_to);
+        $this->assertSame(WorkflowStepType::DgmCmcToReview, $report->fresh()->currentStep->stage);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'aft_cash_check.workflow.forward', 'auditable_id' => $report->id,
+            'actor_id' => $reviewers['dgm_aft']->id,
+        ]);
+        $this->get(route('dashboard'))->assertOk()->assertDontSee($report->report_number);
+        $this->get(route('aft-cash-check-reports.index'))->assertOk()->assertSee($report->report_number);
+        $this->actingAs($reviewers['dgm'])->get(route('aft-cash-check-reports.index', ['pending' => 1]))
+            ->assertOk()->assertSee($report->report_number);
+        $this->get(route('aft-cash-check-reports.show', $report))->assertOk()->assertSee('SARTAJ AHAMAD');
+    }
+
     public function test_aft_can_open_the_digital_format_and_save_an_incomplete_multi_row_draft(): void
     {
         $aft = $this->user(UserRole::Aft);
@@ -108,6 +184,121 @@ class AftCashCheckReportTest extends TestCase
         $this->get(route('aft-cash-check-reports.edit', AftCashCheckReport::query()->sole()))->assertOk()
             ->assertSee('type="date"', false)
             ->assertSee('max="2026-12-07"', false);
+    }
+
+    public function test_aft_form_offers_optional_overcharge_and_remarks_with_a_character_counter(): void
+    {
+        $this->actingAs($this->user(UserRole::Aft))->get(route('aft-cash-check-reports.create'))
+            ->assertOk()->assertSee('Overcharge amount')->assertSee('AFT remarks')
+            ->assertSee('x-model="row.overcharge_amount"', false)
+            ->assertSee('x-model="row.aft_remarks"', false)
+            ->assertSee('maxlength="5000"', false)
+            ->assertSee('Maximum 5,000 characters.')->assertSee('5,000 characters left');
+    }
+
+    public function test_aft_overcharge_and_remarks_are_saved_restored_updated_submitted_and_audited(): void
+    {
+        $aft = $this->user(UserRole::Aft);
+        $station = $this->station();
+        $this->reviewers();
+        $remarks = "Cash checked.\n<script>alert('aft')</script>";
+        $row = $this->row($station, ['overcharge_amount' => '125', 'aft_remarks' => $remarks]);
+
+        $this->actingAs($aft)->post(route('aft-cash-check-reports.store'), ['action' => 'save', 'entries' => [$row]])
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $report = AftCashCheckReport::query()->sole();
+        $this->assertSame(125, $report->entries->sole()->overcharge_amount);
+        $this->assertSame($remarks, $report->entries->sole()->aft_remarks);
+        $this->assertNull($report->entries->sole()->remarks);
+        $audit = AuditLog::query()->where('event', 'aft_cash_check.created')->sole();
+        $this->assertSame(125, $audit->after_values['entries'][0]['overcharge_amount']);
+        $this->assertSame($remarks, $audit->after_values['entries'][0]['aft_remarks']);
+        $response = $this->get(route('aft-cash-check-reports.edit', $report))->assertOk();
+        preg_match('/data-entries="([^"]*)"/', $response->getContent(), $matches);
+        $entries = json_decode(html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8'), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(125, $entries[0]['overcharge_amount']);
+        $this->assertSame($remarks, $entries[0]['aft_remarks']);
+
+        $row['overcharge_amount'] = '250';
+        $row['aft_remarks'] = "Updated.\n".$remarks;
+        $this->put(route('aft-cash-check-reports.update', $report), ['action' => 'save', 'entries' => [$row]])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $audit = AuditLog::query()->where('event', 'aft_cash_check.updated')->sole();
+        $this->assertSame(125, $audit->before_values['entries'][0]['overcharge_amount']);
+        $this->assertSame(250, $audit->after_values['entries'][0]['overcharge_amount']);
+        $this->assertSame($remarks, $audit->before_values['entries'][0]['aft_remarks']);
+        $this->assertSame($row['aft_remarks'], $audit->after_values['entries'][0]['aft_remarks']);
+
+        $this->post(route('aft-cash-check-reports.submit', $report), ['entries' => [$row]])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame(250, $report->fresh()->entries->sole()->overcharge_amount);
+        $this->assertSame($row['aft_remarks'], $report->fresh()->entries->sole()->aft_remarks);
+        $this->get(route('aft-cash-check-reports.show', $report))->assertOk()
+            ->assertSee('Overcharge amount')->assertSee('AFT remarks')->assertSee('CMC remarks')
+            ->assertSee('>250</td>', false)->assertSee(e($row['aft_remarks']), false)->assertDontSee($remarks, false);
+        $audit = AuditLog::query()->where('event', 'aft_cash_check.submitted')->sole();
+        $this->assertSame(250, $audit->after_values['entries'][0]['overcharge_amount']);
+        $this->assertSame($row['aft_remarks'], $audit->after_values['entries'][0]['aft_remarks']);
+    }
+
+    #[TestWith(['save'])]
+    #[TestWith(['submit'])]
+    public function test_optional_aft_fields_accept_blank_zero_and_maximum_values(string $action): void
+    {
+        $aft = $this->user(UserRole::Aft);
+        $station = $this->station();
+        $this->reviewers();
+        $remarks = str_repeat('अ', 5000);
+        $this->actingAs($aft)->post(route('aft-cash-check-reports.store'), [
+            'action' => $action, 'entries' => [
+                $this->row($station),
+                $this->row($station, ['overcharge_amount' => '', 'aft_remarks' => '']),
+                $this->row($station, ['overcharge_amount' => '0', 'aft_remarks' => null]),
+                $this->row($station, ['overcharge_amount' => '999999999999', 'aft_remarks' => $remarks]),
+            ],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $entries = AftCashCheckReport::query()->sole()->entries;
+        $this->assertSame([null, null, 0, 999999999999], $entries->pluck('overcharge_amount')->all());
+        $this->assertSame([null, null, null, $remarks], $entries->pluck('aft_remarks')->all());
+    }
+
+    #[TestWith(['save', '1.5'])]
+    #[TestWith(['submit', '1.5'])]
+    #[TestWith(['save', '12.00'])]
+    #[TestWith(['save', '-1'])]
+    #[TestWith(['save', '1e3'])]
+    #[TestWith(['save', '1000000000000'])]
+    #[TestWith(['save', 'not cash'])]
+    public function test_invalid_aft_overcharge_is_rejected_for_every_row(string $action, string $amount): void
+    {
+        $aft = $this->user(UserRole::Aft);
+        $station = $this->station();
+        $this->actingAs($aft)->post(route('aft-cash-check-reports.store'), [
+            'action' => $action, 'entries' => [$this->row($station), $this->row($station, ['overcharge_amount' => $amount])],
+        ])->assertSessionHasErrors('entries.1.overcharge_amount');
+        $this->assertDatabaseCount('aft_cash_check_reports', 0);
+    }
+
+    #[TestWith(['save'])]
+    #[TestWith(['submit'])]
+    public function test_aft_remarks_reject_more_than_5000_characters(string $action): void
+    {
+        $aft = $this->user(UserRole::Aft);
+        $station = $this->station();
+        $this->actingAs($aft)->post(route('aft-cash-check-reports.store'), [
+            'action' => $action, 'entries' => [$this->row($station, ['aft_remarks' => str_repeat('अ', 5001)])],
+        ])->assertSessionHasErrors(['entries.0.aft_remarks' => 'AFT remarks must not exceed 5,000 characters.']);
+        $this->assertDatabaseCount('aft_cash_check_reports', 0);
+    }
+
+    public function test_aft_remarks_reject_non_text_input(): void
+    {
+        $this->actingAs($this->user(UserRole::Aft))->post(route('aft-cash-check-reports.store'), [
+            'action' => 'save', 'entries' => [['aft_remarks' => ['not text']]],
+        ])->assertSessionHasErrors('entries.0.aft_remarks');
+        $this->assertDatabaseCount('aft_cash_check_reports', 0);
     }
 
     #[TestWith(['save'])]
@@ -394,7 +585,12 @@ class AftCashCheckReportTest extends TestCase
         $aft = $this->user(UserRole::Aft);
         $station = $this->station();
         $users = $this->reviewers();
-        $report = $this->submit($aft, $station);
+        $this->actingAs($aft)->post(route('aft-cash-check-reports.store'), [
+            'action' => 'submit', 'entries' => [$this->row($station, [
+                'overcharge_amount' => '125', 'aft_remarks' => 'Recorded by AFT.',
+            ])],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $report = AftCashCheckReport::query()->sole();
         foreach (['dgm_aft', 'dgm', 'am'] as $role) {
             $this->actingAs($users[$role])->post(route('aft-cash-check-reports.workflow', $report), ['action' => 'forward'])->assertSessionHasNoErrors()->assertRedirect();
         }
@@ -414,6 +610,8 @@ class AftCashCheckReportTest extends TestCase
         $this->assertDatabaseCount('service_deficiency_memos', 0);
         $this->assertSame('100.00', $report->fresh()->entries->sole()->penalty_amount);
         $this->assertSame('Checked by CMC staff.', $report->fresh()->entries->sole()->remarks);
+        $this->assertSame('Recorded by AFT.', $report->fresh()->entries->sole()->aft_remarks);
+        $this->assertSame(125, $report->fresh()->entries->sole()->overcharge_amount);
         $this->assertDatabaseHas('audit_logs', ['event' => 'aft_cash_check.workflow.approve', 'actor_id' => $users['dgm']->id]);
     }
 
@@ -475,6 +673,24 @@ class AftCashCheckReportTest extends TestCase
         $this->assertDatabaseCount('aft_cash_check_reports', 0);
         $this->assertDatabaseCount('aft_cash_check_entries', 0);
         $this->assertDatabaseCount('aft_cash_check_report_steps', 0);
+    }
+
+    public function test_aft_input_columns_can_be_rolled_back_and_recreated_without_removing_existing_entries(): void
+    {
+        $this->actingAs($this->user(UserRole::Aft))->post(route('aft-cash-check-reports.store'), [
+            'action' => 'save', 'entries' => [['operator_name' => 'Existing operator']],
+        ])->assertSessionHasNoErrors();
+        $migration = require database_path('migrations/2026_12_09_152042_add_aft_input_fields_to_aft_cash_check_entries_table.php');
+
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('aft_cash_check_entries', 'overcharge_amount'));
+        $this->assertFalse(Schema::hasColumn('aft_cash_check_entries', 'aft_remarks'));
+        $migration->up();
+
+        $entry = AftCashCheckReport::query()->sole()->entries->sole();
+        $this->assertSame('Existing operator', $entry->operator_name);
+        $this->assertNull($entry->overcharge_amount);
+        $this->assertNull($entry->aft_remarks);
     }
 
     public function test_saved_draft_can_be_completed_and_submitted_once(): void

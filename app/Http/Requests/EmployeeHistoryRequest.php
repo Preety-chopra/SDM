@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\ServiceDeficiencyMemo;
+use App\Support\AssessmentColumnFilters;
 use Illuminate\Foundation\Http\FormRequest;
 
 class EmployeeHistoryRequest extends FormRequest
@@ -18,6 +19,7 @@ class EmployeeHistoryRequest extends FormRequest
         $searching = $this->hasAny(['contractor_id', 'employee_number']) && ! $this->routeIs('sdm-memos.employee-history');
 
         return [
+            ...AssessmentColumnFilters::rules(),
             'serial_number' => ['nullable', 'string', 'max:100'],
             'contractor_id' => [$identity, ...($searching ? ['required_without:employee_number'] : []), 'integer', 'exists:contractors,id'],
             'employee_number' => [$identity, ...($searching ? ['required_without:contractor_id'] : []), 'string', 'max:100'],

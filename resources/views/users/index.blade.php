@@ -1,4 +1,5 @@
 <x-app-layout :title="\App\Support\RoleLabel::plural($role->name)">
+    @php($showSerialNumber = $role->name === \App\Enums\UserRole::AssistantManager->value)
     <x-slot name="header">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -36,6 +37,9 @@
                     <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50 dark:bg-gray-900/60">
                             <tr>
+                                @if ($showSerialNumber)
+                                    <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">S. No.</th>
+                                @endif
                                 <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">User</th>
                                 <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Personnel</th>
                                 <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Line</th>
@@ -48,6 +52,9 @@
                             @forelse ($users as $managedUser)
                                 @php($line = $managedUser->station?->metroLine)
                                 <tr>
+                                    @if ($showSerialNumber)
+                                        <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $users->firstItem() + $loop->index }}</td>
+                                    @endif
                                     <td class="px-5 py-4"><p class="font-semibold text-gray-900 dark:text-gray-100">{{ $managedUser->name }}</p><p class="text-sm text-gray-500 dark:text-gray-400">{{ $managedUser->email }}</p></td>
                                     <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300"><p>{{ $managedUser->employee_number ?: '—' }}</p><p class="text-gray-400">{{ $managedUser->phone ?: 'No phone' }}</p></td>
                                     <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
@@ -75,7 +82,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400">No users match the selected filters.</td></tr>
+                                <tr><td colspan="{{ $showSerialNumber ? 7 : 6 }}" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400">No users match the selected filters.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

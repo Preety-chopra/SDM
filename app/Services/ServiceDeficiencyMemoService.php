@@ -55,6 +55,11 @@ final class ServiceDeficiencyMemoService
         return $this->memos->operatorFilterOptionsFor($user, $filters, $pendingStage, $category, $receivedTab, $verificationTab);
     }
 
+    public function assessmentFilterOptionsFor(User $user, array $filters = [], ?WorkflowStage $pendingStage = null, ?string $category = null, ?AmCmcReceivedSdmTab $receivedTab = null, ?CmcVerificationSdmTab $verificationTab = null): array
+    {
+        return $this->memos->assessmentFilterOptionsFor($user, $filters, $pendingStage, $category, $receivedTab, $verificationTab);
+    }
+
     /**
      * @param  array<string, int|string>  $filters
      * @return Collection<int, ServiceDeficiencyMemo>

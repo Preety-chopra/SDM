@@ -24,7 +24,7 @@ class ServiceDeficiencyMemoPolicy
 
     public function viewAny(User $user): bool
     {
-        return true;
+        return ! $user->hasRole(UserRole::DgmAft);
     }
 
     public function create(User $user): bool
@@ -63,6 +63,10 @@ class ServiceDeficiencyMemoPolicy
 
     public function view(User $user, ServiceDeficiencyMemo $memo): bool
     {
+        if (! $this->viewAny($user)) {
+            return false;
+        }
+
         if ($memo->status === MemoStatus::Draft) {
             return $memo->created_by === $user->id;
         }
@@ -87,10 +91,7 @@ class ServiceDeficiencyMemoPolicy
             return $user->is_enabled
                 && $user->can(UserPermission::ActOnRoutedMemos->value)
                 && $currentStep?->decision === 'pending'
-                && ($currentStep->assigned_to === $user->id
-                    || ($currentStep->stage === WorkflowStepType::CmcAssessment
-                        && ! $memo->isAftInspection()
-                        && $user->hasRole(UserRole::CmcTeamLead->value)));
+                && $currentStep->assigned_to === $user->id;
         }
 
         return $user->is_enabled

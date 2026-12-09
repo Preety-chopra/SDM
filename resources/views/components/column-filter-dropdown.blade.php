@@ -2,6 +2,7 @@
     'label',
     'active' => false,
     'width' => 'w-80',
+    'tone' => 'header',
 ])
 
 @php($panelId = 'column-filter-'.\Illuminate\Support\Str::uuid())
@@ -17,9 +18,12 @@
         aria-haspopup="dialog"
         :aria-expanded="isOpen"
         @class([
-            'inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
-            'border-white/70 bg-white/20' => $active,
-            'border-white/25 bg-white/10' => ! $active,
+            'inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
+            'text-white hover:bg-white/20 focus-visible:outline-white' => $tone === 'header',
+            'border-white/70 bg-white/20' => $tone === 'header' && $active,
+            'border-white/25 bg-white/10' => $tone === 'header' && ! $active,
+            'border-gray-400 text-gray-950 hover:bg-white/60 focus-visible:outline-emerald-700 dark:border-gray-500 dark:text-gray-100 dark:hover:bg-gray-800' => $tone === 'plain',
+            'bg-emerald-100 dark:bg-emerald-950' => $tone === 'plain' && $active,
         ])
     >
         <span>{{ $label }}</span>
@@ -27,7 +31,7 @@
             <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd" />
         </svg>
         @if($active)
-            <span class="h-1.5 w-1.5 rounded-full bg-white" aria-label="Filter active"></span>
+            <span class="h-1.5 w-1.5 rounded-full bg-current" aria-label="Filter active"></span>
         @endif
     </button>
 

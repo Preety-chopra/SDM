@@ -8,6 +8,7 @@ use App\Http\Requests\EmployeeHistorySuggestionRequest;
 use App\Models\ServiceDeficiencyMemo;
 use App\Services\EmployeeHistoryService;
 use App\Services\MasterDataService;
+use App\Support\CmcSdmTableRow;
 use App\Support\EmployeeHistoryWorkbook;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -22,13 +23,17 @@ class EmployeeHistoryController extends Controller
 
     public function index(EmployeeHistoryRequest $request): View
     {
-        $filters = $request->safe()->only(['contractor_id', 'employee_number', 'serial_number']);
+        $filters = $request->safe()->only(['contractor_id', 'employee_number', 'serial_number', ...array_keys(CmcSdmTableRow::ASSESSMENT_COLUMNS)]);
         $report = $request->filled('contractor_id') && $request->filled('employee_number')
             ? $this->history->workingRecord((int) $filters['contractor_id'], $filters['employee_number'], $filters['serial_number'] ?? null)
             : null;
 
+        $working = $report === null ? [] : $this->history->filterWorkingRecord($report, $filters);
+        $report = $working['report'] ?? null;
+
         return view('employee-history.index', [
             ...($report === null ? $this->history->search($filters, highlightStaffProposal: $request->user()->hasAnyRole(UserRole::cmcReviewers())) : []),
+            ...$working,
             'filters' => $filters, 'report' => $report,
             'records' => $report?->paginate($request->integer('page', 1), ['path' => $request->url(), 'query' => $filters]),
             'contractors' => $this->masterData->contractors(), 'memo' => null,
@@ -73,7 +78,7 @@ class EmployeeHistoryController extends Controller
     {
         return view('employee-history.index', [
             ...$this->history->search(
-                $request->safe()->only(['contractor_id', 'employee_number', 'serial_number']),
+                $request->safe()->only(['contractor_id', 'employee_number', 'serial_number', ...array_keys(CmcSdmTableRow::ASSESSMENT_COLUMNS)]),
                 highlightStaffProposal: $request->user()->hasAnyRole(UserRole::cmcReviewers()),
             ),
             'contractors' => $this->masterData->contractors(),
@@ -87,7 +92,7 @@ class EmployeeHistoryController extends Controller
         Gate::authorize('view', $sdmMemo);
 
         return view('employee-history.index', [
-            ...$this->history->forMemo($sdmMemo, $request->user()->hasAnyRole(UserRole::cmcReviewers()), $request->validated('serial_number')),
+            ...$this->history->forMemo($sdmMemo, $request->user()->hasAnyRole(UserRole::cmcReviewers()), $request->validated('serial_number'), $request->safe()->only(array_keys(CmcSdmTableRow::ASSESSMENT_COLUMNS))),
             'memo' => $sdmMemo,
         ]);
     }

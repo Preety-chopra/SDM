@@ -129,6 +129,42 @@ class UserManagementTest extends TestCase
             ->assertSee(route('users.update', $managedUser), false);
     }
 
+    #[TestWith([1, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15']])]
+    #[TestWith([2, ['16', '17']])]
+    public function test_assistant_manager_table_displays_serial_numbers_as_the_first_column(int $page, array $expectedSerialNumbers): void
+    {
+        $administrator = $this->userWithRole(UserRole::Administrator);
+        User::factory()->count(17)->create()->each(
+            fn (User $user) => $user->assignRole(UserRole::AssistantManager->value),
+        );
+
+        $response = $this->actingAs($administrator)
+            ->get(route('users.index', ['role' => UserRole::AssistantManager->value, 'page' => $page]))
+            ->assertOk();
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+
+        $this->assertSame('S. No.', trim($xpath->evaluate('string(//table/thead/tr/th[1])')));
+        $this->assertSame($expectedSerialNumbers, collect($xpath->query('//table/tbody/tr/td[1]'))
+            ->map(fn (\DOMElement $cell): string => trim($cell->textContent))
+            ->all());
+    }
+
+    #[TestWith([UserRole::AssistantManager, '7'])]
+    #[TestWith([UserRole::StationManager, '6'])]
+    public function test_empty_user_table_spans_all_columns(UserRole $role, string $expectedColumnCount): void
+    {
+        $administrator = $this->userWithRole(UserRole::Administrator);
+
+        $this->actingAs($administrator)
+            ->get(route('users.index', $role->value))
+            ->assertOk()
+            ->assertSee('colspan="'.$expectedColumnCount.'"', false)
+            ->assertSee('No users match the selected filters.');
+    }
+
     public function test_administrator_dashboard_exposes_primary_tools_as_direct_links_without_laravel_branding(): void
     {
         $administrator = $this->userWithRole(UserRole::Administrator);

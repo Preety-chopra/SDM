@@ -47,6 +47,35 @@ test('selected bar filters replace dashboard filters and empty values are omitte
     assert.equal(url.searchParams.has('serial_number'), false);
 });
 
+test('assessment dropdowns load server choices, retain zero, clear selections, and reset for a new chart bar', async (t) => {
+    const previousWindow = globalThis.window;
+    const previousDocument = globalThis.document;
+    globalThis.document = { activeElement: null };
+    globalThis.window = { location: { origin: 'https://sdm.test' } };
+    t.after(() => { globalThis.window = previousWindow; globalThis.document = previousDocument; });
+    const requests = [];
+    const options = { proposed_negative_points: [{ value: '0', label: '0' }] };
+    t.mock.method(globalThis, 'fetch', async (url) => {
+        requests.push(new URL(url));
+        return { ok: true, json: async () => ({ memos: [], has_more: false, assessment_filter_options: options }) };
+    });
+    const modal = createDashboardCharts({ chartMemosUrl: '/dashboard/chart-sdms', filters: {} });
+    modal.$nextTick = () => {};
+
+    await modal.openChartModal('CFA', { service_type: 'cfs' });
+    assert.deepEqual(modal.chartAssessmentOptions, options);
+    modal.chartAssessmentFilters = { proposed_negative_points: '0', proposed_action: 'Recall' };
+    await modal.loadChartMemos();
+    assert.equal(requests[1].searchParams.get('proposed_negative_points'), '0');
+    assert.equal(requests[1].searchParams.get('proposed_action'), 'Recall');
+    modal.chartAssessmentFilters.proposed_negative_points = '';
+    await modal.loadChartMemos();
+    assert.equal(requests[2].searchParams.has('proposed_negative_points'), false);
+    assert.equal(requests[2].searchParams.get('service_type'), 'cfs');
+    await modal.openChartModal('TVS', { service_type: 'ticketing' });
+    assert.equal(requests[3].searchParams.has('proposed_action'), false);
+});
+
 for (const kind of ['chart', 'line']) {
     test(`${kind} popup searches and clears a serial while keeping its selected list`, async (t) => {
         const previousWindow = globalThis.window;

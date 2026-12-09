@@ -171,7 +171,7 @@ class CmcSdmSummaryTest extends TestCase
         $this->step($aft, WorkflowStepType::DgmAftReview);
 
         $summary = $this->actingAs($this->user(UserRole::ManagerOperations))->get(route('dashboard'))
-            ->assertOk()->assertSee('Cancelled before DGM CMC action')->viewData('cmcSdmSummary');
+            ->assertOk()->assertDontSee('Cancelled before DGM CMC action')->viewData('cmcSdmSummary');
 
         $this->assertSame(1, $summary['totals']['excluded_cancelled']);
         $this->assertSame(1, $summary['totals']['pending']['dgm_aft']);

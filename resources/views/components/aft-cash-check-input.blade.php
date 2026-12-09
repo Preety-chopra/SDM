@@ -1,6 +1,6 @@
 @props(['field', 'label', 'type' => 'text', 'money' => false, 'maxLength' => 100, 'required' => true])
 <div>
-    <label :for="'cash-' + row._key + '-{{ $field }}'" class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{ $label }} @if($required)<span aria-hidden="true" class="font-bold text-red-600 dark:text-red-400">*</span><span class="sr-only"> (required on submission)</span>@else<span class="text-xs text-gray-500 dark:text-gray-400">(optional)</span>@endif</label>
+    <label :for="'cash-' + row._key + '-{{ $field }}'" class="sr-only">{{ $label }} {{ $required ? '(required on submission)' : '(optional)' }} <span x-text="'· cash check ' + (index + 1)"></span></label>
     <input
         :id="'cash-' + row._key + '-{{ $field }}'"
         :name="'entries[' + index + '][{{ $field }}]'"
@@ -11,6 +11,6 @@
         @if($type === 'text') maxlength="{{ $maxLength }}" @endif
         @if($type === 'time') step="60" @endif
         {{ $attributes }}
-        class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
+        class="block h-10 w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500 read-only:bg-gray-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 dark:read-only:bg-gray-800"
     >
 </div>

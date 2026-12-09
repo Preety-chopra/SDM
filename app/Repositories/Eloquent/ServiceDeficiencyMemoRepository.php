@@ -21,6 +21,7 @@ use App\Models\SdmSerialSequence;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\CmcSdmTableRow;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -140,6 +141,13 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         return $options;
     }
 
+    public function assessmentFilterOptionsFor(User $user, array $filters = [], ?WorkflowStage $pendingStage = null, ?string $category = null, ?AmCmcReceivedSdmTab $receivedTab = null, ?CmcVerificationSdmTab $verificationTab = null): array
+    {
+        $filters = array_diff_key($filters, CmcSdmTableRow::ASSESSMENT_COLUMNS);
+
+        return AssessmentColumnQuery::options($this->scopeToList(ServiceDeficiencyMemo::query(), $user, $filters, $pendingStage, $category, $receivedTab, $verificationTab));
+    }
+
     /** @param array<string, int|string> $filters */
     private function scopeToList(Builder $query, User $user, array $filters, ?WorkflowStage $pendingStage, ?string $category, ?AmCmcReceivedSdmTab $receivedTab, ?CmcVerificationSdmTab $verificationTab): Builder
     {
@@ -147,6 +155,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         $statusFilter = $filters['status'] ?? null;
 
         return $this->scopeToOperatorFilters($query, $filters)
+            ->tap(fn (Builder $query) => AssessmentColumnQuery::apply($query, $filters))
             ->where(function (Builder $query) use ($user): void {
                 $query->where('status', '!=', MemoStatus::Draft->value)
                     ->orWhere('created_by', $user->id);
@@ -391,6 +400,15 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
 
     private function scopeToInboxCategory(Builder $query, User $user, string $category, ?AmCmcReceivedSdmTab $receivedTab, ?CmcVerificationSdmTab $verificationTab): Builder
     {
+        if ($category === 'processed') {
+            return $query->where('workflow_version', '>=', 2)
+                ->whereHas('workflowSteps', fn (Builder $step) => $step
+                    ->where('stage', WorkflowStepType::CmcAssessment->value)
+                    ->where('role', UserRole::CmcStaff->value)
+                    ->where('acted_by', $user->id)
+                    ->where('decision', 'forwarded'));
+        }
+
         if ($category === CmcTeamLeadMemoCategory::PendingStaffAssignment->value) {
             return $query->where('workflow_version', '>=', 2)
                 ->whereHas('currentWorkflowStep', fn (Builder $step) => $step

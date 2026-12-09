@@ -70,6 +70,7 @@ final class WorkflowRoleDashboardService
         ?MemoStatus $status,
         int $limit,
         ?string $serialNumber = null,
+        array $assessmentFilters = [],
     ): Collection {
         return $this->dashboard->recentMemos(
             $user,
@@ -80,7 +81,13 @@ final class WorkflowRoleDashboardService
             $status,
             $limit,
             $serialNumber,
+            $assessmentFilters,
         );
+    }
+
+    public function assessmentFilterOptions(User $user, UserRole $role, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, ?string $serialNumber = null): array
+    {
+        return $this->dashboard->assessmentFilterOptions($user, $role, $from, $to, $serviceType, $status, $serialNumber);
     }
 
     /** @return array{title: string, eyebrow: string, description: string, completed_label: string} */

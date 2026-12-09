@@ -61,16 +61,21 @@ class AftWorkflowTest extends TestCase
             ->assertOk()->assertSee($memo->serial_number);
         $this->actingAs($this->users['dgm_aft'])->get(route('dashboard'))
             ->assertOk()->assertSee('DGM AFT Dashboard')
-            ->assertViewHas('workflowRoleDashboard', fn (array $dashboard) => $dashboard['pending_count'] === 1);
+            ->assertDontSee($memo->serial_number);
         $this->assertSame([
             'dgm_aft_review', 'dgm_cmc_to_review', 'am_cmc_to_scrutiny', 'cmc_assignment',
             'cmc_assessment', 'cmc_verification', 'am_cmc_to_dgm', 'dgm_cmc_approval',
         ], $memo->workflowSteps->pluck('stage')->map(fn ($stage) => $stage->value)->all());
 
         foreach (['dgm_aft', 'deputy_general_manager', 'manager_operations'] as $role) {
-            $this->actingAs($this->users[$role])->get(route('sdm-memos.show', $memo))->assertOk();
-            $this->actingAs($this->users[$role])->get(route('sdm-memos.index', ['category' => 'pending_action']))
-                ->assertOk()->assertSee($memo->serial_number);
+            if ($role === 'dgm_aft') {
+                $this->actingAs($this->users[$role])->get(route('sdm-memos.show', $memo))->assertForbidden();
+                $this->get(route('sdm-memos.index', ['category' => 'pending_action']))->assertForbidden();
+            } else {
+                $this->actingAs($this->users[$role])->get(route('sdm-memos.show', $memo))->assertOk();
+                $this->get(route('sdm-memos.index', ['category' => 'pending_action']))
+                    ->assertOk()->assertSee($memo->serial_number);
+            }
             $this->forward($memo, $role);
         }
         $this->actingAs($this->users['cmc_team_lead'])->post(route('sdm-memos.workflow.store', $memo), [

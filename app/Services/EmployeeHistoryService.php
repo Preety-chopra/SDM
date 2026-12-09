@@ -9,6 +9,7 @@ use App\Enums\WorkflowStepType;
 use App\Models\HistoricalSdm;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
+use App\Support\AssessmentColumnFilters;
 use App\Support\EmployeeHistoryReport;
 use App\Support\OutsourcedStaffIdentifier;
 use App\Support\WholeRupees;
@@ -42,8 +43,9 @@ final class EmployeeHistoryService
 
         return [
             'filters' => $filters,
-            'memos' => $hasIdentity ? $this->history->memos($contractorId, $filters['employee_number'] ?? null, $excludeMemoId, $highlightStaffProposal, $filters['serial_number'] ?? null) : null,
-            'historicalRecords' => $hasIdentity ? $this->history->historicalRecords($contractorId, $filters['employee_number'] ?? null, $filters['serial_number'] ?? null) : null,
+            'memos' => $hasIdentity ? $this->history->memos($contractorId, $filters['employee_number'] ?? null, $excludeMemoId, $highlightStaffProposal, $filters['serial_number'] ?? null, $filters) : null,
+            'historicalRecords' => $hasIdentity ? $this->history->historicalRecords($contractorId, $filters['employee_number'] ?? null, $filters['serial_number'] ?? null, $filters) : null,
+            'assessmentFilterOptions' => $hasIdentity ? $this->history->assessmentFilterOptions($contractorId, $filters['employee_number'] ?? null, $excludeMemoId, $filters['serial_number'] ?? null) : [],
         ];
     }
 
@@ -97,6 +99,16 @@ final class EmployeeHistoryService
                 'contract' => $agency->serviceContracts->pluck('contract_number')->filter()->unique()->implode("\n"),
             ],
         );
+    }
+
+    public function filterWorkingRecord(EmployeeHistoryReport $report, array $filters): array
+    {
+        $options = [];
+        foreach (AssessmentColumnFilters::REPORT_FIELDS as $field => $key) {
+            $options[$field] = AssessmentColumnFilters::options($report->rows->pluck($key), $field);
+        }
+
+        return ['report' => AssessmentColumnFilters::workingRecord($report, $filters), 'assessmentFilterOptions' => $options];
     }
 
     public function reportForExport(int $contractorId, string $employeeNumber, User $actor): ?EmployeeHistoryReport
@@ -176,13 +188,14 @@ final class EmployeeHistoryService
         ];
     }
 
-    public function forMemo(ServiceDeficiencyMemo $memo, bool $highlightStaffProposal = false, ?string $serialNumber = null): array
+    public function forMemo(ServiceDeficiencyMemo $memo, bool $highlightStaffProposal = false, ?string $serialNumber = null, array $assessmentFilters = []): array
     {
         if (! $memo->contractor_id || blank($memo->employee_number)) {
             return ['filters' => [], 'memos' => null, 'historicalRecords' => null];
         }
 
         return $this->search([
+            ...$assessmentFilters,
             'serial_number' => $serialNumber,
             'contractor_id' => $memo->contractor_id,
             'employee_number' => $memo->employee_number,
