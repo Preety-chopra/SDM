@@ -1,5 +1,6 @@
 @props(['distribution'])
 
+@if ($distribution)
 <article data-assigned-sdm-chart x-data="assignedSdmChart(@js($distribution))" class="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
     <div class="flex min-h-16 flex-wrap items-start justify-between gap-3">
         <div>
@@ -59,3 +60,4 @@
         </div>
     </details>
 </article>
+@endif

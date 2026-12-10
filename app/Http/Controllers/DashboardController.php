@@ -39,10 +39,10 @@ class DashboardController extends Controller
 
     public function __invoke(DashboardRequest $request): View
     {
-        $sdmChart = $this->sdmCharts->for(
+        $sdmChart = $request->user()->hasAnyRole([UserRole::Aft, UserRole::DgmAft]) ? null : $this->sdmCharts->for(
             $request->user(), $request->dateFrom(), $request->dateTo(),
             $request->serviceType(), $request->status(), $request->stationManagerStatus(),
-            $request->validated('serial_number'), $request->aging(),
+            $request->validated('serial_number'),
         );
         $sdmChartFilters = [
             'date_from' => $request->dateFrom()->toDateString(),

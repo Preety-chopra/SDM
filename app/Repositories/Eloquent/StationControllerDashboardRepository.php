@@ -14,17 +14,6 @@ use Illuminate\Support\Collection;
 
 final class StationControllerDashboardRepository implements StationControllerDashboardRepositoryInterface
 {
-    public function stationTypeCounts(User $creator, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, ?string $serialNumber = null, ?string $aging = null): Collection
-    {
-        $table = (new ServiceDeficiencyMemo)->getTable();
-        $query = $this->filteredQuery($creator, $from, $to, $serviceType, $status, true)
-            ->when(filled($serialNumber), fn (Builder $query) => $query->where($table.'.serial_number', $serialNumber));
-        $this->applyAging($query, $aging, [MemoStatus::Submitted->value, MemoStatus::AwaitingStationManager->value], now());
-
-        return $query->selectRaw("{$table}.station_id, {$table}.service_type, count(*) as aggregate")
-            ->groupBy($table.'.station_id', $table.'.service_type')->toBase()->get();
-    }
-
     public function summary(
         User $creator,
         CarbonInterface $from,
@@ -130,6 +119,7 @@ final class StationControllerDashboardRepository implements StationControllerDas
         int $limit = 10,
     ): Collection {
         $memoTable = (new ServiceDeficiencyMemo)->getTable();
+        $stepTable = (new MemoWorkflowStep)->getTable();
         $query = $this->filteredQuery($creator, $from, $to, $serviceType, $status, true)
             ->select([
                 "{$memoTable}.id",
@@ -142,34 +132,26 @@ final class StationControllerDashboardRepository implements StationControllerDas
                 "{$memoTable}.created_by",
             ]);
 
-        $this->applyAging($query, $aging, $pendingStatuses, $asOf);
+        if ($aging !== null) {
+            $pendingDate = "COALESCE(current_step.created_at, {$memoTable}.submitted_at, {$memoTable}.created_at)";
+            $age = $this->ageInDaysExpression($pendingDate);
+            $query
+                ->leftJoin("{$stepTable} as current_step", 'current_step.id', '=', "{$memoTable}.current_workflow_step_id")
+                ->whereIn("{$memoTable}.status", $pendingStatuses);
+
+            match ($aging) {
+                '0_2' => $query->whereRaw("{$age} between 0 and 2", [$asOf->toDateString()]),
+                '3_7' => $query->whereRaw("{$age} between 3 and 7", [$asOf->toDateString()]),
+                '8_15' => $query->whereRaw("{$age} between 8 and 15", [$asOf->toDateString()]),
+                'over_15' => $query->whereRaw("{$age} > 15", [$asOf->toDateString()]),
+            };
+        }
 
         return $query
             ->latest("{$memoTable}.created_at")
             ->latest("{$memoTable}.id")
             ->limit($limit)
             ->get();
-    }
-
-    /** @param list<string> $pendingStatuses */
-    private function applyAging(Builder $query, ?string $aging, array $pendingStatuses, CarbonInterface $asOf): void
-    {
-        if ($aging === null) {
-            return;
-        }
-
-        $memoTable = (new ServiceDeficiencyMemo)->getTable();
-        $stepTable = (new MemoWorkflowStep)->getTable();
-        $age = $this->ageInDaysExpression("COALESCE(current_step.created_at, {$memoTable}.submitted_at, {$memoTable}.created_at)");
-        $query->leftJoin("{$stepTable} as current_step", 'current_step.id', '=', "{$memoTable}.current_workflow_step_id")
-            ->whereIn("{$memoTable}.status", $pendingStatuses);
-
-        match ($aging) {
-            '0_2' => $query->whereRaw("{$age} between 0 and 2", [$asOf->toDateString()]),
-            '3_7' => $query->whereRaw("{$age} between 3 and 7", [$asOf->toDateString()]),
-            '8_15' => $query->whereRaw("{$age} between 8 and 15", [$asOf->toDateString()]),
-            'over_15' => $query->whereRaw("{$age} > 15", [$asOf->toDateString()]),
-        };
     }
 
     private function filteredQuery(

@@ -26,12 +26,24 @@ class AllDashboardSdmChartTest extends TestCase
     }
 
     #[DataProvider('roles')]
-    public function test_every_dashboard_shows_the_chart_with_only_its_permitted_sdms(UserRole $role): void
+    public function test_dashboard_chart_visibility_and_counts_follow_the_users_role(UserRole $role): void
     {
         Carbon::setTestNow('2026-12-10 12:00:00');
         $this->seed(RolesAndPermissionsSeeder::class);
         $user = User::factory()->create();
         $user->assignRole($role);
+        if ($role === UserRole::Station) {
+            $this->actingAs($user)->get(route('dashboard'))->assertForbidden();
+
+            return;
+        }
+        if (in_array($role, [UserRole::Aft, UserRole::DgmAft], true)) {
+            $this->actingAs($user)->get(route('dashboard'))->assertOk()
+                ->assertDontSee('data-assigned-sdm-chart', false)
+                ->assertDontSee('aria-label="SDM chart filters"', false);
+
+            return;
+        }
         $other = User::factory()->create();
         $line = Line::query()->create(['code' => '1', 'name' => 'Line 1', 'is_active' => true]);
         $station = Station::query()->create(['code' => 'ONE', 'name' => 'First station', 'line_id' => $line->id, 'is_active' => true, 'sequence_no' => 1]);
@@ -67,16 +79,19 @@ class AllDashboardSdmChartTest extends TestCase
             ->assertSee('data-assigned-sdm-chart', false);
         $chart = $response->viewData('sdmChart');
         $expected = match ($role) {
-            UserRole::Administrator, UserRole::Aft => [1, 1, 0, 0, 0],
-            UserRole::DgmAft => [0, 0, 0, 0, 0],
+            UserRole::Administrator => [1, 1, 0, 0, 0],
             default => [1, 0, 0, 0, 0],
         };
         $this->assertSame($expected, $chart['lines'][0]['counts']);
         $this->assertSame($expected, $chart['lines'][0]['stations'][0]['counts']);
 
-        foreach ([['service_type' => SdmType::Cfs->value], ['serial_number' => 'OWN'], ['status' => $role === UserRole::StationManager ? 'pending_at_current_user' : MemoStatus::AwaitingStationManager->value]] as $filter) {
+        foreach ([
+            [['service_type' => SdmType::Cfs->value], $expected[0]],
+            [['serial_number' => 'OWN'], $expected[0]],
+            [['status' => $role === UserRole::StationManager ? 'pending_at_current_user' : MemoStatus::AwaitingStationManager->value], array_sum($expected)],
+        ] as [$filter, $total]) {
             $response = $this->get(route('dashboard', $filter))->assertOk();
-            $this->assertSame($role === UserRole::DgmAft ? 0 : ($filter === ['status' => MemoStatus::AwaitingStationManager->value] && in_array($role, [UserRole::Administrator, UserRole::Aft], true) ? 2 : 1), array_sum($response->viewData('sdmChart')['lines'][0]['counts']));
+            $this->assertSame($total, array_sum($response->viewData('sdmChart')['lines'][0]['counts']));
         }
         $response = $this->get(route('dashboard', ['date_from' => '2026-11-01', 'date_to' => '2026-11-30']))->assertOk();
         $this->assertSame(0, array_sum($response->viewData('sdmChart')['lines'][0]['counts']));

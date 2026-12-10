@@ -1,6 +1,6 @@
 @php
     $dashboardTitle = match (true) {
-        $isStationManager => 'Station Manager Dashboard',
+        $isStationManager => 'Station Manager (Line) Dashboard',
         $isLineManager => 'AM/Manager (Line) Dashboard',
         $isWorkflowDashboardUser => $workflowRoleDashboard['title'],
         auth()->user()->hasRole(\App\Enums\UserRole::Administrator) => 'Administrator Dashboard',
@@ -73,7 +73,7 @@
             @endunless
 
             @if ($isStationController)
-                <x-station-controller-dashboard :dashboard="$stationControllerDashboard" :sdm-chart="$sdmChart" />
+                <x-station-controller-dashboard :dashboard="$stationControllerDashboard" />
             @endif
 
             @if ($isStationManager)
@@ -89,8 +89,10 @@
             @endif
 
             @unless ($isStationController || $isStationManager || $isLineManager || $isWorkflowDashboardUser)
+                @if ($sdmChart)
                 <x-dashboard-chart-filters :filters="$sdmChartFilters" />
                 <x-assigned-sdm-chart :distribution="$sdmChart" />
+                @endif
             @endunless
 {{-- 
             @if (!empty($workflowStages))
