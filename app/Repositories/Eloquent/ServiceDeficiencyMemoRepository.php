@@ -121,10 +121,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
 
         return $this->scopeToList($query, $user, $filters, $pendingStage, $category, $receivedTab, $verificationTab)
             ->latest()
-            ->paginate(
-                $isStationManager ? fn (int $total): int => max(1, $total) : $this->pagination->perPage,
-                page: $isStationManager ? 1 : null,
-            )
+            ->paginate($this->pagination->perPage)
             ->withQueryString();
     }
 

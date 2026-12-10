@@ -60,24 +60,29 @@
 @endphp
 
 @if($showContractAssessment)
-<section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+<section data-table-output-ignore data-table-pagination-ignore class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div><h3 class="font-semibold text-gray-900 dark:text-white">Contract assessment</h3><p class="mt-1 text-sm text-gray-500">{{ $memo->serviceContract?->contract_number }} · {{ $memo->service_type->label() }}</p></div>
         @if($currentStep)<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Current: {{ $currentStep->stage->label() }}</span>@endif
     </div>
     @if($memo->assessments->isNotEmpty())
+        @php
+            $reviewNumbers = [];
+        @endphp
         <div class="mt-5 flex flex-col gap-4">
             @foreach($memo->assessments as $assessment)
                 @php
+                    $reviewNumber = ($reviewNumbers[$assessment->source_stage] ?? 0) + 1;
+                    $reviewNumbers[$assessment->source_stage] = $reviewNumber;
                     $reviewLabel = match ($assessment->source_stage) {
-                        \App\Enums\WorkflowStepType::LineReview->value => "AM/Manager (Line) Review {$assessment->round}",
-                        \App\Enums\WorkflowStepType::CmcAssessment->value => "CMC Review {$assessment->round}",
+                        \App\Enums\WorkflowStepType::LineReview->value => "AM/Manager (Line) Review {$reviewNumber}",
+                        \App\Enums\WorkflowStepType::CmcAssessment->value => "CMC Review {$reviewNumber}",
                         default => "Review {$assessment->round}",
                     };
                 @endphp
                 <article class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
                     <div class="flex flex-wrap justify-between gap-2"><p class="font-semibold">{{ $reviewLabel }}</p><span class="text-sm font-semibold {{ $assessment->cap_warning ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300' }}">₹{{ number_format((float) $assessment->proposed_total) }} · {{ str($assessment->status)->headline() }}</span></div>
-                    @if($assessment->source_stage === \App\Enums\WorkflowStepType::CmcAssessment->value)
+                    @if(in_array($assessment->source_stage, [\App\Enums\WorkflowStepType::LineReview->value, \App\Enums\WorkflowStepType::CmcAssessment->value], true))
                         <p class="text-sm text-gray-500 dark:text-gray-400">Process by: {{ $assessment->proposer?->name ?? 'Unknown user' }}@if(filled($assessment->proposer?->employee_number))({{ $assessment->proposer->employee_number }})@endif</p>
                     @endif
                     <div class="mt-3 overflow-x-auto">
@@ -91,7 +96,7 @@
                             <tbody>
                                 @foreach($assessment->items as $item)
                                     <tr class="border-t border-gray-100 dark:border-gray-700"><x-table-serial-cell :number="$loop->iteration" />
-                                        <td class="py-2 pr-4">{{ $item->clause_serial_number }}. {{ $item->clause_description }}
+                                        <td class="py-2 pr-4">{{ $item->clause_description }}
                                             @if(filled($item->justification))
                                                 <p class="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-gray-300">{{ $item->justification }}</p>
                                             @endif

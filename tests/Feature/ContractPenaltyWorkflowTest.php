@@ -182,7 +182,9 @@ class ContractPenaltyWorkflowTest extends TestCase
 
         $contracts = $response->viewData('contracts');
         $this->assertSame(16, $contracts->total());
-        $this->assertSame(1, $contracts->count());
+        $this->assertSame(10, $contracts->perPage());
+        $this->assertSame(11, $contracts->firstItem());
+        $this->assertCount(6, $contracts);
         $response->assertSee($contracts->url(1));
         $this->assertStringContainsString('status=draft', $contracts->url(1));
         $response->assertSee('href="'.route('contracts.index', ['status' => 'retired']).'"', false);
@@ -274,7 +276,9 @@ class ContractPenaltyWorkflowTest extends TestCase
 
         $contracts = $response->viewData('contracts');
         $this->assertSame(16, $contracts->total());
-        $this->assertSame(1, $contracts->count());
+        $this->assertSame(10, $contracts->perPage());
+        $this->assertSame(11, $contracts->firstItem());
+        $this->assertCount(6, $contracts);
         $this->assertStringContainsString('status=draft', $contracts->url(1));
         $this->assertStringContainsString('service_type=token_vending', $contracts->url(1));
         $response->assertSee($contracts->url(1));
@@ -840,10 +844,11 @@ class ContractPenaltyWorkflowTest extends TestCase
         foreach ($reviewTables as $reviewTable) {
             $headings = $xpath->query('.//thead/tr/th', $reviewTable);
             $this->assertSame(
-                ['Discrepancy', 'Proposed Penalty on contractor'],
+                ['S. No.', 'Discrepancy', 'Proposed Penalty on contractor'],
                 array_map(fn ($heading) => trim($heading->textContent), iterator_to_array($headings)),
             );
-            $this->assertCount(2, $xpath->query('.//tbody/tr/td', $reviewTable));
+            $this->assertCount(3, $xpath->query('.//tbody/tr/td', $reviewTable));
+            $this->assertSame('1', trim($xpath->evaluate('string(.//tbody/tr[1]/td[1])', $reviewTable)));
         }
 
         $this->actingAs($cmcTeamLead)->post(route('sdm-memos.workflow.store', $memo), ['action' => 'forward'])->assertRedirect()->assertSessionHasNoErrors();

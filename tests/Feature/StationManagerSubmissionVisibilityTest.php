@@ -20,27 +20,29 @@ class StationManagerSubmissionVisibilityTest extends TestCase
 {
     use RefreshDatabase;
 
-    #[TestWith([1, 1])]
-    #[TestWith([1, 2])]
-    #[TestWith([2, 1])]
-    #[TestWith([2, 2])]
-    public function test_station_manager_list_shows_every_assigned_submission_without_a_page_limit(int $workflowVersion, int $page): void
+    #[TestWith([1])]
+    #[TestWith([2])]
+    public function test_station_manager_can_reach_every_assigned_submission_across_pages(int $workflowVersion): void
     {
         [$manager, $memos] = $this->submissions($workflowVersion);
 
-        $response = $this->actingAs($manager)
-            ->get(route('sdm-memos.index', ['page' => $page]));
+        $seen = collect();
+        foreach ([1, 2] as $page) {
+            $response = $this->actingAs($manager)
+                ->get(route('sdm-memos.index', ['page' => $page, 'per_page' => 10]));
 
-        $response->assertOk()
-            ->assertDontSeeText('OTHER-MANAGER-SDM')
-            ->assertDontSee('name="per_page"', false)
-            ->assertSee('data-table-pagination-ignore', false);
-        $this->assertCount(20, $response->viewData('memos'));
-        $this->assertSame(20, $response->viewData('memos')->total());
-        $this->assertFalse($response->viewData('memos')->hasPages());
-        foreach ($memos as $memo) {
-            $response->assertSeeText($memo->serial_number);
+            $response->assertOk()
+                ->assertDontSeeText('OTHER-MANAGER-SDM')
+                ->assertSee('name="per_page"', false)
+                ->assertSee('data-server-paginated', false);
+            $rows = $response->viewData('memos');
+            $this->assertCount(10, $rows);
+            $this->assertSame(20, $rows->total());
+            $this->assertSame($page, $rows->currentPage());
+            $this->assertTrue($rows->hasPages());
+            $seen = $seen->merge($rows->pluck('id'));
         }
+        $this->assertSame($memos->pluck('id')->sort()->values()->all(), $seen->sort()->values()->all());
     }
 
     #[TestWith([1])]
@@ -58,18 +60,21 @@ class StationManagerSubmissionVisibilityTest extends TestCase
         $this->assertFalse($dashboard['recent_sdms']->contains('serial_number', 'OTHER-MANAGER-SDM'));
     }
 
-    #[TestWith([SdmType::Ticketing, 20])]
-    #[TestWith([SdmType::Cfs, 0])]
-    public function test_station_manager_list_keeps_service_filters_without_a_page_limit(SdmType $serviceType, int $expectedCount): void
+    #[TestWith([SdmType::Ticketing, 10, 20, true])]
+    #[TestWith([SdmType::Cfs, 0, 0, false, 1])]
+    public function test_station_manager_list_keeps_service_filters_while_paginating(SdmType $serviceType, int $expectedCount, int $expectedTotal, bool $hasPages, int $page = 2): void
     {
         [$manager] = $this->submissions(2);
 
         $response = $this->actingAs($manager)
-            ->get(route('sdm-memos.index', ['service_type' => $serviceType->value, 'page' => 2, 'per_page' => 10]));
+            ->get(route('sdm-memos.index', ['service_type' => $serviceType->value, 'page' => $page, 'per_page' => 10]));
 
         $response->assertOk()->assertDontSeeText('OTHER-MANAGER-SDM');
         $this->assertCount($expectedCount, $response->viewData('memos'));
-        $this->assertFalse($response->viewData('memos')->hasPages());
+        $this->assertSame($expectedTotal, $response->viewData('memos')->total());
+        $this->assertSame($hasPages, $response->viewData('memos')->hasPages());
+        $this->assertStringContainsString('service_type='.$serviceType->value, $response->viewData('memos')->url(1));
+        $this->assertStringContainsString('per_page=10', $response->viewData('memos')->url(1));
     }
 
     /** @return array{User, Collection<int, ServiceDeficiencyMemo>} */

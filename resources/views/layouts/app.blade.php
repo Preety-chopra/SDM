@@ -38,7 +38,7 @@
                     </div>
                 @endisset
 
-                <main>{{ $slot }}</main>
+                <main @if(! app(\App\Support\TablePagination::class)->selectable) data-table-page-size-disabled @endif>{{ $slot }}</main>
             </div>
         </div>
 

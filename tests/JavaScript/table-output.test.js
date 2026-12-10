@@ -1,9 +1,59 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as tableOutput from '../../resources/js/table-output.js';
 import { expandTableRows, projectTable, createTableOutput, tableCellText, readTableOutput, tableOutputHost } from '../../resources/js/table-output.js';
 
 const cell = (value, colSpan = 1, rowSpan = 1) => ({ dataset: { exportValue: value }, colSpan, rowSpan, hasAttribute: () => false });
 const row = (...cells) => ({ cells, hasAttribute: () => false });
+
+function pageSizeToolbar() {
+    const controls = [];
+    return { controls, querySelector: () => ({ append: (control) => controls.push(control) }) };
+}
+
+test('server tables put a working page-size form in the output toolbar', () => {
+    const toolbar = pageSizeToolbar();
+    const form = { method: 'GET', selectedSize: 20 };
+    const template = { content: { firstElementChild: { cloneNode: () => ({ ...form }) } } };
+    const table = { closest: () => null, hasAttribute: () => true };
+
+    tableOutput.attachTablePageSize(toolbar, table, template);
+
+    assert.deepEqual(toolbar.controls, [form]);
+    assert.notEqual(toolbar.controls[0], form);
+});
+
+test('local tables put their own page-size control in the output toolbar', () => {
+    const toolbar = pageSizeToolbar();
+    const control = { selectedSize: 10 };
+    const table = { closest: () => null, hasAttribute: () => false, tablePageSizeControl: control };
+
+    tableOutput.attachTablePageSize(toolbar, table);
+
+    assert.equal(toolbar.controls[0], control);
+});
+
+test('tables excluded from pagination do not get a toolbar page-size control', () => {
+    const toolbar = pageSizeToolbar();
+    const table = { closest: () => ({}), hasAttribute: () => true };
+
+    tableOutput.attachTablePageSize(toolbar, table);
+
+    assert.deepEqual(toolbar.controls, []);
+});
+
+test('users excluded from page-size selection do not get a toolbar selector', () => {
+    const toolbar = pageSizeToolbar();
+    const table = {
+        closest: (selector) => selector.includes('[data-table-page-size-disabled]') ? {} : null,
+        hasAttribute: () => true,
+    };
+    const template = { content: { firstElementChild: { cloneNode: () => ({ method: 'GET' }) } } };
+
+    tableOutput.attachTablePageSize(toolbar, table, template);
+
+    assert.deepEqual(toolbar.controls, []);
+});
 
 function element(tagName, children = [], extra = {}) {
     return {

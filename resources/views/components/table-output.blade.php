@@ -1,11 +1,14 @@
 <template data-table-output-template data-endpoint="{{ route('tables.output') }}">
     <div data-table-output x-data="tableOutput" x-id="['table-column-options']" class="flex w-full flex-col items-end gap-2 text-right text-gray-900 dark:text-gray-100 print:hidden">
-        <div class="flex flex-wrap justify-end gap-2" role="group" :aria-label="title + ' output controls'">
-            <button type="button" :popovertarget="$id('table-column-options')" @click="refreshColumns()" :aria-expanded="open" aria-haspopup="dialog" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 dark:border-gray-600 dark:hover:bg-gray-700">
-                Choose columns <span x-text="'(' + selected.length + ')'" class="text-xs"></span>
-            </button>
-            <button type="button" @click="output('excel')" :disabled="busy || !selected.length" class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50">Download Excel</button>
-            <button type="button" @click="output('print')" :disabled="busy || !selected.length" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700">Print table</button>
+        <div class="flex w-full flex-wrap items-center justify-between gap-3">
+            <div data-table-page-size-slot class="text-left"></div>
+            <div class="ml-auto flex flex-wrap justify-end gap-2" role="group" :aria-label="title + ' output controls'">
+                <button type="button" :popovertarget="$id('table-column-options')" @click="refreshColumns()" :aria-expanded="open" aria-haspopup="dialog" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 dark:border-gray-600 dark:hover:bg-gray-700">
+                    Choose columns <span x-text="'(' + selected.length + ')'" class="text-xs"></span>
+                </button>
+                <button type="button" @click="output('excel')" :disabled="busy || !selected.length" class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50">Download Excel</button>
+                <button type="button" @click="output('print')" :disabled="busy || !selected.length" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700">Print table</button>
+            </div>
         </div>
         <p class="text-xs text-gray-500 dark:text-gray-400">Selected columns · displayed rows only</p>
         <p x-cloak x-show="error" x-text="error" role="alert" class="text-sm text-rose-700 dark:text-rose-300"></p>
@@ -32,3 +35,8 @@
         </div>
     </div>
 </template>
+@if(app(\App\Support\TablePagination::class)->selectable)
+<template data-server-page-size-template>
+    <x-table-page-size :per-page="app(\App\Support\TablePagination::class)->perPage" />
+</template>
+@endif

@@ -73,7 +73,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->scoped(TablePagination::class, fn ($app) => new TablePagination($app['request']->query('per_page')));
+        $this->app->scoped(TablePagination::class, fn ($app) => new TablePagination(
+            $app['request']->query('per_page'),
+            selectable: ! $app['request']->user()?->isStationController(),
+        ));
         $this->app->bind(CmcSdmSummaryRepositoryInterface::class, CmcSdmSummaryRepository::class);
         $this->app->bind(RecallLetterRepositoryInterface::class, RecallLetterRepository::class);
         $this->app->bind(EmployeeHistoryRepositoryInterface::class, EmployeeHistoryRepository::class);

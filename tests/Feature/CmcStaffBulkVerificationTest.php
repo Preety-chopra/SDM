@@ -127,6 +127,8 @@ class CmcStaffBulkVerificationTest extends TestCase
         $processor->update(['name' => 'Vinod Yadav', 'employee_number' => '10096']);
         $memo = $this->pendingMemo('SDM-PROCESSOR', $processor);
         $this->existingAssessment($memo);
+        $lineProcessor = User::factory()->create(['name' => 'Line Reviewer', 'employee_number' => '10098']);
+        $memo->assessments()->update(['proposed_by' => $lineProcessor->id]);
         if ($role === UserRole::CmcTeamLead) {
             $memo->update(['cmc_staff_id' => null]);
             $memo->currentWorkflowStep->update(['role' => $role->value]);
@@ -150,19 +152,22 @@ class CmcStaffBulkVerificationTest extends TestCase
         $this->assertStringContainsString('Process by: Vinod Yadav(10096)', $cmcReview->textContent);
         $lineReview = $xpath->query('//article[.//p[text()="AM/Manager (Line) Review 1"]]')->item(0);
         $this->assertNotNull($lineReview);
-        $this->assertStringNotContainsString('Process by:', $lineReview->textContent);
+        $this->assertStringContainsString('Process by: Line Reviewer(10098)', $lineReview->textContent);
     }
 
     #[TestWith([null, null, 'Process by: Unknown user'])]
     #[TestWith(['Vinod Yadav', null, 'Process by: Vinod Yadav'])]
     #[TestWith(['Vinod <script>alert(1)</script>', '0010096', 'Process by: Vinod <script>alert(1)</script>(0010096)'])]
-    public function test_cmc_review_handles_missing_processor_details_and_escapes_names(?string $name, ?string $employeeNumber, string $expected): void
+    #[TestWith([null, null, 'Process by: Unknown user', WorkflowStepType::LineReview])]
+    #[TestWith(['Line Reviewer', null, 'Process by: Line Reviewer', WorkflowStepType::LineReview])]
+    #[TestWith(['Line <script>alert(1)</script>', '0010098', 'Process by: Line <script>alert(1)</script>(0010098)', WorkflowStepType::LineReview])]
+    public function test_review_handles_missing_processor_details_and_escapes_names(?string $name, ?string $employeeNumber, string $expected, WorkflowStepType $stage = WorkflowStepType::CmcAssessment): void
     {
         $this->cmcStaff->update(['name' => $name ?? 'CMC Staff', 'employee_number' => $employeeNumber]);
         $memo = $this->pendingMemo('SDM-PROCESSOR-DETAILS');
         $this->existingAssessment($memo);
         $memo->assessments()->update([
-            'source_stage' => WorkflowStepType::CmcAssessment->value,
+            'source_stage' => $stage->value,
             'proposed_by' => $name === null ? null : $this->cmcStaff->id,
         ]);
 
@@ -170,21 +175,24 @@ class CmcStaffBulkVerificationTest extends TestCase
             ->assertOk()
             ->assertSee($expected)
             ->assertDontSee('Vinod <script>', false)
+            ->assertDontSee('Line <script>', false)
             ->assertDontSee('Yadav()');
     }
 
-    public function test_each_cmc_review_round_keeps_its_own_processor(): void
+    #[TestWith([WorkflowStepType::CmcAssessment, 'CMC'])]
+    #[TestWith([WorkflowStepType::LineReview, 'AM/Manager (Line)'])]
+    public function test_each_review_round_keeps_its_own_processor(WorkflowStepType $stage, string $reviewLabel): void
     {
         $this->cmcStaff->update(['name' => 'Vinod Yadav', 'employee_number' => '10096']);
         $this->cmcSm->update(['name' => 'CMC Manager', 'employee_number' => '10097']);
         $memo = $this->pendingMemo('SDM-PROCESSOR-ROUNDS');
         $this->existingAssessment($memo);
         $memo->assessments()->update([
-            'source_stage' => WorkflowStepType::CmcAssessment->value,
+            'source_stage' => $stage->value,
             'proposed_by' => $this->cmcStaff->id,
         ]);
         $memo->assessments()->create([
-            'round' => 2, 'version' => 2, 'source_stage' => WorkflowStepType::CmcAssessment->value,
+            'round' => 2, 'version' => 2, 'source_stage' => $stage->value,
             'proposed_by' => $this->cmcSm->id, 'proposed_total' => 100, 'status' => 'proposed',
         ]);
 
@@ -194,11 +202,41 @@ class CmcStaffBulkVerificationTest extends TestCase
         $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($document);
         foreach ([1 => 'Process by: Vinod Yadav(10096)', 2 => 'Process by: CMC Manager(10097)'] as $round => $expected) {
-            $review = $xpath->query('//article[.//p[text()="CMC Review '.$round.'"]]')->item(0);
+            $review = $xpath->query('//article[.//p[text()="'.$reviewLabel.' Review '.$round.'"]]')->item(0);
             $this->assertNotNull($review);
             $this->assertStringContainsString($expected, $review->textContent);
             $this->assertSame(1, substr_count($review->textContent, 'Process by:'));
         }
+    }
+
+    #[TestWith([1, 3, 5])]
+    #[TestWith([4, 4, 9])]
+    public function test_contract_assessment_numbers_each_review_type_consecutively_regardless_of_workflow_rounds(int $firstRound, int $secondRound, int $thirdRound): void
+    {
+        $memo = $this->pendingMemo('SDM-REVIEW-NUMBERS');
+        $memo->assessments()->createMany([
+            ['round' => $firstRound, 'version' => 1, 'source_stage' => WorkflowStepType::LineReview->value, 'proposed_total' => 100, 'status' => 'proposed'],
+            ['round' => $firstRound, 'version' => 2, 'source_stage' => WorkflowStepType::CmcAssessment->value, 'proposed_total' => 100, 'status' => 'proposed'],
+            ['round' => $secondRound, 'version' => 3, 'source_stage' => WorkflowStepType::LineReview->value, 'proposed_total' => 100, 'status' => 'proposed'],
+            ['round' => $secondRound, 'version' => 4, 'source_stage' => WorkflowStepType::CmcAssessment->value, 'proposed_total' => 100, 'status' => 'proposed'],
+            ['round' => $thirdRound, 'version' => 5, 'source_stage' => WorkflowStepType::LineReview->value, 'proposed_total' => 100, 'status' => 'proposed'],
+            ['round' => $thirdRound, 'version' => 6, 'source_stage' => WorkflowStepType::CmcAssessment->value, 'proposed_total' => 100, 'status' => 'proposed'],
+        ]);
+
+        $response = $this->actingAs($this->cmcSm)->get(route('sdm-memos.show', $memo))->assertOk();
+
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $headings = $xpath->query('//article/div/p[1]');
+        $this->assertSame([
+            'AM/Manager (Line) Review 1',
+            'CMC Review 1',
+            'AM/Manager (Line) Review 2',
+            'CMC Review 2',
+            'AM/Manager (Line) Review 3',
+            'CMC Review 3',
+        ], array_map(fn ($heading) => trim($heading->textContent), iterator_to_array($headings)));
     }
 
     public function test_bulk_verification_rolls_back_the_batch_when_an_existing_proposal_is_invalid(): void

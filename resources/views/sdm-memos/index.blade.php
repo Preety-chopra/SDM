@@ -278,8 +278,7 @@
             @endif
         @endif
         <x-scrollable-table label="SDM list">
-                {{-- SMs see every assigned submission without server or browser pagination. --}}
-                <table @if($stationManagerStatusView) data-table-pagination-ignore @else data-server-paginated @endif x-ref="table" class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <table data-server-paginated x-ref="table" class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                     <thead class="bg-gray-50 dark:bg-gray-900">
                         <tr><x-table-serial-heading />
                             @if($bulkFormId)
@@ -491,9 +490,7 @@
                     </tbody>
                 </table>
         </x-scrollable-table>
-        @unless($stationManagerStatusView)
-            <div class="mt-5">{{ $memos->links() }}</div>
-        @endunless
+        <div class="mt-5">{{ $memos->links() }}</div>
         @if($bulkFormId)
         </div>
         @endif

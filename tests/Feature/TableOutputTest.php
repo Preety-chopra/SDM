@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Enums\WorkflowStepType;
 use App\Models\AuditLog;
+use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,6 +91,29 @@ class TableOutputTest extends TestCase
         $this->actingAs(User::factory()->create())->get(route('profile.edit'))
             ->assertOk()->assertSee('data-table-output-template', false)
             ->assertSee('Choose columns')->assertSee('Download Excel')->assertSee('Print table');
+    }
+
+    public function test_contract_assessment_tables_are_excluded_from_shared_download_and_print_controls(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $user = User::factory()->create();
+        $user->assignRole(UserRole::Administrator->value);
+        $memo = ServiceDeficiencyMemo::factory()->create(['created_by' => $user->id]);
+        $memo->assessments()->create([
+            'round' => 1, 'version' => 1,
+            'source_stage' => WorkflowStepType::LineReview->value,
+            'proposed_by' => $user->id, 'proposed_total' => '200', 'status' => 'proposed',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('sdm-memos.show', $memo))
+            ->assertOk()->assertSee('Contract assessment');
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $section = '//section[.//h3[normalize-space(.)="Contract assessment"]]';
+        $this->assertSame(1, $xpath->query($section.'//table')->length);
+        $this->assertSame(0, $xpath->query($section.'//table[not(ancestor-or-self::*[@data-table-output-ignore])]')->length);
     }
 
     public function test_every_application_role_can_print_its_displayed_table(): void

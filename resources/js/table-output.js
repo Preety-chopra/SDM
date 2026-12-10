@@ -195,6 +195,14 @@ export function tableOutputHost(table) {
     return host;
 }
 
+export function attachTablePageSize(toolbar, table, serverTemplate) {
+    if (table.closest('[data-table-pagination-ignore], [data-table-page-size-disabled]')) return;
+    const control = table.hasAttribute('data-server-paginated')
+        ? serverTemplate?.content.firstElementChild.cloneNode(true)
+        : table.tablePageSizeControl;
+    if (control) toolbar.querySelector('[data-table-page-size-slot]').append(control);
+}
+
 export function installTableOutputs(document = globalThis.document) {
     const template = document.querySelector('[data-table-output-template]');
     if (!template) return;
@@ -206,6 +214,7 @@ export function installTableOutputs(document = globalThis.document) {
             const toolbar = template.content.firstElementChild.cloneNode(true);
             toolbar.tableOutputSource = table;
             toolbar.dataset.endpoint = template.dataset.endpoint;
+            attachTablePageSize(toolbar, table, document.querySelector('[data-server-page-size-template]'));
             const host = tableOutputHost(table);
             const group = document.createElement('div');
             group.dataset.tableOutputGroup = '';

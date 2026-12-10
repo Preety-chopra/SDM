@@ -1,10 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createInvalidFieldHandler, createTablePagination, pageSize, tableRowGroups } from '../../resources/js/table-pagination.js';
+import { PAGE_SIZES, createInvalidFieldHandler, createTablePagination, installTablePagination, pageSize, tableRowGroups } from '../../resources/js/table-pagination.js';
 
 test('table page sizes default to ten and reject unsupported sizes', () => {
-    for (const value of [undefined, '', 0, -1, 1000000, 'bad', '25x']) assert.equal(pageSize(value), 10);
-    for (const value of [10, 25, 50, 100]) assert.equal(pageSize(String(value)), value);
+    for (const value of [undefined, '', 0, -1, 5, 11, 35, 50, 100, 1000000, 'bad', '25x']) assert.equal(pageSize(value), 10);
+    for (const value of [10, 15, 20, 25, 30]) assert.equal(pageSize(String(value)), value);
+    assert.deepEqual(PAGE_SIZES, [10, 15, 20, 25, 30]);
+});
+
+test('every allowed size resets the page and paginates through the remaining rows', () => {
+    for (const [size, pages, lastStart] of [[10, 7, 60], [15, 5, 60], [20, 4, 60], [25, 3, 50], [30, 3, 60]]) {
+        const table = createTablePagination(61);
+        table.goTo(2);
+        table.resize(size);
+        assert.equal(table.page, 1);
+        assert.deepEqual(table.range, { start: 0, end: size });
+        assert.equal(table.pages, pages);
+        table.goTo(pages);
+        assert.deepEqual(table.range, { start: lastStart, end: 61 });
+    }
 });
 
 test('local tables show ten rows and allow navigation and page size changes', () => {
@@ -62,6 +76,79 @@ test('separate tables keep independent page sizes and positions', () => {
 
     assert.deepEqual(second.range, { start: 0, end: 10 });
     assert.deepEqual(first.range, { start: 25, end: 26 });
+});
+
+test('excluded users keep fixed local pagination and navigation without either page-size selector', () => {
+    function element(tagName) {
+        return {
+            tagName, children: [], dataset: {}, classList: new Set(), listeners: {},
+            append(...children) { this.children.push(...children); },
+            setAttribute() {},
+            addEventListener(name, listener) { this.listeners[name] = listener; },
+            querySelector(tag) { return this.children.find((child) => child.tagName === tag); },
+            cloneNode() {
+                const copy = element(this.tagName);
+                copy.children = this.children.map((child) => typeof child === 'string' ? child : child.cloneNode());
+                return copy;
+            },
+        };
+    }
+    const rows = Array.from({ length: 11 }, () => {
+        const attributes = new Set();
+        return row(undefined, {
+            hasAttribute: (name) => attributes.has(name),
+            toggleAttribute: (name, enabled) => enabled ? attributes.add(name) : attributes.delete(name),
+        });
+    });
+    let group;
+    const main = { tagName: 'MAIN' };
+    const table = {
+        ...element('table'), parentElement: main, tBodies: [{ rows }], hasAttribute: () => false,
+        closest: (selector) => selector === '[data-table-page-size-disabled]' ? main : null,
+        before: (wrapper) => { group = wrapper; },
+    };
+    const document = { createElement: element, querySelectorAll: () => [table], querySelector: () => main };
+    const previousObserver = globalThis.MutationObserver;
+    globalThis.MutationObserver = class { observe() {} disconnect() {} };
+    try {
+        const cleanup = installTablePagination(document);
+        const controls = group.children[1];
+        assert.equal(table.tablePageSizeControl, undefined);
+        assert.deepEqual(controls.children.map((child) => child.tagName), ['span', 'button', 'button']);
+        assert.equal(rows.filter((item) => !item.hidden).length, 10);
+
+        controls.children[2].listeners.click();
+
+        assert.equal(rows.filter((item) => !item.hidden).length, 1);
+        assert.equal(rows[10].hidden, false);
+        assert.equal(controls.children[0].textContent, 'Showing 11–11 of 11');
+        cleanup();
+    } finally {
+        globalThis.MutationObserver = previousObserver;
+    }
+});
+
+test('tables in excluded sections keep every row visible and receive no pagination controls', () => {
+    const section = {};
+    const rows = Array.from({ length: 11 }, () => row());
+    const table = {
+        tBodies: [{ rows }], hasAttribute: () => false,
+        closest: (selector) => selector.includes('[data-table-pagination-ignore]') ? section : null,
+    };
+    const document = {
+        querySelectorAll: () => [table], querySelector: () => ({}),
+        createElement: () => assert.fail('Excluded tables must not receive pagination controls'),
+    };
+    const previousObserver = globalThis.MutationObserver;
+    globalThis.MutationObserver = class { observe() {} disconnect() {} };
+    try {
+        const cleanup = installTablePagination(document);
+        assert.equal(rows.filter((item) => !item.hidden).length, 11);
+        assert.equal(table.tablePageSizeControl, undefined);
+        cleanup();
+    } finally {
+        globalThis.MutationObserver = previousObserver;
+    }
 });
 
 test('validation reveals the first invalid page and allows a later validation attempt', async () => {

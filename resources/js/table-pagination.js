@@ -1,6 +1,6 @@
 import { tableOutputHost } from './table-output.js';
 
-export const PAGE_SIZES = [10, 25, 50, 100];
+export const PAGE_SIZES = [10, 15, 20, 25, 30];
 
 export function pageSize(value) {
     const size = Number(value);
@@ -57,6 +57,7 @@ export function installTablePagination(document = globalThis.document) {
             if (installed.has(table) || table.hasAttribute('data-server-paginated')
                 || table.closest('[data-table-pagination-ignore], table table')) return;
             installed.add(table);
+            const selectable = !table.closest('[data-table-page-size-disabled]');
             const state = createTablePagination();
             const controls = document.createElement('div');
             controls.className = 'flex flex-wrap items-center gap-3 py-3 text-sm text-gray-700 dark:text-gray-300 print:hidden';
@@ -74,6 +75,9 @@ export function installTablePagination(document = globalThis.document) {
                 select.append(option);
             }
             label.append(select);
+            const topLabel = label.cloneNode(true);
+            const topSelect = topLabel.querySelector('select');
+            if (selectable) table.tablePageSizeControl = topLabel;
             const status = document.createElement('span');
             status.setAttribute('role', 'status');
             const previous = document.createElement('button');
@@ -83,14 +87,15 @@ export function installTablePagination(document = globalThis.document) {
                 button.textContent = text;
                 button.className = 'rounded-lg border border-gray-300 px-3 py-1.5 font-semibold hover:bg-gray-50 disabled:cursor-default disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700';
             }
-            controls.append(label, status, previous, next);
+            if (selectable) controls.append(label);
+            controls.append(status, previous, next);
             const host = tableOutputHost(table);
             const group = document.createElement('div');
             group.className = 'flex min-w-0 flex-col gap-3';
             const gridClasses = Array.from(host.classList).filter((name) => /(?:^|:)(?:col|row)-(?:span|start|end)-/.test(name));
             group.classList.add(...gridClasses);
             host.before(group);
-            group.append(controls, host);
+            group.append(host, controls);
 
             function render() {
                 const groups = tableRowGroups(table);
@@ -104,8 +109,11 @@ export function installTablePagination(document = globalThis.document) {
                 status.textContent = `Showing ${state.total ? start + 1 : 0}–${end} of ${state.total}`;
                 previous.disabled = state.page === 1;
                 next.disabled = state.page === state.pages;
+                select.value = topSelect.value = String(state.size);
             }
-            select.addEventListener('change', () => { state.resize(select.value); render(); });
+            for (const control of [select, topSelect]) {
+                control.addEventListener('change', () => { state.resize(control.value); render(); });
+            }
             previous.addEventListener('click', () => { state.goTo(state.page - 1); render(); });
             next.addEventListener('click', () => { state.goTo(state.page + 1); render(); });
             // Editable tables reveal the page containing a field that needs correction.
