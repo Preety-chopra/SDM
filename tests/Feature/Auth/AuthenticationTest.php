@@ -284,6 +284,54 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    #[TestWith(['administrator'])]
+    #[TestWith(['station_manager'])]
+    #[TestWith(['assistant_manager'])]
+    #[TestWith(['manager_operations'])]
+    #[TestWith(['cmc_team_lead'])]
+    #[TestWith(['cmc_staff'])]
+    #[TestWith(['deputy_general_manager'])]
+    #[TestWith(['aft'])]
+    #[TestWith(['dgm_aft'])]
+    public function test_non_station_controller_login_always_redirects_to_dashboard_despite_an_intended_url(string $role): void
+    {
+        $user = User::factory()->create()->assignRole($role);
+        $station = Station::query()->create(['code' => 'LOGIN', 'name' => 'Login Station', 'is_active' => true]);
+
+        $this->withSession(['url.intended' => route('sdm-memos.index')])
+            ->post(route('login'), [
+                'username' => $user->name,
+                'password' => 'password',
+                'station_id' => $station->id,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('dashboard', absolute: false))
+            ->assertSessionMissing('url.intended');
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    #[TestWith(['station'])]
+    #[TestWith(['station_controller'])]
+    public function test_station_controller_login_always_redirects_to_create_sdm_despite_an_intended_url(string $role): void
+    {
+        $user = User::factory()->create()->assignRole(Role::findOrCreate($role));
+        $station = Station::query()->create(['code' => 'LOGIN', 'name' => 'Login Station', 'is_active' => true]);
+
+        $this->withSession(['url.intended' => route('dashboard')])
+            ->post(route('login'), [
+                'username' => $user->name,
+                'password' => 'password',
+                'station_id' => $station->id,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('sdm-memos.create', absolute: false))
+            ->assertSessionMissing('url.intended')
+            ->assertSessionHas('auth.station_id', $station->id);
+
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_the_same_user_can_keep_multiple_browser_sessions_active(): void
     {
         $user = User::factory()->create();
@@ -567,10 +615,10 @@ class AuthenticationTest extends TestCase
             ->assertSessionHas('pending_sdm_summary', ['total' => 2, 'urgent' => 1]);
     }
 
-    #[TestWith(['administrator'])]
-    #[TestWith(['station'])]
-    #[TestWith(['station_controller'])]
-    public function test_login_does_not_open_the_pending_queue_popup_for_administrators_or_station_controllers(string $role): void
+    #[TestWith(['administrator', 'dashboard'])]
+    #[TestWith(['station', 'sdm-memos.create'])]
+    #[TestWith(['station_controller', 'sdm-memos.create'])]
+    public function test_login_does_not_open_the_pending_queue_popup_for_administrators_or_station_controllers(string $role, string $destination): void
     {
         $user = User::factory()->create();
         $user->assignRole(Role::findOrCreate($role));
@@ -581,7 +629,7 @@ class AuthenticationTest extends TestCase
             'password' => 'password',
             'station_id' => $station->id,
         ])
-            ->assertRedirect(route('sdm-memos.index'))
+            ->assertRedirect(route($destination, absolute: false))
             ->assertSessionMissing('pending_sdm_summary');
 
         $this->assertAuthenticatedAs($user);

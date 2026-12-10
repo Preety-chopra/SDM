@@ -284,7 +284,7 @@ class EmployeeHistoryTest extends TestCase
                 'aadhaar_number' => '012345678901', 'discrepancies' => '=1+1', 'negative_points' => '1.25']);
         }
         $this->historical($agency, ['employee_number' => '9001', 'employee_name' => 'Unrelated']);
-        $filters = ['contractor_id' => $agency->id, 'employee_number' => '009001', 'page' => 2];
+        $filters = ['contractor_id' => $agency->id, 'employee_number' => '009001', 'per_page' => 25, 'page' => 2];
         $viewer = $this->user($role);
         $this->actingAs($viewer)->get(route('employee-history.index', $filters))
             ->assertOk()->assertViewHas('records', fn ($records) => $records->pluck('sequence')->all() === [26])->assertSee('32.5');
@@ -433,8 +433,13 @@ class EmployeeHistoryTest extends TestCase
         $memo = $this->memo(['employee_number' => null]);
         $this->get('/sdm-memos/'.$memo->id.'/employee-history')->assertOk()
             ->assertSee('This SDM has no contractor or employee number');
-        $this->get('/employee-history?'.http_build_query(['contractor_id' => $memo->contractor_id, 'employee_number' => 'ABSENT']))
-            ->assertOk()->assertSee('No working records found')->assertDontSee('Download Excel');
+        $response = $this->get('/employee-history?'.http_build_query(['contractor_id' => $memo->contractor_id, 'employee_number' => 'ABSENT']))
+            ->assertOk()->assertSee('No working records found');
+
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(0, $xpath->query('//*[self::a or self::button][not(ancestor::template)][normalize-space(.)="Download Excel"]')->length);
     }
 
     public function test_search_requires_at_least_one_filter_and_validates_contractor_and_employee_number(): void

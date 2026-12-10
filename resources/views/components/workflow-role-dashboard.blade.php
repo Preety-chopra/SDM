@@ -1,4 +1,4 @@
-@props(['dashboard', 'summary' => null])
+@props(['dashboard', 'summary' => null, 'sdmChart'])
 
 @php
     $filters = $dashboard['filters'];
@@ -75,6 +75,8 @@
             </article>
         @endforeach
     </div>
+
+    <x-assigned-sdm-chart :distribution="$sdmChart" />
 
     @if ($summary)
         <x-cmc-sdm-summary :summary="$summary" />

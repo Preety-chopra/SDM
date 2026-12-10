@@ -8,14 +8,46 @@ use App\Enums\SdmType;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
+use App\Models\Line;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
 final class WorkflowRoleDashboardRepository implements WorkflowRoleDashboardRepositoryInterface
 {
+    public function overviewStationTypeCounts(User $user, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, ?string $serialNumber = null): Collection
+    {
+        return ServiceDeficiencyMemo::query()
+            ->whereBetween('submitted_at', [$from, $to])
+            ->where(fn (Builder $query) => $query->where('status', '!=', MemoStatus::Draft->value)->orWhere('created_by', $user->id))
+            ->when($serviceType, fn (Builder $query) => $query->where('service_type', $serviceType->value))
+            ->when($status, fn (Builder $query) => $query->where('status', $status->value))
+            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->selectRaw('station_id, service_type, count(*) as aggregate')
+            ->groupBy('station_id', 'service_type')->toBase()->get();
+    }
+
+    public function activeLinesWithStations(): Collection
+    {
+        return Line::query()->where('is_active', true)
+            ->with(['stations' => fn (HasMany $query) => $query
+                ->select(['id', 'line_id', 'name', 'sequence_no'])
+                ->orderByRaw('sequence_no IS NULL')->orderBy('sequence_no')->orderBy('name')->orderBy('id')])
+            ->get(['id', 'code', 'name'])
+            ->sortBy('code', SORT_NATURAL)->values();
+    }
+
+    public function stationTypeCounts(User $user, UserRole $role, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, ?string $serialNumber = null): Collection
+    {
+        return $this->filteredQuery($user, $role, $from, $to, $serviceType, $status)
+            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->selectRaw('station_id, service_type, count(*) as aggregate')
+            ->groupBy('station_id', 'service_type')->toBase()->get();
+    }
+
     public function summary(User $user, UserRole $role, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status): array
     {
         $query = $this->filteredQuery($user, $role, $from, $to, $serviceType, $status);

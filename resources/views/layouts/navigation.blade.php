@@ -188,25 +188,33 @@
     </aside>
 @endif
 
-<header data-account-header class="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-gray-200 bg-white/95 px-4 shadow-sm backdrop-blur sm:px-6 dark:border-gray-700 dark:bg-gray-800/95">
-    @if ($showSidebar)
-        <button type="button" @click="mobileOpen = true" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 md:hidden dark:text-gray-300 dark:hover:bg-gray-700">
-            <span class="sr-only">Open sidebar</span>
-            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
-        </button>
-    @else
-        <a href="{{ $isStationController ? route('sdm-memos.create') : route('dashboard') }}" class="group flex min-w-0 items-center gap-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <x-application-logo class="h-10 w-12 shrink-0 transition-transform group-hover:scale-105" />
-            <span class="hidden truncate text-sm font-black tracking-tight text-gray-950 sm:block dark:text-white">SDM Workspace</span>
-        </a>
-    @endif
+<header data-account-header class="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-gray-200 bg-white/95 px-4 py-2 shadow-sm backdrop-blur sm:px-6 dark:border-gray-700 dark:bg-gray-800/95">
+    <div class="flex min-w-0 flex-1 items-center gap-3">
+        @if ($showSidebar)
+            <button type="button" @click="mobileOpen = true" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 md:hidden dark:text-gray-300 dark:hover:bg-gray-700">
+                <span class="sr-only">Open sidebar</span>
+                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+            </button>
+        @else
+            <a href="{{ $isStationController ? route('sdm-memos.create') : route('dashboard') }}" class="group flex shrink-0 items-center gap-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <x-application-logo class="h-10 w-12 shrink-0 transition-transform group-hover:scale-105" />
+                @if ($breadcrumbs === [])
+                    <span class="hidden truncate text-sm font-black tracking-tight text-gray-950 sm:block dark:text-white">SDM Workspace</span>
+                @endif
+            </a>
+        @endif
 
-    @isset($topbarHeading)
-        <div class="min-w-0 flex-1">{{ $topbarHeading }}</div>
-    @endisset
+        @if ($breadcrumbs)
+            <x-breadcrumbs :items="$breadcrumbs" />
+        @else
+            @isset($topbarHeading)
+                <div class="min-w-0 flex-1">{{ $topbarHeading }}</div>
+            @endisset
+        @endif
+    </div>
 
     @if ($isStationController)
-        <nav data-station-controller-navigation aria-label="Station Controller navigation" class="min-w-0 flex-1 overflow-x-auto">
+        <nav data-station-controller-navigation aria-label="Station Controller navigation" class="order-last w-full min-w-0 overflow-x-auto lg:order-none lg:w-auto lg:flex-1">
             <div class="mx-auto flex w-max items-center gap-2">
                 @foreach ([
                     ['route' => 'sdm-memos.create', 'label' => 'Create New SDM'],

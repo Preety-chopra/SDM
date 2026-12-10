@@ -11,6 +11,7 @@ use App\Models\AftCashCheckReport;
 use App\Models\ServiceDeficiencyMemo;
 use App\Services\AftCashCheckReportService;
 use App\Services\CmcSdmSummaryService;
+use App\Services\DashboardSdmChartService;
 use App\Services\LineManagerDashboardService;
 use App\Services\RoleService;
 use App\Services\ServiceDeficiencyMemoService;
@@ -33,10 +34,25 @@ class DashboardController extends Controller
         private WorkflowRoleDashboardService $workflowRoleDashboard,
         private CmcSdmSummaryService $cmcSdmSummary,
         private AftCashCheckReportService $cashChecks,
+        private DashboardSdmChartService $sdmCharts,
     ) {}
 
     public function __invoke(DashboardRequest $request): View
     {
+        $sdmChart = $this->sdmCharts->for(
+            $request->user(), $request->dateFrom(), $request->dateTo(),
+            $request->serviceType(), $request->status(), $request->stationManagerStatus(),
+            $request->validated('serial_number'), $request->aging(),
+        );
+        $sdmChartFilters = [
+            'date_from' => $request->dateFrom()->toDateString(),
+            'date_to' => $request->dateTo()->toDateString(),
+            'service_type' => $request->serviceType()?->value ?? '',
+            'status' => $request->validated('status', ''),
+            'serial_number' => $request->validated('serial_number', ''),
+            'aging' => $request->aging() ?? '',
+        ];
+
         if ($request->user()->hasRole(UserRole::DgmAft)) {
             Gate::authorize('viewAny', AftCashCheckReport::class);
 
@@ -44,6 +60,8 @@ class DashboardController extends Controller
                 'title' => 'DGM AFT Dashboard',
                 'reports' => $this->cashChecks->paginateFor($request->user(), pending: true),
                 'pending' => true,
+                'sdmChart' => $sdmChart,
+                'sdmChartFilters' => $sdmChartFilters,
             ]);
         }
 
@@ -65,6 +83,8 @@ class DashboardController extends Controller
         ])->first(fn (UserRole $role): bool => $request->user()->hasRole($role->value));
 
         return view('dashboard', [
+            'sdmChart' => $sdmChart,
+            'sdmChartFilters' => $sdmChartFilters,
             'cmcSdmSummary' => $request->user()->hasAnyRole(UserRole::cmcRoles())
                 ? $this->cmcSdmSummary->forMonths($request->summaryMonths(), $request->summaryTypes()) : null,
             'canManageUsers' => $canManageUsers,

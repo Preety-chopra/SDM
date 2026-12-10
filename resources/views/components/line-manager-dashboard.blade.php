@@ -1,4 +1,4 @@
-@props(['dashboard'])
+@props(['dashboard', 'sdmChart'])
 
 @php
     $filters = $dashboard['filters'];
@@ -68,6 +68,8 @@
             </article>
         @endforeach
     </div>
+
+    <x-assigned-sdm-chart :distribution="$sdmChart" />
 
     <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <h2 class="text-lg font-black text-gray-950 dark:text-white">SDMs received over time</h2>
@@ -141,10 +143,6 @@
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Select a station name below to open the SDM details.</p>
                 </div>
                 <button x-ref="lineModalClose" type="button" class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 text-xl font-bold text-gray-600 transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700" aria-label="Close SDM list" @click="closeLineModal()">&times;</button>
-            </div>
-
-            <div class="border-b border-gray-200 px-5 py-3 dark:border-gray-700 sm:px-6">
-                <button type="button" @click="closeLineModal()" class="h-10 rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">Back</button>
             </div>
 
             <div class="min-h-48 overflow-auto">

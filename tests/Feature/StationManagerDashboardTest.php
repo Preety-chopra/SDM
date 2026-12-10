@@ -70,7 +70,7 @@ class StationManagerDashboardTest extends TestCase
             ->assertDontSee('Station-wise SDMs')
             ->assertDontSee('SDMs submitted over time')
             ->assertDontSeeText('SDMs by service')
-            ->assertDontSee('<canvas', false)
+            ->assertSee('data-assigned-sdm-chart', false)
             ->assertDontSee('Recent submissions')
             ->assertDontSee('Latest SDMs submitted to you.')
             ->assertDontSee('Open SDM')

@@ -16,6 +16,14 @@ use Illuminate\Support\Collection;
 
 final class LineManagerDashboardRepository implements LineManagerDashboardRepositoryInterface
 {
+    public function stationTypeCounts(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, ?string $serialNumber = null): Collection
+    {
+        return $this->filteredQuery($manager, $from, $to, $serviceType, $status)
+            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->selectRaw('station_id, service_type, count(*) as aggregate')
+            ->groupBy('station_id', 'service_type')->toBase()->get();
+    }
+
     public function summary(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status): array
     {
         $query = $this->filteredQuery($manager, $from, $to, $serviceType, $status);

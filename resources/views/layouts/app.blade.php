@@ -28,12 +28,6 @@
                     <div class="border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
                         <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-4 py-5 sm:px-6 lg:px-8">
                             <div data-page-heading class="min-w-0 flex-1">{{ $header }}</div>
-                            @if ($showBackButton)
-                                <a data-global-back href="{{ $backUrl }}" aria-label="Back" class="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-gray-200 px-3 text-sm font-semibold text-gray-600 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-300 dark:hover:border-emerald-700 dark:hover:bg-emerald-950 dark:hover:text-emerald-300">
-                                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 18-6-6 6-6" /></svg>
-                                    <span class="hidden sm:inline">Back</span>
-                                </a>
-                            @endif
                         </div>
                     </div>
                 @endisset

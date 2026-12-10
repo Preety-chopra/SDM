@@ -73,20 +73,25 @@
             @endunless
 
             @if ($isStationController)
-                <x-station-controller-dashboard :dashboard="$stationControllerDashboard" />
+                <x-station-controller-dashboard :dashboard="$stationControllerDashboard" :sdm-chart="$sdmChart" />
             @endif
 
             @if ($isStationManager)
-                <x-station-manager-dashboard :dashboard="$stationManagerDashboard" />
+                <x-station-manager-dashboard :dashboard="$stationManagerDashboard" :sdm-chart="$sdmChart" />
             @endif
 
             @if ($isLineManager)
-                <x-line-manager-dashboard :dashboard="$lineManagerDashboard" />
+                <x-line-manager-dashboard :dashboard="$lineManagerDashboard" :sdm-chart="$sdmChart" />
             @endif
 
             @if ($isWorkflowDashboardUser)
-                <x-workflow-role-dashboard :dashboard="$workflowRoleDashboard" :summary="$cmcSdmSummary" />
+                <x-workflow-role-dashboard :dashboard="$workflowRoleDashboard" :summary="$cmcSdmSummary" :sdm-chart="$sdmChart" />
             @endif
+
+            @unless ($isStationController || $isStationManager || $isLineManager || $isWorkflowDashboardUser)
+                <x-dashboard-chart-filters :filters="$sdmChartFilters" />
+                <x-assigned-sdm-chart :distribution="$sdmChart" />
+            @endunless
 {{-- 
             @if (!empty($workflowStages))
                 <section aria-labelledby="approval-level-heading">

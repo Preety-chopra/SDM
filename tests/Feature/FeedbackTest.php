@@ -152,10 +152,10 @@ class FeedbackTest extends TestCase
         $user = User::factory()->create();
         $user->assignRole($role->value);
 
-        $response = $this->actingAs($user)->get(route('sdm-memos.index'))
+        $response = $this->actingAs($user)->get(route('profile.edit'))
             ->assertOk();
 
-        $this->postJson('/feedback', ['message' => 'Feedback from my role.', 'page_url' => route('sdm-memos.index')])
+        $this->postJson('/feedback', ['message' => 'Feedback from my role.', 'page_url' => route('profile.edit')])
             ->assertCreated();
 
         $this->assertSame($role === UserRole::Administrator, $user->can('viewAny', Feedback::class));
@@ -189,7 +189,7 @@ class FeedbackTest extends TestCase
             'page_url' => route('profile.edit').'?tab=password',
         ]);
 
-        $response = $this->actingAs($admin)->get('/admin/feedback')
+        $response = $this->actingAs($admin)->get('/admin/feedback?per_page=25')
             ->assertOk()->assertSeeInOrder([$newest->message, 'Older feedback'])
             ->assertSee($author->name)->assertDontSee($author->name, false)
             ->assertDontSee($newest->message, false)->assertSee($newest->page_url);
@@ -197,6 +197,6 @@ class FeedbackTest extends TestCase
         $this->assertSame(26, $listing->total());
         $this->assertCount(25, $listing->items());
         $this->assertSame($newest->id, $listing->first()->id);
-        $this->get('/admin/feedback?page=2')->assertOk()->assertSee('Older feedback')->assertDontSee($newest->message);
+        $this->get($listing->nextPageUrl())->assertOk()->assertSee('Older feedback')->assertDontSee($newest->message);
     }
 }

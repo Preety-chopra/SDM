@@ -8,7 +8,6 @@
 </head>
 <body class="recall-print">
     <nav class="recall-print-actions" aria-label="Print controls">
-        <a href="{{ route('recall-letters.show', $content->letter) }}">Back to letter</a>
         <button type="button" onclick="window.print()">Print letter</button>
     </nav>
     @include('recall-letters.letter')

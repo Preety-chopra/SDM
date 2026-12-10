@@ -27,10 +27,6 @@
             <button x-ref="chartModalClose" type="button" class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 text-xl font-bold text-gray-600 transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700" aria-label="Close SDM list" @click="closeChartModal()">&times;</button>
         </div>
 
-        <div class="border-b border-gray-200 px-5 py-3 dark:border-gray-700 sm:px-6">
-            <button type="button" @click="closeChartModal()" class="h-10 rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">Back</button>
-        </div>
-
         <div class="min-h-48 overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500"
             @if ($cmcSdmTable) role="region" aria-label="SDMs for the selected chart bar" tabindex="0" @endif>
             <div x-show="chartModalLoading" class="flex min-h-48 items-center justify-center px-6 py-12 text-sm font-semibold text-gray-500 dark:text-gray-400" role="status">Loading SDMs…</div>

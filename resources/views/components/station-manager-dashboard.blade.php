@@ -1,4 +1,4 @@
-@props(['dashboard'])
+@props(['dashboard', 'sdmChart'])
 
 @php
     $filters = $dashboard['filters'];
@@ -67,4 +67,5 @@
         @endforeach
     </div>
 
+    <x-assigned-sdm-chart :distribution="$sdmChart" />
 </section>

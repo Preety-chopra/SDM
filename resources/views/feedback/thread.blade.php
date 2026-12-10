@@ -2,7 +2,6 @@
     <x-slot name="header"><h2 class="text-xl font-semibold text-gray-800 dark:text-gray-100">My feedback conversation</h2></x-slot>
 
     <div class="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-8 sm:px-6 lg:px-8">
-        <a href="{{ route('feedback.inbox') }}" class="self-start rounded text-sm font-semibold text-emerald-700 underline underline-offset-4 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-300">Back to My feedback</a>
 
         @if (session('status'))
             <p role="status" class="rounded-xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{{ session('status') }}</p>

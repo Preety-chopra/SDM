@@ -4,7 +4,6 @@
     </x-slot>
     <div class="py-8">
         <div class="mx-auto flex max-w-6xl flex-col gap-5 px-4 sm:px-6 lg:px-8">
-            <a href="{{ route('lines.index') }}" class="text-sm font-semibold text-emerald-700 dark:text-emerald-400">Back to lines</a>
             @if(session('status'))
                 <p role="status" class="rounded-xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{{ session('status') }}</p>
             @endif

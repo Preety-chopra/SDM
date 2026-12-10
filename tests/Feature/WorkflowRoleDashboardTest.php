@@ -252,6 +252,77 @@ class WorkflowRoleDashboardTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_cmc_sm_stacked_chart_counts_assigned_sdms_by_active_line_and_station_sequence(): void
+    {
+        $sm = $this->user(UserRole::CmcTeamLead);
+        $other = $this->user(UserRole::CmcTeamLead);
+        $this->station->update(['sequence_no' => 20]);
+        $first = Station::query()->create(['code' => 'FIRST', 'line_id' => $this->station->line_id, 'name' => 'First station', 'sequence_no' => 2, 'is_active' => true]);
+        $emptyLine = Line::query()->create(['code' => 'L-2', 'name' => 'Second line', 'is_active' => true]);
+        $inactiveLine = Line::query()->create(['code' => 'L-3', 'name' => 'Inactive line', 'is_active' => false]);
+        $inactiveStation = Station::query()->create(['code' => 'INACTIVE', 'name' => 'Inactive station', 'line_id' => $inactiveLine->id, 'is_active' => true]);
+
+        foreach ([
+            ['CFS-CENTRAL', SdmType::Cfs, $this->station, $sm],
+            ['TVS-CENTRAL', SdmType::Ticketing, $this->station, $sm],
+            ['CFS-FIRST', SdmType::Cfs, $first, $sm],
+            ['OTHER-SM', SdmType::Cfs, $first, $other],
+            ['INACTIVE-LINE', SdmType::Cfs, $inactiveStation, $sm],
+        ] as [$serial, $type, $station, $assignee]) {
+            $memo = $this->memo($serial, MemoStatus::CmcAssignment, $type, '2026-09-05 09:00:00');
+            $memo->update(['station_id' => $station->id]);
+            $this->step($memo, $assignee, WorkflowStepType::CmcAssignment, 'pending');
+        }
+
+        $response = $this->actingAs($sm)->get(route('dashboard'))->assertOk();
+        $chart = $response->viewData('sdmChart');
+
+        $this->assertSame(['L-1E', 'L-2'], array_column($chart['lines'], 'label'));
+        $this->assertSame([2, 1, 0, 0, 0], $chart['lines'][0]['counts']);
+        $this->assertSame(['First station', 'Central Station'], array_column($chart['lines'][0]['stations'], 'label'));
+        $this->assertSame([1, 0, 0, 0, 0], $chart['lines'][0]['stations'][0]['counts']);
+        $this->assertSame([1, 1, 0, 0, 0], $chart['lines'][0]['stations'][1]['counts']);
+        $this->assertSame($emptyLine->id, $chart['lines'][1]['id']);
+        $this->assertSame([0, 0, 0, 0, 0], $chart['lines'][1]['counts']);
+        $response->assertSeeInOrder(['My assigned SDMs', 'Total assigned', 'SDMs by line and station', 'Summary of SDM']);
+    }
+
+    public function test_cmc_sm_stacked_chart_uses_assigned_area_date_service_status_and_serial_filters(): void
+    {
+        $sm = $this->user(UserRole::CmcTeamLead);
+        foreach ([
+            ['MATCH', MemoStatus::CmcAssignment, SdmType::Cfs, '2026-09-05 23:59:59'],
+            ['OTHER-SERIAL', MemoStatus::CmcAssignment, SdmType::Cfs, '2026-09-05 12:00:00'],
+            ['OTHER-DATE', MemoStatus::CmcAssignment, SdmType::Cfs, '2026-09-06 00:00:00'],
+            ['OTHER-TYPE', MemoStatus::CmcAssignment, SdmType::Ticketing, '2026-09-05 12:00:00'],
+            ['OTHER-STATUS', MemoStatus::CmcScrutiny, SdmType::Cfs, '2026-09-05 12:00:00'],
+        ] as [$serial, $status, $type, $date]) {
+            $this->step($this->memo($serial, $status, $type, $date), $sm, WorkflowStepType::CmcAssignment, 'forwarded');
+        }
+
+        foreach ([
+            [['date_from' => '2026-09-05', 'date_to' => '2026-09-05'], 4],
+            [['service_type' => SdmType::Cfs->value], 4],
+            [['status' => MemoStatus::CmcAssignment->value], 4],
+            [['serial_number' => 'MATCH'], 1],
+        ] as [$filters, $total]) {
+            $response = $this->actingAs($sm)->get(route('dashboard', $filters))->assertOk();
+            $chart = $response->viewData('sdmChart');
+            $this->assertSame($total, array_sum($chart['lines'][0]['counts']));
+        }
+
+        $response = $this->actingAs($sm)->get(route('dashboard', [
+            'date_from' => '2026-09-05', 'date_to' => '2026-09-05',
+            'service_type' => SdmType::Cfs->value, 'status' => MemoStatus::CmcAssignment->value,
+            'serial_number' => 'MATCH',
+        ]))->assertOk();
+        $chart = $response->viewData('sdmChart');
+
+        $this->assertSame([['label' => 'CFA', 'service_type' => 'customer_facilitation']], $chart['services']);
+        $this->assertSame([1], $chart['lines'][0]['counts']);
+        $this->assertSame([1], $chart['lines'][0]['stations'][0]['counts']);
+    }
+
     private function user(UserRole $role): User
     {
         $user = User::factory()->create();

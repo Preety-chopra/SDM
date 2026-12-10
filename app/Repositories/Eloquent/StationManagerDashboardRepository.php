@@ -18,6 +18,14 @@ use Illuminate\Support\Collection;
 
 final class StationManagerDashboardRepository implements StationManagerDashboardRepositoryInterface
 {
+    public function stationTypeCounts(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?StationManagerDashboardStatus $status, ?string $serialNumber = null): Collection
+    {
+        return $this->filteredQuery($manager, $from, $to, $serviceType, $status)
+            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->selectRaw('station_id, service_type, count(*) as aggregate')
+            ->groupBy('station_id', 'service_type')->toBase()->get();
+    }
+
     public function summary(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?StationManagerDashboardStatus $status): array
     {
         $query = $this->filteredQuery($manager, $from, $to, $serviceType, $status);

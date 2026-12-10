@@ -8,6 +8,8 @@ use App\Models\Line;
 use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\File;
@@ -40,7 +42,7 @@ class ApplicationShellTest extends TestCase
         $this->assertSame([], $missingTitles, 'Views missing a browser title: '.implode(', ', $missingTitles));
     }
 
-    public function test_authenticated_pages_use_sidebar_account_dropdown_and_global_back_navigation(): void
+    public function test_authenticated_pages_use_sidebar_account_dropdown_and_header_breadcrumbs(): void
     {
         $user = User::factory()->create();
 
@@ -54,9 +56,17 @@ class ApplicationShellTest extends TestCase
             ->assertDontSee('>Collapse sidebar</span>', false)
             ->assertSee('Change password')
             ->assertSee('action="'.route('logout').'"', false)
-            ->assertSee('data-global-back href="'.route('dashboard').'"', false);
+            ->assertDontSee('data-global-back', false);
 
-        $response->assertSeeInOrder(['data-page-heading', 'data-global-back'], false);
+        $document = new DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new DOMXPath($document);
+        $breadcrumb = $xpath->query('//header[@data-account-header]//nav[@aria-label="Breadcrumb"]')->item(0);
+
+        $this->assertNotNull($breadcrumb);
+        $this->assertSame('Dashboard', trim($xpath->query('.//a', $breadcrumb)->item(0)->textContent));
+        $this->assertSame(route('dashboard'), $xpath->query('.//a', $breadcrumb)->item(0)->getAttribute('href'));
+        $this->assertSame('Change Password', trim($xpath->query('.//*[@aria-current="page"]', $breadcrumb)->item(0)->textContent));
     }
 
     public function test_station_controller_pages_hide_the_sidebar_but_keep_the_account_header(): void
@@ -77,6 +87,7 @@ class ApplicationShellTest extends TestCase
                 ->assertDontSee('data-sidebar-toggle', false)
                 ->assertDontSee('>Open sidebar</span>', false)
                 ->assertSee('data-account-header', false)
+                ->assertSee('aria-label="Breadcrumb"', false)
                 ->assertSee('data-station-controller-navigation', false)
                 ->assertSee('Change password')
                 ->assertSee(route('profile.edit'), false)
@@ -96,7 +107,9 @@ class ApplicationShellTest extends TestCase
                 ->get(route('profile.edit'))
                 ->assertOk()
                 ->assertSee('data-app-sidebar', false)
-                ->assertSee('data-sidebar-toggle', false);
+                ->assertSee('data-sidebar-toggle', false)
+                ->assertSee('aria-label="Breadcrumb"', false)
+                ->assertDontSee('data-global-back', false);
         }
     }
 
@@ -107,7 +120,8 @@ class ApplicationShellTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertDontSee('data-global-back', false);
+            ->assertDontSee('data-global-back', false)
+            ->assertDontSee('aria-label="Breadcrumb"', false);
     }
 
     public function test_aft_sidebar_offers_cash_check_entry_instead_of_sdm_creation(): void
@@ -152,7 +166,7 @@ class ApplicationShellTest extends TestCase
             ->assertDontSee('Create New SDM');
     }
 
-    public function test_create_memo_page_hides_back_button_only_for_station_controllers(): void
+    public function test_create_memo_page_uses_breadcrumbs_without_back_buttons_for_all_station_roles(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $line = Line::query()->create(['code' => 'SHELL', 'name' => 'Shell Line', 'is_active' => true]);
@@ -173,7 +187,8 @@ class ApplicationShellTest extends TestCase
             $this->actingAs($user)
                 ->get(route('sdm-memos.create'))
                 ->assertOk()
-                ->assertDontSee('data-global-back', false);
+                ->assertDontSee('data-global-back', false)
+                ->assertSee('aria-label="Breadcrumb"', false);
         }
 
         $stationManager = User::factory()->create(['station_id' => $station->id]);
@@ -182,10 +197,11 @@ class ApplicationShellTest extends TestCase
         $this->actingAs($stationManager)
             ->get(route('sdm-memos.create'))
             ->assertOk()
-            ->assertSee('data-global-back', false);
+            ->assertDontSee('data-global-back', false)
+            ->assertSee('aria-label="Breadcrumb"', false);
     }
 
-    public function test_back_button_uses_the_previous_in_app_page_with_a_dashboard_fallback(): void
+    public function test_breadcrumbs_follow_page_hierarchy_regardless_of_the_referrer(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $administrator = User::factory()->create();
@@ -195,12 +211,15 @@ class ApplicationShellTest extends TestCase
             ->from(route('contracts.index'))
             ->get(route('roles.create'))
             ->assertOk()
-            ->assertSee('data-global-back href="'.route('contracts.index').'"', false);
+            ->assertSeeInOrder(['aria-label="Breadcrumb"', 'href="'.route('dashboard').'"', 'href="'.route('roles.index').'"', 'aria-current="page"', 'Create role'], false)
+            ->assertDontSee('data-global-back', false);
 
         $this->actingAs($administrator)
             ->from('https://example.invalid/outside')
             ->get(route('roles.index'))
             ->assertOk()
-            ->assertSee('data-global-back href="'.route('dashboard').'"', false);
+            ->assertSee('aria-label="Breadcrumb"', false)
+            ->assertDontSee('data-global-back', false)
+            ->assertDontSee('https://example.invalid/outside', false);
     }
 }

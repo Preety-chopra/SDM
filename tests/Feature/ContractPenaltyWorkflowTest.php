@@ -313,7 +313,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertSee('No retired contracts found for Ticket Vending Services (TVS).');
     }
 
-    public function test_contract_detail_back_button_returns_to_contracts_after_visiting_the_edit_form(): void
+    public function test_contract_detail_breadcrumb_links_to_contracts_after_visiting_the_edit_form(): void
     {
         $administrator = $this->user(UserRole::Administrator);
         $contractor = Contractor::query()->create(['name' => 'Navigation Partner', 'is_active' => true]);
@@ -323,7 +323,8 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->from(route('contracts.edit', $contract))
             ->get(route('contracts.show', $contract))
             ->assertOk()
-            ->assertSee('data-global-back href="'.route('contracts.index').'"', false);
+            ->assertSeeInOrder(['aria-label="Breadcrumb"', 'href="'.route('contracts.index').'"', 'aria-current="page"'], false)
+            ->assertDontSee('data-global-back', false);
     }
 
     public function test_administrator_maps_a_contract_to_multiple_lines_and_stations_when_creating_and_updating_it(): void

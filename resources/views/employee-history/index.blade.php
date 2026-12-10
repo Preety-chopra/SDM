@@ -7,7 +7,6 @@
     <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
         @if($memo)
             <section class="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                <a href="{{ route('sdm-memos.show', $memo) }}" class="w-fit text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-300">Back to SDM</a>
                 <h3 class="font-semibold text-gray-900 dark:text-white">{{ $memo->staff_name ?: 'Employee' }} · {{ $memo->employee_number ?: 'No employee number' }}</h3>
                 <p class="text-sm text-gray-600 dark:text-gray-300">{{ $memo->contractor_name ?: 'Contractor' }} · Current SDM excluded from these results.</p>
                 <a href="{{ route('employee-history.index', $filters) }}" class="w-fit text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-300">Search employee history</a>

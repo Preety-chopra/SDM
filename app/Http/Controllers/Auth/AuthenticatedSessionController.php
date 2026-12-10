@@ -61,11 +61,13 @@ class AuthenticatedSessionController extends Controller
             $request->session()->flash('new_feedback_count', $newFeedbackCount);
         }
 
-        $defaultDestination = $request->user()->hasAnyRole([UserRole::Station->value, 'station_controller'])
+        $request->session()->forget('url.intended');
+
+        $destination = $request->user()->isStationController()
             ? route('sdm-memos.create', absolute: false)
             : route('dashboard', absolute: false);
 
-        return redirect()->intended($defaultDestination);
+        return redirect($destination);
     }
 
     /**

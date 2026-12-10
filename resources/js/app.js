@@ -1,6 +1,7 @@
 
 
 import Alpine from 'alpinejs';
+import { createAssignedSdmChart } from './assigned-sdm-chart';
 import { createCmcSdmSummary } from './cmc-sdm-summary';
 import { createDashboardCharts, createLineManagerDashboardCharts, createWorkflowRoleDashboardCharts } from './dashboard-charts';
 import { createSdmConfirmation } from './sdm-confirmation';
@@ -124,6 +125,7 @@ Alpine.data('bulkMemoSelection', () => createBulkMemoSelection());
 Alpine.data('cmcMemoSelection', () => createCmcMemoSelection());
 Alpine.data('memoCancellationDialog', () => createMemoCancellationDialog());
 Alpine.data('dashboardCharts', (config) => createDashboardCharts(config));
+Alpine.data('assignedSdmChart', createAssignedSdmChart);
 Alpine.data('lineManagerDashboardCharts', (config) => createLineManagerDashboardCharts(config));
 Alpine.data('workflowRoleDashboardCharts', (config) => createWorkflowRoleDashboardCharts(config));
 Alpine.data('cmcSdmSummary', createCmcSdmSummary);

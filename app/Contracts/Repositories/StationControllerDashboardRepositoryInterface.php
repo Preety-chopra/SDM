@@ -11,6 +11,9 @@ use Illuminate\Support\Collection;
 
 interface StationControllerDashboardRepositoryInterface
 {
+    /** @return Collection<int, object{station_id: int|null, service_type: string, aggregate: int|string}> */
+    public function stationTypeCounts(User $creator, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, ?string $serialNumber = null, ?string $aging = null): Collection;
+
     /**
      * @return array{statuses: array<string, int>, services: array<string, int>}
      */

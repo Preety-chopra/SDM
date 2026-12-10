@@ -179,7 +179,15 @@ class LineSectionsTest extends TestCase
         $this->actingAs($aft)->post(route('aft-cash-check-reports.store'), ['action' => 'save', 'entries' => [['station_id' => $stations[0]->id]]])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('aft_cash_check_entries', ['station_id' => $stations[0]->id, 'line_code' => '6N']);
-        $this->get(route('aft-cash-check-reports.create'))->assertOk()->assertSee('Station 1 (6N)');
+        $response = $this->get(route('aft-cash-check-reports.create'))->assertOk();
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $options = json_decode((new \DOMXPath($document))->evaluate('string(//form[@data-stations]/@data-stations)'), true, flags: JSON_THROW_ON_ERROR);
+        $stationOption = collect($options)->sole('id', $stations[0]->id);
+
+        $this->assertSame($stations[0]->code.' · Station 1', $stationOption['label']);
+        $this->assertSame($line->id, $stationOption['line_id']);
+        $this->assertSame('6N', $stationOption['line_code']);
     }
 
     #[TestWith(['overlap'])]

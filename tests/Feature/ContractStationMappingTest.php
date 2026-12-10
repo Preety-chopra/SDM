@@ -116,7 +116,7 @@ class ContractStationMappingTest extends TestCase
         $this->actingAs($this->user(UserRole::Administrator));
 
         foreach (['published', 'retired'] as $status) {
-            $this->get(route('contract-station-mapping.index', ['status' => $status]))
+            $this->get(route('contract-station-mapping.index', ['status' => $status, 'per_page' => 30]))
                 ->assertOk()
                 ->assertSeeTextInOrder($lineLabels)
                 ->assertSeeTextInOrder(['Line 1', 'Zebra Station', 'Station for 1', 'Aardvark Station', 'Line 2'])
