@@ -35,6 +35,7 @@
                             <tr>
                                 @foreach (['S. No.', 'SDM serial number', 'SDM type', 'Deficiency', 'Line', 'Station', 'Submitted on', 'Submitted to', 'Status'] as $heading)
                                     <th scope="col" class="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                                        @if($heading === 'Submitted on')<x-table-date-sort column="submitted_at" :label="$heading" />@endif
                                         @if($heading === 'SDM serial number')
                                             {{ $heading }}
                                             <x-sdm-serial-search form="sdm-filter-form" :suggestions="$serialSuggestions" />

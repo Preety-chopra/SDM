@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\DeficiencyType;
 use App\Enums\StaffAction;
 use App\Models\HistoricalSdm;
 use App\Models\ServiceDeficiencyMemo;
@@ -26,7 +27,7 @@ final class CmcSdmTableRow
         };
     }
 
-    /** @return array<string, int|string|null> */
+    /** @return array<string, mixed> */
     public static function fromMemo(ServiceDeficiencyMemo $memo): array
     {
         $assessment = $memo->latestAssessment;
@@ -37,6 +38,10 @@ final class CmcSdmTableRow
             'deficiency' => $memo->deficiencyLabels()->join(', ') ?: null,
             'line' => $memo->line_code ?: $memo->line_name,
             'station' => $memo->station_name,
+            'contractor_name' => $memo->contractor_name,
+            'staff_name' => $memo->staff_name,
+            'employee_number' => $memo->employee_number,
+            'cash_mismatch' => self::cashMismatch($memo),
             'incident_date' => IncidentDateTime::format($memo->incident_date, $memo->incident_time),
             'proposed_penalty_amount' => self::formatPenalty($assessment?->proposed_total),
             'cumulative_negative_points' => $memo->contractor_id && filled($memo->employee_number)
@@ -45,6 +50,27 @@ final class CmcSdmTableRow
             'proposed_negative_points' => $assessment?->negative_points === null ? null : (int) $assessment->negative_points,
             'proposed_action' => filled($assessment?->staff_action) ? Str::headline($assessment->staff_action) : null,
         ];
+    }
+
+    /** @return list<array{type: string, label: string, amount: string}> */
+    public static function cashMismatch(ServiceDeficiencyMemo $memo): array
+    {
+        if (! $memo->deficiencies->contains('type', DeficiencyType::CashCheck) || ! $memo->cashCheck) {
+            return [];
+        }
+
+        $amounts = [];
+        foreach ([
+            'excess' => ['Excess amount', $memo->cashCheck->excess_amount],
+            'short' => ['Short amount', $memo->cashCheck->short_amount],
+            'hidden' => ['Hidden amount', $memo->cashCheck->hidden_cash_amount],
+        ] as $type => [$label, $amount]) {
+            if ($amount !== null) {
+                $amounts[] = ['type' => $type, 'label' => $label, 'amount' => '₹'.WholeRupees::format($amount)];
+            }
+        }
+
+        return $amounts;
     }
 
     /** @return array<string, string|null> */

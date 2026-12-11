@@ -69,11 +69,15 @@
                 <h3 id="live-history-heading" class="font-semibold text-gray-900 dark:text-white">SDM records ({{ $memos->total() }})</h3>
                 <div class="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500" role="region" aria-labelledby="live-history-heading" tabindex="0">
                     <table data-server-paginated class="min-w-full text-left text-sm text-gray-700 dark:text-gray-200">
-                        <caption class="sr-only">SDM records, most recent incident first</caption>
+                        <caption class="sr-only">SDM records, {{ app(\App\Support\TableDateSorting::class)->column === 'incident_date' && app(\App\Support\TableDateSorting::class)->direction === 'asc' ? 'oldest' : 'most recent' }} incident first</caption>
                         <thead class="border-b border-gray-200 text-xs uppercase text-gray-500 dark:border-gray-700 dark:text-gray-400">
                             <tr><x-table-serial-heading />
                                 @foreach ($cmcSdmHeadings as $heading)
-                                    <th scope="col" class="whitespace-nowrap px-3 py-3">{{ $heading }}@if($heading === 'SDM Serial Number')<x-sdm-serial-search />@endif</th>
+                                    <th scope="col" class="whitespace-nowrap px-3 py-3">
+                                        {{ $heading }}
+                                        @if($heading === 'Incident Date')<x-table-date-sort column="incident_date" :label="$heading" />@endif
+                                        @if($heading === 'SDM Serial Number')<x-sdm-serial-search />@endif
+                                    </th>
                                 @endforeach
                                 <x-cmc-sdm-assessment-headings :options="$assessmentFilterOptions['live'] ?? []" :filters="$filters" />
                                 <th scope="col" class="whitespace-nowrap px-3 py-3">Employee</th>
@@ -122,11 +126,15 @@
                 <div><h3 id="imported-history-heading" class="font-semibold text-gray-900 dark:text-white">Imported historical records ({{ $historicalRecords->total() }})</h3><p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Values retained from historical imports.</p></div>
                 <div class="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500" role="region" aria-labelledby="imported-history-heading" tabindex="0">
                     <table data-server-paginated class="min-w-full text-left text-sm text-gray-700 dark:text-gray-200">
-                        <caption class="sr-only">Imported employee records, most recent incident first</caption>
+                        <caption class="sr-only">Imported employee records, {{ app(\App\Support\TableDateSorting::class)->column === 'incident_date' && app(\App\Support\TableDateSorting::class)->direction === 'asc' ? 'oldest' : 'most recent' }} incident first</caption>
                         <thead class="border-b border-gray-200 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
                             <tr><x-table-serial-heading />
                                 @foreach($cmcSdmHeadings as $heading)
-                                    <th scope="col" class="whitespace-nowrap px-3 py-3">{{ $heading }}@if($heading === 'SDM Serial Number')<x-sdm-serial-search />@endif</th>
+                                    <th scope="col" class="whitespace-nowrap px-3 py-3">
+                                        {{ $heading }}
+                                        @if($heading === 'Incident Date')<x-table-date-sort column="incident_date" :label="$heading" />@endif
+                                        @if($heading === 'SDM Serial Number')<x-sdm-serial-search />@endif
+                                    </th>
                                 @endforeach
                                 <x-cmc-sdm-assessment-headings :options="$assessmentFilterOptions['imported'] ?? []" :filters="$filters" />
                                 <th scope="col" class="px-3 py-3">SNO</th>

@@ -307,6 +307,8 @@ class ServiceDeficiencyMemoController extends Controller
             ['label' => 'Line', 'value' => $sdmMemo->line_name ?: '—'],
             ['label' => 'Station', 'value' => $sdmMemo->station_name ?: '—'],
             ['label' => 'SDM type', 'value' => $sdmMemo->service_type->label()],
+            ['label' => 'Staff name', 'value' => $sdmMemo->staff_name ?: '—', 'highlight' => true],
+            ['label' => 'Staff employee number', 'value' => $sdmMemo->employee_number ?: '—', 'highlight' => true],
             ['label' => 'Selected Deficiency', 'value' => $deficiencyLabels->join(', ') ?: '—'],
             ['label' => 'Incident date and time', 'value' => collect([
                 $sdmMemo->incident_date?->format('d-m-Y'),

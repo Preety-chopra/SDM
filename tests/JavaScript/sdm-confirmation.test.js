@@ -195,3 +195,33 @@ test('preview reads urgent priority from the current checkbox state', () => {
         { label: 'Priority', value: 'Normal' },
     ]);
 });
+
+test('preview highlights the current staff name and preserves employee number leading zeros', () => {
+    const staffName = { value: '  Updated Staff  ', type: 'text' };
+    const employeeNumber = { value: '001234', type: 'text' };
+    const fields = new Map([['staff_name', staffName], ['employee_number', employeeNumber]]);
+    const form = {
+        dataset: {
+            confirmationShowAction: 'false',
+            confirmationFields: JSON.stringify([
+                { label: 'Staff name', name: 'staff_name', highlight: true },
+                { label: 'Staff employee number', name: 'employee_number', highlight: true },
+            ]),
+        },
+        elements: { namedItem: (name) => fields.get(name) ?? null },
+    };
+    const state = confirmation();
+
+    assert.deepEqual(state.buildSdmPreview(form, { dataset: {} }), [
+        { label: 'Staff name', value: 'Updated Staff', highlight: true },
+        { label: 'Staff employee number', value: '001234', highlight: true },
+    ]);
+
+    staffName.value = 'Replacement Staff';
+    employeeNumber.value = '000567';
+
+    assert.deepEqual(state.buildSdmPreview(form, { dataset: {} }), [
+        { label: 'Staff name', value: 'Replacement Staff', highlight: true },
+        { label: 'Staff employee number', value: '000567', highlight: true },
+    ]);
+});

@@ -22,6 +22,7 @@ use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
 use App\Support\CmcSdmTableRow;
+use App\Support\TableDateSorting;
 use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,7 +31,7 @@ use Illuminate\Support\Collection;
 
 final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepositoryInterface
 {
-    public function __construct(private TablePagination $pagination) {}
+    public function __construct(private TablePagination $pagination, private TableDateSorting $sorting) {}
 
     public function appendDeficiency(ServiceDeficiencyMemo $memo, array $details): void
     {
@@ -102,6 +103,10 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             $relations[] = 'latestStationManagerHandoff';
         }
 
+        if ($user->hasRole(UserRole::CmcTeamLead->value)) {
+            $relations[] = 'latestCompletedCmcStaffStep';
+        }
+
         if ($isStationManager) {
             $relations = [
                 ...$relations,
@@ -121,6 +126,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
 
         return $this->scopeToList($query, $user, $filters, $pendingStage, $category, $receivedTab, $verificationTab)
             ->latest()
+            ->tap(fn (Builder $query) => $this->sorting->apply($query, ['incident_date', 'submitted_at', 'updated_at']))
             ->paginate($this->pagination->perPage)
             ->withQueryString();
     }
@@ -372,6 +378,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ])
             ->latest('submitted_at')
             ->latest('id')
+            ->tap(fn (Builder $query) => $this->sorting->apply($query, ['submitted_at']))
             ->paginate($this->pagination->perPage)->withQueryString();
     }
 
@@ -397,6 +404,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->with('deficiencies:id,memo_id,type')
             ->latest('updated_at')
             ->latest('id')
+            ->tap(fn (Builder $query) => $this->sorting->apply($query, ['updated_at']))
             ->paginate($this->pagination->perPage)->withQueryString();
     }
 
@@ -854,7 +862,9 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                 ->whereIn('event', ['memo.cmc_staff.assigned', 'memo.cmc_staff.reassigned'])
                 ->orWhere(fn (Builder $query) => $query
                     ->where('event', 'memo.workflow.return')
-                    ->where('after_values->stage', WorkflowStepType::CmcVerification->value)))
+                    ->where(fn (Builder $query) => $query
+                        ->where('after_values->stage', WorkflowStepType::CmcVerification->value)
+                        ->orWhere('after_values->returned_to_stage', WorkflowStepType::CmcAssessment->value))))
             ->first();
         $senderId = $handoff?->actor_id;
 
@@ -929,6 +939,63 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             'status' => MemoStatus::CmcAssignment->value,
             'current_workflow_step_id' => $assignment->id,
             'cmc_staff_id' => null,
+        ]);
+    }
+
+    public function findCmcRevertRecipient(ServiceDeficiencyMemo $memo, bool $toStaff): ?User
+    {
+        $prior = $toStaff
+            ? $memo->latestCompletedCmcStaffStep
+            : $memo->workflowSteps()->where('stage', WorkflowStepType::AmCmcToScrutiny->value)
+                ->where('decision', 'forwarded')->reorder('sequence', 'desc')->first();
+        $recipientId = $toStaff
+            ? ($memo->cmc_staff_id ?? $prior?->acted_by ?? $prior?->assigned_to)
+            : ($prior?->acted_by ?? $prior?->assigned_to);
+
+        return User::query()->role($toStaff ? UserRole::CmcStaff->value : UserRole::ManagerOperations->value)
+            ->whereKey($recipientId)->where('is_enabled', true)->first();
+    }
+
+    public function returnFromCmc(ServiceDeficiencyMemo $memo, User $actor, User $recipient, WorkflowStepType $destination, string $remarks): void
+    {
+        $current = $memo->currentWorkflowStep;
+        $current->update([
+            'decision' => 'returned', 'acted_by' => $actor->id, 'actor_name' => $actor->name,
+            'actor_employee_number' => $actor->employee_number, 'remarks' => $remarks, 'acted_at' => now(),
+        ]);
+        $steps = $memo->workflowSteps()->get();
+        $latestByStage = $steps->keyBy(fn (MemoWorkflowStep $step): string => $step->stage->value);
+        $route = WorkflowStepType::generalRoute();
+        $stages = array_slice($route, array_search($destination, $route, true));
+        $round = $steps->max('round') + 1;
+        $sequence = $steps->max('sequence');
+        $first = null;
+
+        foreach ($stages as $stage) {
+            $prior = $latestByStage->get($stage->value);
+            $step = $prior?->decision === 'pending' && $prior->sequence > $current->sequence
+                ? $prior : $memo->workflowSteps()->make();
+            $assignee = match (true) {
+                $stage === $destination => $recipient,
+                in_array($stage, [WorkflowStepType::CmcAssignment, WorkflowStepType::CmcVerification], true) => $actor,
+                $stage === WorkflowStepType::CmcAssessment => null,
+                default => $prior?->assignee,
+            };
+            $step->fill([
+                'round' => $round, 'sequence' => ++$sequence, 'stage' => $stage->value,
+                'role' => $stage->role()->value, 'decision' => 'pending',
+                'assigned_to' => $assignee?->id,
+                'assigned_name' => $assignee?->name ?? 'Awaiting CMC SM assignment',
+                'assigned_employee_number' => $assignee?->employee_number,
+                'assignment_source' => 'workflow',
+            ])->save();
+            $first ??= $step;
+        }
+
+        $memo->update([
+            'status' => $destination === WorkflowStepType::CmcAssessment ? MemoStatus::CmcScrutiny->value : MemoStatus::AmCmcReview->value,
+            'current_workflow_step_id' => $first->id,
+            'cmc_staff_id' => $destination === WorkflowStepType::CmcAssessment ? $recipient->id : null,
         ]);
     }
 

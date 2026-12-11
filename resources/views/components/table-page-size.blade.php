@@ -11,6 +11,6 @@
             @endforeach
         </select>
     </label>
-    <button type="submit" class="rounded-lg border border-gray-300 px-3 py-1.5 font-semibold hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-gray-700">Apply</button>
+    {{-- <button type="submit" class="rounded-lg border border-gray-300 px-3 py-1.5 font-semibold hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-gray-700">Apply</button> --}}
 </form>
 @endif

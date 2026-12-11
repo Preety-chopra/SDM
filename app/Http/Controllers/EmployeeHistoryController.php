@@ -36,7 +36,7 @@ class EmployeeHistoryController extends Controller
             ...($report === null ? $this->history->search($filters, highlightStaffProposal: $request->user()->hasAnyRole(UserRole::cmcReviewers())) : []),
             ...$working,
             'filters' => $filters, 'report' => $report,
-            'records' => $report?->paginate($request->integer('page', 1), ['path' => $request->url(), 'query' => [...$filters, 'per_page' => $pagination->perPage]], $pagination->perPage),
+            'records' => $report?->paginate($request->integer('page', 1), ['path' => $request->url(), 'query' => [...$filters, ...$request->only('sort', 'direction'), 'per_page' => $pagination->perPage]], $pagination->perPage),
             'contractors' => $this->masterData->contractors(), 'memo' => null,
         ]);
     }

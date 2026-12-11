@@ -20,6 +20,12 @@ class StoreMemoWorkflowActionRequest extends FormRequest
 
     public function authorize(): bool
     {
+        $memo = $this->route('sdm_memo');
+        if ($this->input('action') === 'return' && $memo->workflow_version >= 2
+            && $memo->currentWorkflowStep?->role === UserRole::CmcTeamLead->value) {
+            return $this->user()->can('returnFromCmc', $memo);
+        }
+
         $ability = match ($this->input('action')) {
             'return_to_line' => 'returnToLineManager',
             'return_to_cmc_sm' => 'returnToCmcTeamLead',
@@ -66,6 +72,12 @@ class StoreMemoWorkflowActionRequest extends FormRequest
     {
         $action = $this->string('action')->toString();
         $stage = $memo->currentWorkflowStep?->stage;
+        if ($action === 'return' && $this->user()->can('returnFromCmc', $memo)) {
+            return [
+                'action' => ['required', Rule::in(['return'])],
+                'remarks' => ['required', 'string', 'max:5000'],
+            ];
+        }
         if ($stage === WorkflowStepType::CmcAssignment) {
             return [
                 'action' => ['required', Rule::in($memo->isAftInspection() ? ['assign'] : ['assign', 'verify'])],

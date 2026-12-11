@@ -100,7 +100,7 @@
                             <th scope="col" class="px-5 py-3 sm:px-6">Line</th>
                             <th scope="col" class="px-5 py-3 sm:px-6">Station</th>
                             <th scope="col" class="px-5 py-3 sm:px-6">Status</th>
-                            <th scope="col" class="px-5 py-3 text-right sm:px-6">Received</th>
+                            <th scope="col" class="px-5 py-3 text-right sm:px-6">Received<x-table-date-sort column="submitted_at" label="Received" local /></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
@@ -160,7 +160,7 @@
                             <th scope="col" class="px-5 py-3">Line</th>
                             <th scope="col" class="px-5 py-3">Station</th>
                             <th scope="col" class="px-5 py-3">Status</th>
-                            <th scope="col" class="px-5 py-3 text-right sm:px-6">Received</th>
+                            <th scope="col" class="px-5 py-3 text-right sm:px-6">Received<x-table-date-sort column="submitted_at" label="Received" local rows="lineMemos" /></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-700">

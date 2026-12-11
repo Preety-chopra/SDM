@@ -112,6 +112,18 @@ class ServiceDeficiencyMemoPolicy
                 && ! $memo->isAftInspection();
     }
 
+    public function returnFromCmc(User $user, ServiceDeficiencyMemo $memo): bool
+    {
+        return $memo->workflow_version >= 2
+            && $user->hasRole(UserRole::CmcTeamLead->value)
+            && ! in_array($memo->status, [MemoStatus::Closed, MemoStatus::Cancelled], true)
+            && in_array($memo->currentWorkflowStep?->stage, [
+                WorkflowStepType::CmcAssignment, WorkflowStepType::CmcAssessment, WorkflowStepType::CmcVerification,
+            ], true)
+            && $memo->currentWorkflowStep?->role === UserRole::CmcTeamLead->value
+            && $this->act($user, $memo);
+    }
+
     public function returnToCmcTeamLead(User $user, ServiceDeficiencyMemo $memo): bool
     {
         $step = $memo->currentWorkflowStep;

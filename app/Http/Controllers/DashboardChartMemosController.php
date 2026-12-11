@@ -62,7 +62,7 @@ class DashboardChartMemosController extends Controller
 
     /**
      * @param  Collection<int, ServiceDeficiencyMemo>  $memos
-     * @return Collection<int, array<string, int|string|null>>
+     * @return Collection<int, array<string, mixed>>
      */
     private function serialize(Collection $memos, ?UserRole $workflowRole): Collection
     {

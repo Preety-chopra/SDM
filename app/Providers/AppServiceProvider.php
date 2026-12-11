@@ -55,6 +55,7 @@ use App\Repositories\Eloquent\StationRepository;
 use App\Repositories\Eloquent\UserActivityReportRepository;
 use App\Repositories\Eloquent\UserRepository;
 use App\Repositories\Eloquent\WorkflowRoleDashboardRepository;
+use App\Support\TableDateSorting;
 use App\Support\TablePagination;
 use App\View\Composers\NavigationComposer;
 use Closure;
@@ -73,6 +74,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->scoped(TableDateSorting::class, fn ($app) => new TableDateSorting(
+            $app['request']->query('sort'), $app['request']->query('direction'),
+        ));
         $this->app->scoped(TablePagination::class, fn ($app) => new TablePagination(
             $app['request']->query('per_page'),
             selectable: ! $app['request']->user()?->isStationController(),

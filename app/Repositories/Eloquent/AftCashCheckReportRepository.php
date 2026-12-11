@@ -9,6 +9,7 @@ use App\Models\Line;
 use App\Models\OutsourcedStaff;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\TableDateSorting;
 use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 final class AftCashCheckReportRepository implements AftCashCheckReportRepositoryInterface
 {
-    public function __construct(private TablePagination $pagination) {}
+    public function __construct(private TablePagination $pagination, private TableDateSorting $sorting) {}
 
     public function paginateFor(User $user, bool $pending = false): LengthAwarePaginator
     {
@@ -26,7 +27,9 @@ final class AftCashCheckReportRepository implements AftCashCheckReportRepository
                 ->where('created_by', $user->id)
                 ->orWhereHas('steps', fn (Builder $query) => $query->where('assigned_to', $user->id))))
             ->when($pending, fn (Builder $query) => $query->whereHas('currentStep', fn (Builder $query) => $query->where('assigned_to', $user->id)->where('decision', 'pending')))
-            ->latest('id')->paginate($this->pagination->perPage)->withQueryString();
+            ->latest('id')
+            ->tap(fn (Builder $query) => $this->sorting->apply($query, ['period_from', 'period_to', 'submitted_at']))
+            ->paginate($this->pagination->perPage)->withQueryString();
     }
 
     public function pendingCountFor(User $user): int

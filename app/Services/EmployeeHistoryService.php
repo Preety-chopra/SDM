@@ -12,13 +12,14 @@ use App\Models\User;
 use App\Support\AssessmentColumnFilters;
 use App\Support\EmployeeHistoryReport;
 use App\Support\OutsourcedStaffIdentifier;
+use App\Support\TableDateSorting;
 use App\Support\WholeRupees;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 final class EmployeeHistoryService
 {
-    public function __construct(private EmployeeHistoryRepositoryInterface $history, private AuditService $audit, private MemoAssessmentService $assessments) {}
+    public function __construct(private EmployeeHistoryRepositoryInterface $history, private AuditService $audit, private MemoAssessmentService $assessments, private TableDateSorting $sorting) {}
 
     /** @return array{points: float|null, final_warnings: int|null, final_warning_level: int|null}|null */
     public function staffAssessmentTotals(ServiceDeficiencyMemo $memo, User $viewer): ?array
@@ -108,7 +109,12 @@ final class EmployeeHistoryService
             $options[$field] = AssessmentColumnFilters::options($report->rows->pluck($key), $field);
         }
 
-        return ['report' => AssessmentColumnFilters::workingRecord($report, $filters), 'assessmentFilterOptions' => $options];
+        $report = AssessmentColumnFilters::workingRecord($report, $filters);
+
+        return [
+            'report' => new EmployeeHistoryReport($report->heading, $this->sorting->workingRecordRows($report->rows), $report->details),
+            'assessmentFilterOptions' => $options,
+        ];
     }
 
     public function reportForExport(int $contractorId, string $employeeNumber, User $actor): ?EmployeeHistoryReport

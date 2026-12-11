@@ -7,6 +7,7 @@ use App\Enums\MemoStatus;
 use App\Models\Contractor;
 use App\Models\HistoricalSdm;
 use App\Models\ServiceDeficiencyMemo;
+use App\Support\TableDateSorting;
 use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,7 +15,7 @@ use Illuminate\Support\Collection;
 
 final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterface
 {
-    public function __construct(private TablePagination $pagination) {}
+    public function __construct(private TablePagination $pagination, private TableDateSorting $sorting) {}
 
     public function priorTotalsForMemo(int $memoId): array
     {
@@ -69,6 +70,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
             ->tap(CmcSdmTableQuery::forLiveMemos(...))
             ->when($highlightStaffProposal, CmcSdmTableQuery::withStaffProposal(...))
             ->orderByDesc('incident_date')->orderByDesc('id')
+            ->tap(fn (Builder $query) => $this->sorting->apply($query, ['incident_date']))
             ->paginate($this->pagination->perPage, ['*'], 'memos_page')->withQueryString();
     }
 
@@ -83,6 +85,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
             ->when(filled($serialNumber), fn (Builder $query) => $query->where('memo_number', $serialNumber))
             ->tap(fn (Builder $query) => AssessmentColumnQuery::apply($query, $assessmentFilters))
             ->orderByDesc('incident_date')->orderByDesc('id')
+            ->tap(fn (Builder $query) => $this->sorting->apply($query, ['incident_date']))
             ->paginate($this->pagination->perPage, ['*'], 'historical_page')->withQueryString();
     }
 

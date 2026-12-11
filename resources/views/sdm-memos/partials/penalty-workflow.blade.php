@@ -1,5 +1,8 @@
 @php
     $currentStep = $memo->currentWorkflowStep;
+    $cmcRevertLabel = auth()->user()->can('returnFromCmc', $memo)
+        ? ($memo->latestCompletedCmcStaffStep ? 'Revert to CMC Staff' : 'Revert to AM/Manager CMC')
+        : null;
     $assignmentStage = $currentStep?->stage === \App\Enums\WorkflowStepType::CmcAssignment;
     $lineReviewStage = $currentStep?->stage === \App\Enums\WorkflowStepType::LineReview;
     $assessmentStage = in_array($currentStep?->stage, [\App\Enums\WorkflowStepType::LineReview, \App\Enums\WorkflowStepType::CmcAssessment], true);
@@ -411,6 +414,9 @@
             @endif
             @if($dgmStage && $latestAssessment?->cap_warning)<label class="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200"><input type="checkbox" name="cap_acknowledged" value="1" class="rounded border-gray-300 text-emerald-700"> <span>I acknowledge the advisory 10% monthly-bill warning. <span data-required-marker aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span><span class="sr-only"> (required for approval)</span></span></label>@endif
             <div class="flex flex-wrap justify-end gap-3">
+                @if($cmcRevertLabel)
+                    <x-memo-revert-button :memo="$memo" :label="$cmcRevertLabel" />
+                @endif
                 @if($lineReviewStage)
                     <x-memo-revert-button :memo="$memo" />
                 @endif
@@ -436,7 +442,9 @@
                             Reassign staff
                         </button>
                     @endcan --}}
-                    <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Revert for rechecking</button>
+                    @unless($cmcRevertLabel)
+                        <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Revert for rechecking</button>
+                    @endunless
                     <button name="action" value="forward" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to Manager CMC</button>
                 @elseif($amCmcToDgmStage)
                     <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Revert to SM/CMC for rechecking</button>
@@ -464,6 +472,9 @@
             </div>
             <x-sdm-confirmation-preview :ask-for-cancellation-remarks="$isStationManagerConfirmation" />
         </form>
+        @if($cmcRevertLabel)
+            <x-memo-line-revert-form :memo="$memo" :label="$cmcRevertLabel" description="Return this SDM to the indicated recipient for rechecking." />
+        @endif
         @if($lineReviewStage)
             <x-memo-line-revert-form :memo="$memo" />
         @endif

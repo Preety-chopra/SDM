@@ -3,6 +3,7 @@
         <div class="flex w-full flex-wrap items-center justify-between gap-3">
             <div data-table-page-size-slot class="text-left"></div>
             <div class="ml-auto flex flex-wrap justify-end gap-2" role="group" :aria-label="title + ' output controls'">
+                <div data-table-sort-slot class="flex flex-wrap items-center gap-2 text-left"></div>
                 <button type="button" :popovertarget="$id('table-column-options')" @click="refreshColumns()" :aria-expanded="open" aria-haspopup="dialog" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 dark:border-gray-600 dark:hover:bg-gray-700">
                     Choose columns <span x-text="'(' + selected.length + ')'" class="text-xs"></span>
                 </button>
@@ -32,6 +33,24 @@
                     </label>
                 </template>
             </fieldset>
+        </div>
+    </div>
+</template>
+<template data-table-date-sort-template>
+    <div class="flex flex-wrap items-center gap-2 text-sm">
+        <label class="flex items-center gap-2 font-semibold">
+            <span>Sort By</span>
+            <select aria-label="Sort By" class="max-w-56 rounded-lg border-gray-300 py-2 text-sm font-normal focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                <option value="">Date column</option>
+            </select>
+        </label>
+        <div class="flex gap-1" role="group" aria-label="Sort direction">
+            <button type="button" data-sort-direction="asc" aria-label="Ascending (oldest first)" title="Ascending (oldest first)" aria-pressed="false" disabled class="rounded-lg border border-gray-300 p-2 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-emerald-700 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-800 dark:border-gray-600 dark:hover:bg-gray-700 dark:aria-pressed:border-emerald-400 dark:aria-pressed:bg-emerald-950 dark:aria-pressed:text-emerald-200">
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m-7 7 7-7 7 7" /></svg>
+            </button>
+            <button type="button" data-sort-direction="desc" aria-label="Descending (newest first)" title="Descending (newest first)" aria-pressed="false" disabled class="rounded-lg border border-gray-300 p-2 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-emerald-700 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-800 dark:border-gray-600 dark:hover:bg-gray-700 dark:aria-pressed:border-emerald-400 dark:aria-pressed:bg-emerald-950 dark:aria-pressed:text-emerald-200">
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7 7 7 7-7" /></svg>
+            </button>
         </div>
     </div>
 </template>

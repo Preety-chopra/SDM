@@ -244,9 +244,6 @@
                     </details>
                 @endcan
             </section>
-            @if($memo->staffAcknowledgement?->proof_path)
-                <a href="{{ route('sdm-memos.staff-signature.download', $memo) }}" class="text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400">View private staff signature proof</a>
-            @endif
             <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <h3 class="font-semibold text-gray-900 dark:text-white">Deficiencies</h3>
                 <div class="mt-4 flex flex-col gap-4">

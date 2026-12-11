@@ -45,6 +45,7 @@
                             ] as [$heading, $required])
                                 <th scope="col" class="border-b border-r border-gray-200 px-3 py-3 font-semibold dark:border-gray-700">
                                     {{ $heading }} @if($required)<span aria-hidden="true" class="text-red-600 dark:text-red-400">*</span><span class="sr-only"> (required on submission)</span>@endif
+                                    @if($heading === 'Date')<x-table-date-sort column="check_date" label="Date" local rows="entries" />@endif
                                 </th>
                             @endforeach
                             <th scope="col" class="sticky right-0 z-10 border-b border-l border-gray-200 bg-gray-50 px-3 py-3 font-semibold dark:border-gray-700 dark:bg-gray-900">Action</th>

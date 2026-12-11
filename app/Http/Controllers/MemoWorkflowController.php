@@ -30,8 +30,8 @@ class MemoWorkflowController extends Controller
             && $sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::AmCmcToScrutiny;
         $returningToCmcStaff = $data['action'] === 'return'
             && $sdmMemo->workflow_version >= 2
-            && $sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::CmcVerification
-            && $request->user()->hasRole(UserRole::CmcTeamLead->value);
+            && $request->user()->can('returnFromCmc', $sdmMemo)
+            && $sdmMemo->latestCompletedCmcStaffStep !== null;
 
         $this->workflow->act($sdmMemo, $request->user(), $data);
 

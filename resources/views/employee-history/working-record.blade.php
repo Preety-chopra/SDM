@@ -30,6 +30,7 @@
                             <tr>
                                 @foreach($report::COLUMNS as $key => $label)
                                     <th scope="col" @class(['px-2 py-3 align-middle', 'w-1/5 min-w-48' => $key === 'discrepancies', 'min-w-40' => $key === 'action'])>
+                                        @if(! $printing && $key === 'date')<x-table-date-sort column="incident_date" :label="$label" />@endif
                                         @if(! $printing && ($field = array_search($key, \App\Support\AssessmentColumnFilters::REPORT_FIELDS, true)))
                                             <x-assessment-column-filter :field="$field" :label="$label" :options="$assessmentFilterOptions[$field] ?? []" :selected="$filters[$field] ?? ''" tone="plain" />
                                         @else

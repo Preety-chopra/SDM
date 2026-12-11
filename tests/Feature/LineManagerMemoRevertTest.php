@@ -619,6 +619,13 @@ class LineManagerMemoRevertTest extends TestCase
             $this->actingAs($memo->fresh()->currentWorkflowStep->assignee)
                 ->post($url, ['action' => 'return', 'remarks' => 'Recheck the proposal.'])
                 ->assertRedirect()->assertSessionHasNoErrors();
+            if ($role === UserRole::CmcTeamLead) {
+                $this->assertSame(WorkflowStepType::AmCmcToScrutiny, $memo->fresh()->currentWorkflowStep->stage);
+                $this->actingAs($memo->fresh()->currentWorkflowStep->assignee)
+                    ->post($url, ['action' => 'forward'])->assertRedirect()->assertSessionHasNoErrors();
+                $reviewer = $memo->fresh()->currentWorkflowStep->assignee;
+                $this->actingAs($reviewer)->post($url, ['action' => 'verify'])->assertRedirect()->assertSessionHasNoErrors();
+            }
             $this->assertSame(WorkflowStepType::CmcAssessment, $memo->fresh()->currentWorkflowStep->stage);
             $this->assertSame($reviewer->id, $memo->fresh()->currentWorkflowStep->assigned_to);
             $this->assertTrue($reviewer->can('act', $memo->fresh()));

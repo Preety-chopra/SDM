@@ -572,6 +572,37 @@ class EmployeeHistoryTest extends TestCase
         return $user;
     }
 
+    public function test_date_sorting_preserves_working_record_awards(): void
+    {
+        $agency = Contractor::factory()->create();
+        $this->historical($agency, ['memo_number' => 'HISTORY-EARLY', 'incident_date' => '2025-01-01', 'negative_points' => 5]);
+        $this->historical($agency, ['memo_number' => 'HISTORY-LATE', 'incident_date' => '2025-12-01', 'negative_points' => 10]);
+        $this->memo(['contractor_id' => $agency->id, 'serial_number' => 'LIVE-EARLY', 'incident_date' => '2026-01-01']);
+        $this->memo(['contractor_id' => $agency->id, 'serial_number' => 'LIVE-LATE', 'incident_date' => '2026-12-01']);
+        $filters = ['contractor_id' => $agency->id, 'employee_number' => '009001', 'sort' => 'incident_date', 'direction' => 'desc'];
+
+        $response = $this->actingAs($this->user(UserRole::CmcStaff))->get(route('employee-history.index', $filters))->assertOk();
+        $rows = $response->viewData('records')->items();
+        $this->assertSame(['LIVE-LATE', 'LIVE-EARLY', 'HISTORY-LATE', 'HISTORY-EARLY'], collect($rows)->pluck('memo')->all());
+        $this->assertSame(15.0, (float) collect($rows)->firstWhere('memo', 'HISTORY-LATE')['cumulative']);
+        $this->assertSame(5.0, (float) collect($rows)->firstWhere('memo', 'HISTORY-EARLY')['cumulative']);
+        $this->assertStringContainsString('direction=desc', $response->viewData('records')->url(2));
+    }
+
+    public function test_date_sorting_orders_both_assessment_tables(): void
+    {
+        $agency = Contractor::factory()->create();
+        $late = $this->historical($agency, ['incident_date' => '2025-12-01']);
+        $early = $this->historical($agency, ['incident_date' => '2025-01-01']);
+        $liveLate = $this->memo(['contractor_id' => $agency->id, 'incident_date' => '2026-12-01']);
+        $liveEarly = $this->memo(['contractor_id' => $agency->id, 'incident_date' => '2026-01-01']);
+        $response = $this->actingAs($this->user(UserRole::CmcStaff))->get('/employee-history/assessments?'.http_build_query([
+            'contractor_id' => $agency->id, 'employee_number' => '009001', 'sort' => 'incident_date', 'direction' => 'asc',
+        ]))->assertOk();
+        $this->assertSame([$early->id, $late->id], $response->viewData('historicalRecords')->pluck('id')->all());
+        $this->assertSame([$liveEarly->id, $liveLate->id], $response->viewData('memos')->pluck('id')->all());
+    }
+
     private function contract(Contractor $agency, string $number, string $status = 'published'): ServiceContract
     {
         return ServiceContract::query()->create([

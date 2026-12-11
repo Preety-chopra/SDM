@@ -39,6 +39,17 @@ class SdmWorkflowTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 
+    public function test_submission_confirmation_includes_staff_name_and_employee_number_highlighted_in_red(): void
+    {
+        [$stationUser] = $this->workflowUsers();
+
+        $this->actingAs($stationUser)->get(route('sdm-memos.create'))
+            ->assertOk()
+            ->assertSee(json_encode(['label' => 'Staff name', 'name' => 'staff_name', 'highlight' => true]))
+            ->assertSee(json_encode(['label' => 'Staff employee number', 'name' => 'employee_number', 'highlight' => true]))
+            ->assertSee("item.highlight ? 'text-red-600 dark:text-red-400'", false);
+    }
+
     public function test_submission_routes_without_reporting_relationships_and_the_station_manager_selects_any_enabled_am_line(): void
     {
         [$stationUser, $stationManager, , $operationsManager, $dgm] = $this->workflowUsers(false);
@@ -186,6 +197,8 @@ class SdmWorkflowTest extends TestCase
             ->assertSee('&quot;label&quot;:&quot;Line&quot;', false)
             ->assertSee('&quot;label&quot;:&quot;Station&quot;', false)
             ->assertSee('&quot;label&quot;:&quot;SDM type&quot;', false)
+            ->assertSee(json_encode(['label' => 'Staff name', 'value' => 'Test Staff', 'highlight' => true]))
+            ->assertSee(json_encode(['label' => 'Staff employee number', 'value' => 'EMP-10', 'highlight' => true]))
             ->assertSee('&quot;label&quot;:&quot;Selected Deficiency&quot;', false)
             ->assertSee('&quot;label&quot;:&quot;Incident date and time&quot;', false)
             ->assertSee('&quot;label&quot;:&quot;Submitted on&quot;', false)

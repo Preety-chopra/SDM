@@ -196,7 +196,7 @@ export function tableOutputHost(table) {
 }
 
 export function attachTablePageSize(toolbar, table, serverTemplate) {
-    if (table.closest('[data-table-pagination-ignore], [data-table-page-size-disabled]')) return;
+    if (table.closest('[data-table-pagination-ignore], [data-table-page-size-disabled], [data-table-page-size-top-disabled]')) return;
     const control = table.hasAttribute('data-server-paginated')
         ? serverTemplate?.content.firstElementChild.cloneNode(true)
         : table.tablePageSizeControl;
@@ -213,6 +213,7 @@ export function installTableOutputs(document = globalThis.document) {
             installed.add(table);
             const toolbar = template.content.firstElementChild.cloneNode(true);
             toolbar.tableOutputSource = table;
+            table.tableOutputToolbar = toolbar;
             toolbar.dataset.endpoint = template.dataset.endpoint;
             attachTablePageSize(toolbar, table, document.querySelector('[data-server-page-size-template]'));
             const host = tableOutputHost(table);

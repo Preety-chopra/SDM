@@ -122,6 +122,10 @@ test('excluded users keep fixed local pagination and navigation without either p
         assert.equal(rows.filter((item) => !item.hidden).length, 1);
         assert.equal(rows[10].hidden, false);
         assert.equal(controls.children[0].textContent, 'Showing 11–11 of 11');
+        table.listeners['table-sorted']();
+        assert.equal(rows.filter((item) => !item.hidden).length, 10);
+        assert.equal(rows[0].hidden, false);
+        assert.equal(controls.children[0].textContent, 'Showing 1–10 of 11');
         cleanup();
     } finally {
         globalThis.MutationObserver = previousObserver;

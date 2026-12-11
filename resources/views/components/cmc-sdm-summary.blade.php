@@ -67,6 +67,8 @@
             <a href="{{ route('dashboard.sdm-summary.print', $reportFilters) }}" target="_blank" rel="noopener" class="inline-flex min-h-10 items-center rounded-xl border border-gray-300 px-4 py-2 text-sm font-bold text-gray-700 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">Print summary<span class="sr-only"> (opens in a new tab)</span></a>
         </div>
     </div>
-    <x-cmc-sdm-summary-table :summary="$summary" />
+    <div data-table-page-size-top-disabled>
+        <x-cmc-sdm-summary-table :summary="$summary" />
+    </div>
     <x-cmc-sdm-summary-notes :summary="$summary" />
 </section>

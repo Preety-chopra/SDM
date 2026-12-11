@@ -55,7 +55,7 @@
                 <div class="overflow-x-auto">
                     <table data-server-paginated class="min-w-full divide-y divide-gray-200 text-left text-sm dark:divide-gray-700">
                         <thead class="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-900 dark:text-gray-400">
-                            <tr><x-table-serial-heading /><th scope="col" class="px-5 py-4">Time</th><th scope="col" class="px-5 py-4">User</th><th scope="col" class="px-5 py-4">Action</th><th scope="col" class="px-5 py-4">Record / page</th><th scope="col" class="px-5 py-4">IP address / location</th><th scope="col" class="px-5 py-4">Details</th></tr>
+                            <tr><x-table-serial-heading /><th scope="col" class="px-5 py-4">Time<x-table-date-sort column="created_at" label="Time" /></th><th scope="col" class="px-5 py-4">User</th><th scope="col" class="px-5 py-4">Action</th><th scope="col" class="px-5 py-4">Record / page</th><th scope="col" class="px-5 py-4">IP address / location</th><th scope="col" class="px-5 py-4">Details</th></tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
                             @forelse ($activities as $activity)

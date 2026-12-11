@@ -139,6 +139,10 @@ final class MemoWorkflowService
         try {
             return DB::transaction(function () use ($memo, $actor, $data, &$storedPaths): ServiceDeficiencyMemo {
                 $memo = $this->memos->findForUpdate($memo->id);
+                if ($data['action'] === 'return' && $memo->workflow_version >= 2
+                    && $memo->currentWorkflowStep?->role === UserRole::CmcTeamLead->value) {
+                    return $this->returnFromCmc($memo, $actor, $data['remarks'] ?? null);
+                }
                 if ($data['action'] === 'return_to_line') {
                     return $this->returnToLineManager($memo, $actor, $data['remarks'] ?? null);
                 }
@@ -242,6 +246,34 @@ final class MemoWorkflowService
             Storage::disk('local')->delete($storedPaths);
             throw $exception;
         }
+    }
+
+    private function returnFromCmc(ServiceDeficiencyMemo $memo, User $actor, ?string $remarks): ServiceDeficiencyMemo
+    {
+        abort_unless($actor->can('returnFromCmc', $memo), 403);
+        if (blank($remarks)) {
+            throw ValidationException::withMessages(['remarks' => 'The remarks field is required.']);
+        }
+
+        $toStaff = $memo->latestCompletedCmcStaffStep !== null;
+        $recipient = $this->memos->findCmcRevertRecipient($memo, $toStaff);
+        if ($recipient === null) {
+            throw ValidationException::withMessages(['action' => $toStaff
+                ? 'The CMC Staff who handled this SDM must be enabled before it can be reverted.'
+                : 'The AM/Manager CMC who forwarded this SDM must be enabled before it can be reverted.']);
+        }
+
+        $step = $memo->currentWorkflowStep;
+        $before = ['status' => $memo->status->value, 'cmc_staff_id' => $memo->cmc_staff_id];
+        $destination = $toStaff ? WorkflowStepType::CmcAssessment : WorkflowStepType::AmCmcToScrutiny;
+        $this->memos->returnFromCmc($memo, $actor, $recipient, $destination, $remarks);
+        $this->audit->record($memo, $actor, 'memo.workflow.return', $before, [
+            'step_id' => $step->id, 'stage' => $step->stage->value, 'round' => $step->round,
+            'returned_to' => $recipient->id, 'returned_to_stage' => $destination->value,
+            'remarks' => $remarks, 'status' => $memo->status->value,
+        ]);
+
+        return $memo->refresh();
     }
 
     private function returnToStationManager(ServiceDeficiencyMemo $memo, User $actor, ?string $remarks): ServiceDeficiencyMemo

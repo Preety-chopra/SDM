@@ -5,6 +5,7 @@ namespace App\Repositories\Eloquent;
 use App\Contracts\Repositories\AuditLogRepositoryInterface;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\TableDateSorting;
 use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,7 +14,7 @@ use Illuminate\Support\Collection;
 
 final class AuditLogRepository implements AuditLogRepositoryInterface
 {
-    public function __construct(private TablePagination $pagination) {}
+    public function __construct(private TablePagination $pagination, private TableDateSorting $sorting) {}
 
     public function create(array $attributes): AuditLog
     {
@@ -39,7 +40,9 @@ final class AuditLogRepository implements AuditLogRepositoryInterface
                             ->orWhere('employee_number', 'like', '%'.$search.'%'));
                 });
             })
-            ->orderByDesc('created_at')->orderByDesc('id')->paginate($this->pagination->perPage)->withQueryString();
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->tap(fn (Builder $query) => $this->sorting->apply($query, ['created_at']))
+            ->paginate($this->pagination->perPage)->withQueryString();
     }
 
     public function actors(): Collection

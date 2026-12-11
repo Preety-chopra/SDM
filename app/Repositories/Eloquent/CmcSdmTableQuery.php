@@ -36,7 +36,7 @@ final class CmcSdmTableQuery
     public static function forLiveMemos(Builder $query): Builder
     {
         return self::withLiveMemoHistory($query)
-            ->with(['deficiencies:id,memo_id,type', 'latestAssessment']);
+            ->with(['deficiencies:id,memo_id,type', 'cashCheck:id,memo_id,difference_amount,hidden_cash_amount', 'latestAssessment']);
     }
 
     public static function withLiveMemoHistory(Builder $query, bool $countFinalWarnings = false): Builder

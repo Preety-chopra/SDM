@@ -61,8 +61,8 @@
                         <th scope="col" class="px-4 py-3">Station</th>
                         <th scope="col" class="px-4 py-3">Service</th>
                         <th scope="col" class="px-4 py-3">Contractor agency</th>
-                        <th scope="col" class="whitespace-nowrap px-4 py-3">From</th>
-                        <th scope="col" class="whitespace-nowrap px-4 py-3">To</th>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3">From<x-table-date-sort column="effective_from" label="From within each station" /></th>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3">To<x-table-date-sort column="effective_to" label="To within each station" /></th>
                         @if ($status === 'published')
                             <th scope="col" class="px-4 py-3"><span class="sr-only">Actions</span></th>
                         @endif

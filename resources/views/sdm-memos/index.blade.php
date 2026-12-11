@@ -1,5 +1,5 @@
 <x-app-layout title="Service Deficiency Memos">
-    <x-slot name="header">
+    {{-- <x-slot name="header">
         <div class="flex items-center justify-between gap-4">
             <div>
                 <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ match ($category) { 'pending_action' => 'Pending SDMs awaiting your action', 'urgent_pending_action' => 'Urgent SDMs awaiting your action', default => 'Service Deficiency Memos' } }}</h2>
@@ -11,7 +11,7 @@
                 @endcan
             @endunless
         </div>
-    </x-slot>
+    </x-slot> --}}
     <div class="py-10"><div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         @php
             $showStatusColumn = ! in_array($category, ['pending', 'pending_action', 'urgent_pending_action'], true);
@@ -292,11 +292,15 @@
                             @foreach(array_filter(['SDM serial number', 'SDM type', 'SDM deficiency', 'Line', 'Station', 'Incident date', 'Submitted on', $showStatusColumn ? 'Current status' : null, 'Last updated on', $showActionColumn ? 'Action' : null]) as $heading)
                                 @if($cmcSdmTable && $heading === 'Incident date')
                                     <x-cmc-sdm-operator-headings :options="$operatorFilterOptions" :filters="$filters" />
+                                    <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Cash mismatch</th>
                                 @endif
                                 @if($cmcSdmTable && $heading === 'Submitted on')
                                     <x-cmc-sdm-assessment-headings :options="$assessmentFilterOptions" :filters="$filters" form="sdm-filter-form" />
                                 @endif
                                 <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                                    @if($dateColumn = ['Incident date' => 'incident_date', 'Submitted on' => 'submitted_at', 'Last updated on' => 'updated_at'][$heading] ?? null)
+                                        <x-table-date-sort :column="$dateColumn" :label="$heading" />
+                                    @endif
                                     @if($heading === 'SDM serial number')
                                         {{ $heading }}
                                         <x-sdm-serial-search form="sdm-filter-form" :suggestions="$serialSuggestions" />
@@ -435,6 +439,7 @@
                                     @foreach(['contractor_name', 'staff_name', 'employee_number'] as $column)
                                         <td class="min-w-40 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ filled($memo->{$column}) ? $memo->{$column} : '—' }}</td>
                                     @endforeach
+                                    <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300"><x-cmc-cash-mismatch :amounts="\App\Support\CmcSdmTableRow::cashMismatch($memo)" /></td>
                                 @endif
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ \App\Support\IncidentDateTime::format($memo->incident_date, $memo->incident_time, 'd-m-Y') ?? '—' }}</td>
                                 @if($cmcSdmTable)
@@ -461,9 +466,12 @@
                                                 <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">Assign to CMC staff</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-64 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="assign"><select name="cmc_staff_id" required class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800">@foreach($cmcStaffUsers as $cmcUser)<option value="{{ $cmcUser->id }}">{{ $cmcUser->name }} · {{ $cmcUser->employee_number }}</option>@endforeach</select><button class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Assign</button></form></details>
                                             @elseif($memo->currentWorkflowStep->stage === \App\Enums\WorkflowStepType::CmcVerification)
                                                 <form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}">@csrf<input type="hidden" name="action" value="forward"><button class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Forward to Manager CMC</button></form>
-                                                <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">Revert for rechecking</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-72 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="return"><x-remarks-input as="input" name="remarks" required placeholder="Reason for rechecking" class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800" /><button class="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white">Revert</button></form></details>
                                             @endif
                                         @endif
+                                        @can('returnFromCmc', $memo)
+                                            @php($cmcRevertLabel = $memo->latestCompletedCmcStaffStep ? 'Revert to CMC Staff' : 'Revert to AM/Manager CMC')
+                                            <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">{{ $cmcRevertLabel }}</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-72 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="return"><x-remarks-input as="input" name="remarks" required placeholder="Reason for rechecking" class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800" /><button class="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white">Revert</button></form></details>
+                                        @endcan
                                         @can('delete', $memo)
                                             <form method="POST" action="{{ route('sdm-memos.destroy', $memo) }}">
                                                 @csrf
@@ -485,7 +493,7 @@
                                 @endif
                             </tr>
                         @empty
-                            <tr><td colspan="{{ 9 + ($showStatusColumn ? 1 : 0) + ($cmcSdmTable ? 7 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
+                            <tr><td colspan="{{ 9 + ($showStatusColumn ? 1 : 0) + ($cmcSdmTable ? 8 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

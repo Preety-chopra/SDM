@@ -27,8 +27,8 @@
         <dl class="mt-6 grid gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 dark:border-gray-700 dark:bg-gray-900/70">
             <template x-for="item in sdmPreview" :key="`${item.label}-${item.value}`">
                 <div class="min-w-0">
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="item.label"></dt>
-                    <dd class="mt-1 break-words text-sm font-medium text-gray-950 dark:text-gray-100" x-text="item.value"></dd>
+                    <dt class="text-xs font-semibold uppercase tracking-wide" :class="item.highlight ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'" x-text="item.label"></dt>
+                    <dd class="mt-1 break-words text-sm font-medium" :class="item.highlight ? 'text-red-600 dark:text-red-400' : 'text-gray-950 dark:text-gray-100'" x-text="item.value"></dd>
                 </div>
             </template>
         </dl>

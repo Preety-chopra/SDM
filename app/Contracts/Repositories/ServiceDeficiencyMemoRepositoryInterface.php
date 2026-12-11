@@ -95,6 +95,10 @@ interface ServiceDeficiencyMemoRepositoryInterface
 
     public function returnToCmcTeamLead(ServiceDeficiencyMemo $memo, User $actor, User $cmcTeamLead, string $remarks): void;
 
+    public function findCmcRevertRecipient(ServiceDeficiencyMemo $memo, bool $toStaff): ?User;
+
+    public function returnFromCmc(ServiceDeficiencyMemo $memo, User $actor, User $recipient, WorkflowStepType $destination, string $remarks): void;
+
     public function markOpenedByStationManager(ServiceDeficiencyMemo $memo): ServiceDeficiencyMemo;
 
     public function markOpenedByLineManager(ServiceDeficiencyMemo $memo): ServiceDeficiencyMemo;

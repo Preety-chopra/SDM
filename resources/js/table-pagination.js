@@ -116,6 +116,7 @@ export function installTablePagination(document = globalThis.document) {
             }
             previous.addEventListener('click', () => { state.goTo(state.page - 1); render(); });
             next.addEventListener('click', () => { state.goTo(state.page + 1); render(); });
+            table.addEventListener('table-sorted', () => { state.goTo(1); render(); });
             // Editable tables reveal the page containing a field that needs correction.
             table.addEventListener('invalid', createInvalidFieldHandler(table, state, render), true);
             render();

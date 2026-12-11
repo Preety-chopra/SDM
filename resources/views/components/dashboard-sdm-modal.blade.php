@@ -51,11 +51,14 @@
                         <th scope="col" class="px-5 py-3">Line</th>
                         <th scope="col" class="px-5 py-3">Station</th>
                         @if ($cmcSdmTable)
-                            <th scope="col" class="whitespace-nowrap px-5 py-3">Incident date</th>
+                            @foreach(['Contractor', 'Operator Name', 'Operator Emp NO', 'Cash mismatch'] as $heading)
+                                <th scope="col" class="whitespace-nowrap px-5 py-3">{{ $heading }}</th>
+                            @endforeach
+                            <th scope="col" class="whitespace-nowrap px-5 py-3">Incident date<x-table-date-sort column="incident_date" label="Incident date" local rows="chartMemos" /></th>
                             <x-cmc-sdm-assessment-headings dynamic />
                         @endif
                         <th scope="col" class="px-5 py-3">Status</th>
-                        <th scope="col" class="px-5 py-3 text-right sm:px-6">Received</th>
+                        <th scope="col" class="px-5 py-3 text-right sm:px-6">Received<x-table-date-sort column="submitted_at" label="Received" local rows="chartMemos" /></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
@@ -75,6 +78,10 @@
                             <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300"
                                 @if ($cmcSdmTable) x-text="memo.station || 'Not recorded'" @else x-text="memo.station" @endif></td>
                             @if ($cmcSdmTable)
+                                @foreach(['contractor_name', 'staff_name', 'employee_number'] as $column)
+                                    <td class="min-w-40 px-5 py-4 text-sm text-gray-600 dark:text-gray-300" x-text="memo.{{ $column }} || '—'"></td>
+                                @endforeach
+                                <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300"><x-cmc-cash-mismatch chart /></td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300" x-text="memo.incident_date ?? '—'"></td>
                                 <x-cmc-sdm-assessment-cells :chart="true" />
                             @endif

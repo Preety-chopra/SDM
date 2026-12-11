@@ -14,7 +14,7 @@
                         <thead class="bg-gray-50 dark:bg-gray-900">
                             <tr>
                                 @foreach (['S. No.', 'SDM type', 'Deficiency', 'Line', 'Station', 'Last saved', 'Actions'] as $heading)
-                                    <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $heading }}</th>
+                                    <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $heading }}@if($heading === 'Last saved')<x-table-date-sort column="updated_at" :label="$heading" />@endif</th>
                                 @endforeach
                             </tr>
                         </thead>

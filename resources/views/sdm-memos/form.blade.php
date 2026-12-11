@@ -31,6 +31,8 @@
             ? ['label' => 'Inspected station', 'name' => 'station_id']
             : ['label' => 'Station', 'value' => collect([$station?->code, $station?->name])->filter()->join(' · ')],
         ['label' => 'SDM type', 'name' => 'service_type'],
+        ['label' => 'Staff name', 'name' => 'staff_name', 'highlight' => true],
+        ['label' => 'Staff employee number', 'name' => 'employee_number', 'highlight' => true],
         ['label' => 'Deficiencies', 'name' => 'deficiencies[]'],
         ['label' => 'Number of staff shortfalls', 'name' => 'shortfall_count'],
         ['label' => 'Incident date', 'name' => 'incident_date'],

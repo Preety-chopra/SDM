@@ -172,7 +172,7 @@
             <table class="min-w-full divide-y divide-gray-200 text-left dark:divide-gray-700">
                 <thead class="bg-gray-50 dark:bg-gray-900/60">
                     <tr class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400"><x-table-serial-heading />
-                        <th scope="col" class="px-5 py-3 sm:px-6">Submitted On</th>
+                        <th scope="col" class="px-5 py-3 sm:px-6">Submitted On<x-table-date-sort column="created_at" label="Submitted On" local /></th>
                         <th scope="col" class="px-5 py-3 sm:px-6">Service</th>
                         <th scope="col" class="px-5 py-3 sm:px-6">Status</th>
                         <th scope="col" class="px-5 py-3 text-right sm:px-6">Action</th>

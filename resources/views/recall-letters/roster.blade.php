@@ -5,7 +5,7 @@
             <tr><x-table-serial-heading />
                 <th scope="col" class="px-3 py-2 sm:px-4">Employee name</th>
                 <th scope="col" class="px-3 py-2 sm:px-4">Employee number</th>
-                <th scope="col" class="px-3 py-2 sm:px-4">Latest recall approval</th>
+                <th scope="col" class="px-3 py-2 sm:px-4">Latest recall approval<x-table-date-sort column="approved_at" label="Latest recall approval" local /></th>
             </tr>
         </thead>
         <tbody class="divide-y divide-gray-200 dark:divide-gray-700">

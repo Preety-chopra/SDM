@@ -6,6 +6,7 @@ use App\Enums\DeficiencyType;
 use App\Enums\MemoCancellationType;
 use App\Enums\MemoStatus;
 use App\Enums\SdmType;
+use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
 use App\Support\DeficiencyCatalog;
@@ -54,6 +55,16 @@ class ServiceDeficiencyMemo extends Model
     public function currentWorkflowStep(): BelongsTo
     {
         return $this->belongsTo(MemoWorkflowStep::class, 'current_workflow_step_id');
+    }
+
+    public function latestCompletedCmcStaffStep(): HasOne
+    {
+        return $this->hasOne(MemoWorkflowStep::class, 'memo_id')
+            ->ofMany(['sequence' => 'max'], fn (Builder $query) => $query
+                ->where('stage', WorkflowStepType::CmcAssessment->value)
+                ->where('role', UserRole::CmcStaff->value)
+                ->whereIn('decision', ['forwarded', 'returned'])
+                ->whereNotNull('assigned_to'));
     }
 
     public function isAftInspection(): bool

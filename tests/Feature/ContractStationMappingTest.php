@@ -63,6 +63,21 @@ class ContractStationMappingTest extends TestCase
             ->assertDontSee('Change contractor');
     }
 
+    public function test_contract_dates_sort_within_each_station_without_changing_station_groups(): void
+    {
+        $station = $this->station('Date sorting station');
+        $late = $this->contract($station, 'Late Agency');
+        $late->update(['effective_from' => '2026-12-01', 'effective_to' => '2027-12-01']);
+        $early = $this->contract($station, 'Early Agency');
+        $early->update(['effective_from' => '2026-01-01', 'effective_to' => '2027-01-01']);
+
+        $this->actingAs($this->user(UserRole::Administrator));
+        foreach (['effective_from', 'effective_to'] as $column) {
+            $this->get(route('contract-station-mapping.index', ['sort' => $column, 'direction' => 'asc']))
+                ->assertOk()->assertSeeInOrder(['Early Agency', 'Late Agency']);
+        }
+    }
+
     public function test_station_name_search_finds_partial_matches_across_pages_and_keeps_the_service_filter(): void
     {
         $central = $this->station('Central Junction');

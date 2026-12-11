@@ -105,8 +105,10 @@ export const createSdmConfirmation = (modalName = 'sdm-action-confirmation') => 
     buildSdmPreview(form, submitter) {
         const fixedItems = parseJsonArray(form.dataset.confirmationPreview);
         const fieldItems = parseJsonArray(form.dataset.confirmationFields).flatMap((field) => {
+            const item = { label: field.label, ...(field.highlight ? { highlight: true } : {}) };
+
             if (field.value) {
-                return [{ label: field.label, value: field.value }];
+                return [{ ...item, value: field.value }];
             }
 
             const values = controlsFor(form.elements?.namedItem(field.name))
@@ -116,7 +118,7 @@ export const createSdmConfirmation = (modalName = 'sdm-action-confirmation') => 
 
             const value = values.length ? values.join(', ') : field.emptyValue;
 
-            return value ? [{ label: field.label, value }] : [];
+            return value ? [{ ...item, value }] : [];
         });
 
         return [

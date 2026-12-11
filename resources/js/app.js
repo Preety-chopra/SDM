@@ -26,10 +26,12 @@ import { createEmployeeHistorySearch } from './employee-history-search';
 import { createTableScroll } from './table-scroll';
 import { createTableOutput, installTableOutputs } from './table-output';
 import { installTablePagination } from './table-pagination';
+import { installTableDateSorting, sortDateRows } from './table-date-sorting';
 
 preventInputWheelChanges();
 
 window.Alpine = Alpine;
+Alpine.magic('sortDates', () => (rows, column, direction) => sortDateRows(rows, (row) => row[column], direction));
 
 Alpine.directive('character-count', (element, bindings, { cleanup }) => {
     cleanup(attachCharacterCount(element));
@@ -134,4 +136,5 @@ Alpine.start();
 Alpine.nextTick(() => {
     installTablePagination();
     installTableOutputs();
+    installTableDateSorting();
 });

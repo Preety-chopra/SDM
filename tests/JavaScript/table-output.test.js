@@ -33,6 +33,21 @@ test('local tables put their own page-size control in the output toolbar', () =>
     assert.equal(toolbar.controls[0], control);
 });
 
+test('tables can hide the top page-size selector while retaining their pagination control', () => {
+    const toolbar = pageSizeToolbar();
+    const control = { selectedSize: 10 };
+    const table = {
+        closest: (selector) => selector.includes('[data-table-page-size-top-disabled]') ? {} : null,
+        hasAttribute: () => false,
+        tablePageSizeControl: control,
+    };
+
+    tableOutput.attachTablePageSize(toolbar, table);
+
+    assert.deepEqual(toolbar.controls, []);
+    assert.equal(table.tablePageSizeControl, control);
+});
+
 test('tables excluded from pagination do not get a toolbar page-size control', () => {
     const toolbar = pageSizeToolbar();
     const table = { closest: () => ({}), hasAttribute: () => true };

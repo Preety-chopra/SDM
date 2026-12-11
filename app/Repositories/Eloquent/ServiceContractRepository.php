@@ -5,6 +5,7 @@ namespace App\Repositories\Eloquent;
 use App\Contracts\Repositories\ServiceContractRepositoryInterface;
 use App\Enums\SdmType;
 use App\Models\ServiceContract;
+use App\Support\TableDateSorting;
 use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,7 +13,7 @@ use Illuminate\Support\Collection;
 
 final class ServiceContractRepository implements ServiceContractRepositoryInterface
 {
-    public function __construct(private TablePagination $pagination) {}
+    public function __construct(private TablePagination $pagination, private TableDateSorting $sorting) {}
 
     public function paginate(string $status, ?SdmType $serviceType = null): LengthAwarePaginator
     {
@@ -89,6 +90,7 @@ final class ServiceContractRepository implements ServiceContractRepositoryInterf
             ->when($type, fn (Builder $query): Builder => $query->where('service_type', $type->value))
             ->with(['contractor:id,name', 'stations' => fn ($query) => $query->whereKey($stationIds)->select('stations.id')])
             ->orderBy('service_type')->orderByDesc('effective_from')->orderBy('id')
+            ->tap(fn (Builder $query) => $this->sorting->apply($query, ['effective_from', 'effective_to']))
             ->get();
     }
 
