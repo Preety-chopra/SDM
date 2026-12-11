@@ -10,6 +10,7 @@ use App\Http\Requests\DashboardRequest;
 use App\Models\AftCashCheckReport;
 use App\Models\ServiceDeficiencyMemo;
 use App\Services\AftCashCheckReportService;
+use App\Services\CmcSdmMovementLogService;
 use App\Services\CmcSdmSummaryService;
 use App\Services\DashboardSdmChartService;
 use App\Services\LineManagerDashboardService;
@@ -33,6 +34,7 @@ class DashboardController extends Controller
         private LineManagerDashboardService $lineManagerDashboard,
         private WorkflowRoleDashboardService $workflowRoleDashboard,
         private CmcSdmSummaryService $cmcSdmSummary,
+        private CmcSdmMovementLogService $cmcSdmMovementLog,
         private AftCashCheckReportService $cashChecks,
         private DashboardSdmChartService $sdmCharts,
     ) {}
@@ -83,6 +85,12 @@ class DashboardController extends Controller
         ])->first(fn (UserRole $role): bool => $request->user()->hasRole($role->value));
 
         return view('dashboard', [
+            'cmcSdmMovementLog' => $request->user()->hasAnyRole([UserRole::CmcStaff, UserRole::CmcTeamLead, UserRole::ManagerOperations])
+                ? $this->cmcSdmMovementLog->for(
+                    $request->user(), $request->dateFrom(), $request->dateTo(),
+                    $request->serviceType(), $request->status(), $request->validated('serial_number'),
+                    $request->validated('log_sort', 'received_at'), $request->validated('log_direction', 'desc'),
+                ) : null,
             'sdmChart' => $sdmChart,
             'sdmChartFilters' => $sdmChartFilters,
             'cmcSdmSummary' => $request->user()->hasAnyRole(UserRole::cmcRoles())

@@ -294,13 +294,16 @@ class ServiceDeficiencyMemoController extends Controller
             'staffAcknowledgement', 'workflowSteps.assignee', 'currentWorkflowStep', 'cmcStaff', 'assessments.items',
             'assessments.proposer:id,name,employee_number',
             'penaltyLetters', 'currentPenaltyLetter', 'objections', 'deduction',
-            'cancellationApproval', 'cancellationWorkflowStep',
+            'cancellationApproval', 'cancellationWorkflowStep', 'handovers',
             ...($sdmMemo->workflow_version < 2 ? ['legacyWorkflowReturns.actor:id,name'] : []),
         ]);
 
         $timelineSteps = $this->timeline->visibleSteps($sdmMemo, $request->user());
 
         $timelineApprovals = $this->timeline->visibleApprovals($sdmMemo, $request->user());
+        $legacyTimelineHistory = $sdmMemo->workflow_version < 2
+            ? $this->timeline->legacyHistory($sdmMemo, $request->user(), $timelineApprovals)
+            : collect();
         $deficiencyLabels = $sdmMemo->deficiencyLabels();
 
         $stationManagerConfirmationPreview = [
@@ -321,10 +324,10 @@ class ServiceDeficiencyMemoController extends Controller
             'memo' => $sdmMemo,
             'deficiencyLabels' => $deficiencyLabels,
             'timelineSteps' => $timelineSteps,
+            'caseTimelineEntries' => $this->timeline->withHandovers($sdmMemo, $timelineSteps),
             'timelineApprovals' => $timelineApprovals,
-            'legacyTimelineHistory' => $sdmMemo->workflow_version < 2
-                ? $this->timeline->legacyHistory($sdmMemo, $request->user(), $timelineApprovals)
-                : collect(),
+            'legacyTimelineHistory' => $legacyTimelineHistory,
+            'legacyTimelineEntries' => $this->timeline->withHandovers($sdmMemo, $legacyTimelineHistory),
             'workflowRemarks' => $this->timeline->remarks(
                 $sdmMemo->workflow_version >= 2 ? $timelineSteps : $timelineApprovals,
                 $sdmMemo->workflow_version < 2

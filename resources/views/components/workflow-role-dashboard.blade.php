@@ -1,4 +1,4 @@
-@props(['dashboard', 'summary' => null, 'sdmChart'])
+@props(['dashboard', 'summary' => null, 'sdmChart', 'movementLog' => null])
 
 @php
     $filters = $dashboard['filters'];
@@ -21,6 +21,10 @@
         @foreach ($summary['months'] ?? [] as $month)<input type="hidden" name="summary_months[]" value="{{ $month }}">@endforeach
         @foreach ($summary['types'] ?? [] as $type)<input type="hidden" name="summary_types[]" value="{{ $type }}">@endforeach
         @if(request()->filled('serial_number'))<input type="hidden" name="serial_number" value="{{ request('serial_number') }}">@endif
+        @if ($movementLog !== null)
+            <input type="hidden" name="log_sort" value="{{ request('log_sort', 'received_at') }}">
+            <input type="hidden" name="log_direction" value="{{ request('log_direction', 'desc') }}">
+        @endif
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_auto] xl:items-end">
             <label class="block">
                 <span class="mb-1.5 block text-xs font-bold text-gray-600 dark:text-gray-300">From</span>
@@ -93,6 +97,10 @@
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Where your assigned SDMs currently sit in the workflow. Select a bar to view its SDMs.</p>
         <div class="mt-5 h-72 min-w-0"><canvas x-ref="workflowRoleStatuses" role="img" aria-label="Assigned SDMs grouped by current workflow status"></canvas></div>
     </article>
+
+    @if ($movementLog !== null)
+        <x-cmc-sdm-movement-log :rows="$movementLog" :filters="$filters" />
+    @endif
 
     <x-dashboard-sdm-modal :cmc-sdm-table="$cmcSdmTable" />
 </section>

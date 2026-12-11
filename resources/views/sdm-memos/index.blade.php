@@ -291,7 +291,7 @@
                             @endif
                             @foreach(array_filter(['SDM serial number', 'SDM type', 'SDM deficiency', 'Line', 'Station', 'Incident date', 'Submitted on', $showStatusColumn ? 'Current status' : null, 'Last updated on', $showActionColumn ? 'Action' : null]) as $heading)
                                 @if($cmcSdmTable && $heading === 'Incident date')
-                                    <x-cmc-sdm-operator-headings :options="$operatorFilterOptions" :filters="$filters" />
+                                    <x-cmc-sdm-operator-headings :options="$operatorFilterOptions" :filters="$filters" :only="['staff_name', 'employee_number']" />
                                     <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Cash mismatch</th>
                                 @endif
                                 @if($cmcSdmTable && $heading === 'Submitted on')
@@ -364,6 +364,9 @@
                                         {{ $heading }}
                                     @endif
                                 </th>
+                                @if($cmcSdmTable && $heading === 'SDM type')
+                                    <x-cmc-sdm-operator-headings :options="$operatorFilterOptions" :filters="$filters" :only="['contractor_name']" />
+                                @endif
                             @endforeach
                         </tr>
                     </thead>
@@ -430,13 +433,16 @@
                                     <x-cmc-proposal-label :proposal="$highlightedProposal" />
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->service_type->code() }}</td>
+                                @if($cmcSdmTable)
+                                    <td class="min-w-40 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ filled($memo->contractor_name) ? $memo->contractor_name : '—' }}</td>
+                                @endif
                                 <td class="min-w-64 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->deficiencyLabels()->join(', ') ?: '—' }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm font-medium text-gray-900 dark:text-gray-100">
                                     {{ ($headerFilterTable ? ($memo->line_code ?: $memo->line_name) : ($memo->line_name ?: $memo->line_code)) ?: '—' }}
                                 </td>
                                 <td class="min-w-40 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->station_name ?: '—' }}</td>
                                 @if($cmcSdmTable)
-                                    @foreach(['contractor_name', 'staff_name', 'employee_number'] as $column)
+                                    @foreach(['staff_name', 'employee_number'] as $column)
                                         <td class="min-w-40 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ filled($memo->{$column}) ? $memo->{$column} : '—' }}</td>
                                     @endforeach
                                     <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300"><x-cmc-cash-mismatch :amounts="\App\Support\CmcSdmTableRow::cashMismatch($memo)" /></td>
@@ -459,37 +465,73 @@
                                 @endif
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->updated_at?->format('d-m-Y H:i') ?? '—' }}</td>
                                 @if($showActionColumn)
-                                <td class="min-w-52 px-5 py-4">
-                                    <div class="flex items-start justify-end gap-3">
-                                        @if($cmcTeamLeadTable && $memo->currentWorkflowStep?->assigned_to === auth()->id() && $memo->currentWorkflowStep?->decision === 'pending')
-                                            @if($memo->currentWorkflowStep->stage === \App\Enums\WorkflowStepType::CmcAssignment)
-                                                <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">Assign to CMC staff</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-64 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="assign"><select name="cmc_staff_id" required class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800">@foreach($cmcStaffUsers as $cmcUser)<option value="{{ $cmcUser->id }}">{{ $cmcUser->name }} · {{ $cmcUser->employee_number }}</option>@endforeach</select><button class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Assign</button></form></details>
-                                            @elseif($memo->currentWorkflowStep->stage === \App\Enums\WorkflowStepType::CmcVerification)
-                                                <form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}">@csrf<input type="hidden" name="action" value="forward"><button class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Forward to Manager CMC</button></form>
-                                            @endif
-                                        @endif
-                                        @can('returnFromCmc', $memo)
-                                            @php($cmcRevertLabel = $memo->latestCompletedCmcStaffStep ? 'Revert to CMC Staff' : 'Revert to AM/Manager CMC')
-                                            <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">{{ $cmcRevertLabel }}</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-72 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="return"><x-remarks-input as="input" name="remarks" required placeholder="Reason for rechecking" class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800" /><button class="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white">Revert</button></form></details>
-                                        @endcan
-                                        @can('delete', $memo)
-                                            <form method="POST" action="{{ route('sdm-memos.destroy', $memo) }}">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="font-semibold text-rose-700 hover:underline dark:text-rose-400">Cancel</button>
-                                            </form>
-                                        @else
-                                            @can('act', $memo)
-                                                @if($isDirectCancellationStage)
-                                                    @unless(auth()->user()->hasRole(\App\Enums\UserRole::AssistantManager->value))
-                                                        <x-memo-cancellation-dialog :memo="$memo" action="cancel" />
-                                                    @endunless
-                                                    <x-memo-cancellation-dialog :memo="$memo" action="cancel_after_counselling" />
+                                    <td class="min-w-52 px-5 py-4">
+                                        {{-- <div class="flex items-start justify-end gap-3">
+                                            @if($cmcTeamLeadTable && $memo->currentWorkflowStep?->assigned_to === auth()->id() && $memo->currentWorkflowStep?->decision === 'pending')
+                                                @if($memo->currentWorkflowStep->stage === \App\Enums\WorkflowStepType::CmcAssignment)
+                                                    <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">Assign to CMC staff</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-64 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="assign"><select name="cmc_staff_id" required class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800">@foreach($cmcStaffUsers as $cmcUser)<option value="{{ $cmcUser->id }}">{{ $cmcUser->name }} · {{ $cmcUser->employee_number }}</option>@endforeach</select><button class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Assign</button></form></details>
+                                                @elseif($memo->currentWorkflowStep->stage === \App\Enums\WorkflowStepType::CmcVerification)
+                                                    <form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}">@csrf<input type="hidden" name="action" value="forward"><button class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Forward to Manager CMC</button></form>
                                                 @endif
+                                            @endif
+                                            @can('returnFromCmc', $memo)
+                                                @php($cmcRevertLabel = $memo->latestCompletedCmcStaffStep ? 'Revert to CMC Staff' : 'Revert to AM/Manager CMC')
+                                                <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">{{ $cmcRevertLabel }}</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-72 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="return"><x-remarks-input as="input" name="remarks" required placeholder="Reason for rechecking" class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800" /><button class="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white">Revert</button></form></details>
                                             @endcan
-                                        @endcan
-                                    </div>
-                                </td>
+                                            @can('delete', $memo)
+                                                <form method="POST" action="{{ route('sdm-memos.destroy', $memo) }}">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="font-semibold text-rose-700 hover:underline dark:text-rose-400">Cancel</button>
+                                                </form>
+                                            @else
+                                                @can('act', $memo)
+                                                    @if($isDirectCancellationStage)
+                                                        @unless(auth()->user()->hasRole(\App\Enums\UserRole::AssistantManager->value))
+                                                            <x-memo-cancellation-dialog :memo="$memo" action="cancel" />
+                                                        @endunless
+                                                        <x-memo-cancellation-dialog :memo="$memo" action="cancel_after_counselling" />
+                                                    @endif
+                                                @endcan
+                                            @endcan
+                                        </div> --}}
+                                        <div class="flex items-start justify-end gap-3">
+                                            @can('markUrgent', $memo)
+                                                <form method="POST" action="{{ route('sdm-memos.mark-urgent', $memo) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit" class="font-semibold text-amber-700 hover:underline dark:text-amber-400">Mark urgent</button>
+                                                </form>
+                                            @endcan
+                                            @if($cmcTeamLeadTable && $memo->currentWorkflowStep?->assigned_to === auth()->id() && $memo->currentWorkflowStep?->decision === 'pending')
+                                                @if($memo->currentWorkflowStep->stage === \App\Enums\WorkflowStepType::CmcAssignment)
+                                                    <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">Assign to CMC staff</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-64 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="assign"><select name="cmc_staff_id" required class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800">@foreach($cmcStaffUsers as $cmcUser)<option value="{{ $cmcUser->id }}">{{ $cmcUser->name }} · {{ $cmcUser->employee_number }}</option>@endforeach</select><button class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Assign</button></form></details>
+                                                @elseif($memo->currentWorkflowStep->stage === \App\Enums\WorkflowStepType::CmcVerification)
+                                                    <form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}">@csrf<input type="hidden" name="action" value="forward"><button class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Forward to Manager CMC</button></form>
+                                                @endif
+                                            @endif
+                                            @can('returnFromCmc', $memo)
+                                                @php($cmcRevertLabel = $memo->latestCompletedCmcStaffStep ? 'Revert to CMC Staff' : 'Revert to AM/Manager CMC')
+                                                <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">{{ $cmcRevertLabel }}</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-72 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="return"><x-remarks-input as="input" name="remarks" required placeholder="Reason for rechecking" class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800" /><button class="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white">Revert</button></form></details>
+                                            @endcan
+                                            @can('delete', $memo)
+                                                <form method="POST" action="{{ route('sdm-memos.destroy', $memo) }}">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="font-semibold text-rose-700 hover:underline dark:text-rose-400">Cancel</button>
+                                                </form>
+                                            @else
+                                                @can('act', $memo)
+                                                    @if($isDirectCancellationStage)
+                                                        @unless(auth()->user()->hasRole(\App\Enums\UserRole::AssistantManager->value))
+                                                            <x-memo-cancellation-dialog :memo="$memo" action="cancel" />
+                                                        @endunless
+                                                        <x-memo-cancellation-dialog :memo="$memo" action="cancel_after_counselling" />
+                                                    @endif
+                                                @endcan
+                                            @endcan
+                                        </div>
+                                    </td>
                                 @endif
                             </tr>
                         @empty

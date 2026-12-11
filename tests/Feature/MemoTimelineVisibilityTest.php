@@ -381,6 +381,81 @@ class MemoTimelineVisibilityTest extends TestCase
         }
     }
 
+    #[TestWith([1])]
+    #[TestWith([2])]
+    public function test_timeline_records_each_sm_and_line_manager_handover_in_order(int $version): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
+        [$memo, $sm, $am] = $this->pendingMemo($version);
+        $replacementSm = $this->user(UserRole::StationManager);
+        $replacementSm->update(['name' => 'Replacement <SM>']);
+        $replacementAm = $this->user(UserRole::AssistantManager);
+
+        $this->travelTo(Carbon::parse('2026-12-11 09:05:00'));
+        $this->actingAs($sm)->patch(route('sdm-memos.station-manager.update', $memo), [
+            'station_manager_employee_number' => $replacementSm->employee_number,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->travelTo(Carbon::parse('2026-12-11 09:10:00'));
+        $this->actingAs($replacementSm)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'forward', 'forward_to_employee_number' => $am->employee_number,
+            'remarks' => 'Forwarded after SM handover',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->travelTo(Carbon::parse('2026-12-11 09:15:00'));
+        $this->actingAs($am)->patch(route('sdm-memos.line-manager.update', $memo), [
+            'line_manager_employee_number' => $replacementAm->employee_number,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->travelTo(Carbon::parse('2026-12-11 09:20:00'));
+        $this->actingAs($replacementAm)->patch(route('sdm-memos.line-manager.update', $memo), [
+            'line_manager_employee_number' => $am->employee_number,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->actingAs($replacementSm)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertSeeTextInOrder([
+                $version === 2 ? 'Case timeline' : 'Approval history',
+                'SDM handover', 'From '.$sm->name, $sm->employee_number,
+                'To '.$replacementSm->name, $replacementSm->employee_number, '11-12-2026 09:05',
+                'Forwarded after SM handover',
+                'SDM handover', 'From '.$am->name, $am->employee_number,
+                'To '.$replacementAm->name, $replacementAm->employee_number, '11-12-2026 09:15',
+                'SDM handover', 'From '.$replacementAm->name,
+                'To '.$am->name, '11-12-2026 09:20',
+            ])
+            ->assertDontSee('Replacement <SM>', false);
+
+        $this->actingAs($memo->creator)->get(route('sdm-memos.show', $memo))
+            ->assertOk()->assertSee('11-12-2026 09:05')
+            ->assertDontSee('11-12-2026 09:15')->assertDontSee('11-12-2026 09:20');
+    }
+
+    #[TestWith([1])]
+    #[TestWith([2])]
+    public function test_same_second_handovers_follow_workflow_action_order(int $version): void
+    {
+        $this->freezeTime();
+        [$memo, $sm, $am] = $this->pendingMemo($version);
+        $replacementSm = $this->user(UserRole::StationManager);
+        $replacementAm = $this->user(UserRole::AssistantManager);
+        $this->actingAs($sm)->patch(route('sdm-memos.station-manager.update', $memo), [
+            'station_manager_employee_number' => $replacementSm->employee_number,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($replacementSm)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'forward', 'forward_to_employee_number' => $am->employee_number,
+            'remarks' => 'SM forwarded between handovers',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($am)->patch(route('sdm-memos.line-manager.update', $memo), [
+            'line_manager_employee_number' => $replacementAm->employee_number,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->actingAs($replacementSm)->get(route('sdm-memos.show', $memo))
+            ->assertOk()->assertSeeTextInOrder([
+                $version === 2 ? 'Case timeline' : 'Approval history',
+                'SDM handover', 'From '.$sm->name, 'To '.$replacementSm->name,
+                'SM forwarded between handovers',
+                'SDM handover', 'From '.$am->name, 'To '.$replacementAm->name,
+            ]);
+    }
+
     /** @return array{ServiceDeficiencyMemo, User, User} */
     private function pendingMemo(int $version): array
     {

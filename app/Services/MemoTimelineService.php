@@ -14,6 +14,63 @@ use Illuminate\Support\Collection;
 
 final class MemoTimelineService
 {
+    /**
+     * @param  Collection<int, MemoWorkflowStep|MemoApproval>  $steps
+     * @return Collection<int, array{step: MemoWorkflowStep|MemoApproval|null, handover: array|null, round: int, position: int, acted_at: Carbon|null}>
+     */
+    public function withHandovers(ServiceDeficiencyMemo $memo, Collection $steps): Collection
+    {
+        $steps = $steps->values();
+        $entries = $steps->map(fn (MemoWorkflowStep|MemoApproval $step, int $index): array => [
+            'step' => $step,
+            'handover' => null,
+            'round' => $step instanceof MemoWorkflowStep ? $step->round : 1,
+            'position' => $index,
+            'acted_at' => $step->acted_at,
+        ]);
+
+        foreach ($memo->handovers as $handover) {
+            $stationManager = $handover->event === 'memo.station_manager.handed_over';
+            $stage = $memo->workflow_version >= 2
+                ? ($stationManager ? WorkflowStepType::StationManager : WorkflowStepType::LineReview)
+                : ($stationManager ? WorkflowStage::StationManager : WorkflowStage::LineManager);
+            $stageSteps = $steps->filter(fn ($step): bool => ($step instanceof MemoWorkflowStep ? $step->stage : $step->role) === $stage);
+            // Only expose handovers for stages the viewer can already see.
+            if ($stageSteps->isEmpty()) {
+                continue;
+            }
+
+            $step = $stageSteps->first(fn ($step): bool => $step->acted_at === null || $step->acted_at->gte($handover->created_at))
+                ?? $stageSteps->last();
+            $prefix = $stationManager ? 'station_manager' : 'line_manager';
+            $person = fn (array $values): string => collect([
+                $values[$prefix.'_name'] ?? 'Unknown user',
+                $values[$prefix.'_employee_number'] ?? null,
+            ])->filter()->join(' · ');
+
+            $entries->push([
+                'step' => null,
+                'handover' => [
+                    'stage' => $stage->label(),
+                    'from' => $person($handover->before_values ?? []),
+                    'to' => $person($handover->after_values ?? []),
+                    'acted_at' => $handover->created_at,
+                ],
+                'round' => $step instanceof MemoWorkflowStep ? $step->round : 1,
+                'position' => $steps->search(fn ($candidate): bool => $candidate === $step),
+                'acted_at' => $handover->created_at,
+            ]);
+        }
+
+        // Keep legacy return ordering intact when no handovers need interleaving.
+        return $entries->count() === $steps->count() ? $entries : $entries->sortBy(fn (array $entry): array => [
+            $entry['acted_at'] === null,
+            $entry['acted_at']?->getTimestamp() ?? 0,
+            $entry['position'],
+            $entry['handover'] === null,
+        ])->values();
+    }
+
     /** @return Collection<int, MemoWorkflowStep> */
     public function visibleSteps(ServiceDeficiencyMemo $memo, User $viewer): Collection
     {

@@ -146,6 +146,14 @@ class ServiceDeficiencyMemo extends Model
         return $this->auditLogs()->where('event', 'memo.workflow.return')->reorder('id');
     }
 
+    public function handovers(): MorphMany
+    {
+        return $this->auditLogs()->whereIn('event', [
+            'memo.station_manager.handed_over',
+            'memo.line_manager.handed_over',
+        ])->reorder('id');
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

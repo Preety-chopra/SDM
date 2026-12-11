@@ -220,14 +220,19 @@
                 </li>
             </ol>
 
-            @foreach($timelineSteps->chunkWhile(fn ($step, $key, $chunk) => $step->round === $chunk->last()->round) as $roundSteps)
+            @foreach($caseTimelineEntries->chunkWhile(fn ($entry, $key, $chunk) => $entry['round'] === $chunk->last()['round']) as $roundSteps)
                 <div>
-                    @if($roundSteps->first()->round > 1)
-                        <div class="mb-3 flex items-center gap-2"><span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span><h4 class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Reassessment cycle {{ $roundSteps->first()->round - 1 }}</h4><span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span></div>
+                    @if($roundSteps->first()['round'] > 1)
+                        <div class="mb-3 flex items-center gap-2"><span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span><h4 class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Reassessment cycle {{ $roundSteps->first()['round'] - 1 }}</h4><span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span></div>
                     @endif
                     <ol class="flex flex-col gap-2 border-l-2 border-gray-200 pl-3 dark:border-gray-700">
-                        @foreach($roundSteps as $step)
+                        @foreach($roundSteps as $entry)
+                            @if($entry['handover'] !== null)
+                                <x-memo-timeline-handover :handover="$entry['handover']" />
+                                @continue(true)
+                            @endif
                             @php
+                                $step = $entry['step'];
                                 $isCurrent = $step->id === $memo->current_workflow_step_id;
                                 $timelineState = $isCurrent ? 'current' : match ($step->decision) {
                                     'forwarded', 'approved' => 'forwarded',
@@ -349,10 +354,10 @@
                                 </dd>
                             </div>
 
-                            <div class="rounded-xl border border-l-4 border-amber-200 border-l-amber-500 bg-amber-50 px-4 py-3 shadow-sm dark:border-amber-900 dark:border-l-amber-400 dark:bg-amber-950">
+                            {{-- <div class="rounded-xl border border-l-4 border-amber-200 border-l-amber-500 bg-amber-50 px-4 py-3 shadow-sm dark:border-amber-900 dark:border-l-amber-400 dark:bg-amber-950">
                                 <dt class="text-sm font-semibold text-amber-800 dark:text-amber-200">Negative points for this SDM</dt>
                                 <dd class="mt-1 text-3xl font-bold tabular-nums text-amber-950 dark:text-amber-100" x-text="negativePoints"></dd>
-                            </div>
+                            </div> --}}
                         </dl>
 
                         <input type="hidden" name="negative_points" x-model="negativePoints">

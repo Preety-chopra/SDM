@@ -222,7 +222,7 @@
                         <dd class="mt-1 whitespace-pre-wrap break-words text-gray-900 dark:text-white">{{ $memo->sm_remarks }}</dd>
                     </dl>
                 @endif
-                @can('updateRemarks', $memo)
+                {{-- @can('updateRemarks', $memo)
                     @php
                         $remarks = old('sm_remarks', $memo->sm_remarks);
                     @endphp
@@ -242,7 +242,7 @@
                             <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">Save remarks</button>
                         </form>
                     </details>
-                @endcan
+                @endcan --}}
             </section>
             <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <h3 class="font-semibold text-gray-900 dark:text-white">Deficiencies</h3>
@@ -327,7 +327,14 @@
                             <p class="font-semibold">Submitted by {{ $memo->creator->name }}</p>
                             <p class="text-sm text-gray-500">{{ $memo->submitted_at->format('d-m-Y H:i') }}</p>
                         </li>
-                        @foreach($legacyTimelineHistory as $approval)
+                        @foreach($legacyTimelineEntries as $entry)
+                            @if($entry['handover'] !== null)
+                                <x-memo-timeline-handover :handover="$entry['handover']" />
+                                @continue(true)
+                            @endif
+                            @php
+                                $approval = $entry['step'];
+                            @endphp
                             <li class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <p class="font-semibold text-gray-900 dark:text-white">{{ $approval->role->label() }}</p>

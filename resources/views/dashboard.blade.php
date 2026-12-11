@@ -85,7 +85,7 @@
             @endif
 
             @if ($isWorkflowDashboardUser)
-                <x-workflow-role-dashboard :dashboard="$workflowRoleDashboard" :summary="$cmcSdmSummary" :sdm-chart="$sdmChart" />
+                <x-workflow-role-dashboard :dashboard="$workflowRoleDashboard" :summary="$cmcSdmSummary" :sdm-chart="$sdmChart" :movement-log="$cmcSdmMovementLog" />
             @endif
 
             @unless ($isStationController || $isStationManager || $isLineManager || $isWorkflowDashboardUser)

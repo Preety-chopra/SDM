@@ -6,6 +6,7 @@ use App\Enums\MemoStatus;
 use App\Enums\SdmType;
 use App\Enums\StationManagerDashboardStatus;
 use App\Enums\UserRole;
+use App\Services\CmcSdmMovementLogService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -23,6 +24,8 @@ class DashboardRequest extends FormRequest
         return [
             ...self::summaryFilterRules(),
             'serial_number' => ['nullable', 'string', 'max:100'],
+            'log_sort' => ['sometimes', Rule::in(array_keys(CmcSdmMovementLogService::COLUMNS))],
+            'log_direction' => ['sometimes', Rule::in(['asc', 'desc'])],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
             'service_type' => ['nullable', Rule::enum(SdmType::class)],
