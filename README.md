@@ -7,6 +7,28 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Login CAPTCHA configuration
+
+Sign-in uses a self-hosted, six-character alphanumeric PNG CAPTCHA alongside the existing password attempt limit.
+It requires PHP GD with FreeType, already included in the Sail image. The DejaVu font and its license are bundled in `resources/fonts`.
+
+```dotenv
+CAPTCHA_ENABLED=true
+```
+
+Keep CAPTCHA enabled in application environments. `phpunit.xml` disables it for existing feature tests; CAPTCHA tests explicitly enable it.
+Refresh cached configuration after changing the flag. No external CAPTCHA service, API keys, or Composer package is required.
+Run `./vendor/bin/sail artisan migrate` to enable subjectless security audit events.
+
+`GET /captcha/image` creates a fresh challenge and sends a non-cacheable PNG with noise, lines, arcs, varied spacing, and rotated characters.
+Ambiguous characters (`0`, `1`, `I`, `O`, `l`, and `o`) are excluded. Codes contain digits, lowercase letters, and uppercase letters.
+The code and five-minute expiry are encrypted with Laravel's `Crypt::encryptString()` using the application's AES-256-CBC key and stored only in the server-side session.
+Answers are case-sensitive. Every verification attempt consumes the challenge, including missing or incorrect answers and failed password checks.
+Refreshing replaces the previous challenge. Login and image requests use session locks to prevent concurrent reuse; use a session/cache driver supporting locks (Sail uses Redis).
+Use the Refresh CAPTCHA control to get a new image. CAPTCHA answers are never restored into form input after validation errors.
+CAPTCHA rejections are recorded as `auth.captcha_failed` without a user subject, answer, encrypted payload, or submitted credentials.
+The audit migration preserves existing records; rollback is refused after subjectless audit events exist.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

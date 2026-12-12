@@ -14,7 +14,7 @@ class DashboardQuickActionsTest extends TestCase
     use RefreshDatabase;
 
     #[TestWith([UserRole::Administrator, 'Administrator Dashboard'])]
-    #[TestWith([UserRole::StationManager, 'Station Manager Dashboard'])]
+    #[TestWith([UserRole::StationManager, 'Station Manager (Line) Dashboard'])]
     #[TestWith([UserRole::AssistantManager, 'AM/Manager (Line) Dashboard'])]
     #[TestWith([UserRole::ManagerOperations, 'Manager CMC Dashboard'])]
     #[TestWith([UserRole::CmcTeamLead, 'CMC SM Dashboard'])]

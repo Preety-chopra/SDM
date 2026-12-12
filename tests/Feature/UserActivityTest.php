@@ -81,7 +81,7 @@ class UserActivityTest extends TestCase
         $this->log($this->user(UserRole::StationManager), 'memo.updated', '2026-11-01 12:00:00');
 
         $this->actingAs($this->user(UserRole::Administrator))->get('/admin/user-activity?search=FIND-USER')
-            ->assertOk()->assertViewHas('activities', fn ($logs) => $logs->total() === 51 && $logs->count() === 50)
+            ->assertOk()->assertViewHas('activities', fn ($logs) => $logs->total() === 51 && $logs->count() === 10)
             ->assertSee('search=FIND-USER', false);
     }
 

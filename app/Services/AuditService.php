@@ -16,15 +16,15 @@ final class AuditService
         private AuditLogRepositoryInterface $logs,
     ) {}
 
-    public function record(Model $subject, ?User $actor, string $event, array $before = [], array $after = []): AuditLog
+    public function record(?Model $subject, ?User $actor, string $event, array $before = [], array $after = []): AuditLog
     {
         $ip = $this->locations->normalizeIp($this->request->ip());
 
         return $this->logs->create([
             'actor_id' => $actor?->id,
             'event' => $event,
-            'auditable_type' => $subject->getMorphClass(),
-            'auditable_id' => $subject->getKey(),
+            'auditable_type' => $subject?->getMorphClass(),
+            'auditable_id' => $subject?->getKey(),
             'before_values' => $before === [] ? null : $before,
             'after_values' => $after === [] ? null : $after,
             'ip_address' => $ip,

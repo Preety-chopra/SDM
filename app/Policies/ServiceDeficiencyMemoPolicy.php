@@ -35,9 +35,9 @@ class ServiceDeficiencyMemoPolicy
     public function markUrgent(User $user, ServiceDeficiencyMemo $memo): bool
     {
         return $user->is_enabled
-            && $user->hasRole(UserRole::StationManager->value)
             && $user->can(UserPermission::ActOnRoutedMemos->value)
-            && $memo->line_manager_opened_at === null;
+            && (($user->hasRole(UserRole::StationManager->value) && $memo->line_manager_opened_at === null)
+                || ($user->hasRole(UserRole::AssistantManager->value) && $this->isPendingWithLineManager($memo, $user)));
     }
 
     public function bulkAmCmcAction(User $user): bool
@@ -303,10 +303,7 @@ class ServiceDeficiencyMemoPolicy
 
         return $memo->status === MemoStatus::UnderReview
             && $memo->current_stage === WorkflowStage::LineManager
-            && $memo->approvals()
-                ->where('role', WorkflowStage::LineManager->value)
-                ->where('assigned_to', $user->id)
-                ->where('decision', 'pending')
-                ->exists();
+            && $memo->lineManagerApproval?->assigned_to === $user->id
+            && $memo->lineManagerApproval?->decision === 'pending';
     }
 }

@@ -78,7 +78,11 @@
                                             <span class="font-mono text-xs">{{ $activity->after_values['method'] ?? '' }} {{ $activity->after_values['resource'] ?? '' }}</span>
                                             <span class="mt-1 block text-xs">HTTP {{ $activity->after_values['status'] ?? '' }} · {{ $activity->after_values['route'] ?? '' }}</span>
                                         @else
-                                            {{ Str::headline(class_basename($activity->auditable_type)) }} #{{ $activity->auditable_id }}
+                                            @if ($activity->event === 'auth.captcha_failed')
+                                                Sign-in verification
+                                            @else
+                                                {{ Str::headline(class_basename($activity->auditable_type)) }} #{{ $activity->auditable_id }}
+                                            @endif
                                         @endif
                                     </td>
                                     <td class="px-5 py-4">

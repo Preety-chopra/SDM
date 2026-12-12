@@ -107,6 +107,10 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             $relations[] = 'latestCompletedCmcStaffStep';
         }
 
+        if ($user->hasRole(UserRole::AssistantManager->value)) {
+            $relations[] = 'lineManagerApproval:id,memo_id,assigned_to,decision';
+        }
+
         if ($isStationManager) {
             $relations = [
                 ...$relations,

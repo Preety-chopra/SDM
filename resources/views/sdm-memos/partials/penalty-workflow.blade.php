@@ -99,7 +99,7 @@
                             <tbody>
                                 @foreach($assessment->items as $item)
                                     <tr class="border-t border-gray-100 dark:border-gray-700"><x-table-serial-cell :number="$loop->iteration" />
-                                        <td class="py-2 pr-4">{{ $item->clause_description }}
+                                        <td class="py-2 pr-4">{{ $assessmentClauseLabels[$item->contract_penalty_clause_id] ?? $item->clause_description }}
                                             @if(filled($item->justification))
                                                 <p class="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-gray-300">{{ $item->justification }}</p>
                                             @endif

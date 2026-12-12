@@ -106,6 +106,20 @@
                             <x-input-error :messages="$errors->get('station_id')" class="mt-2 text-sm" />
                         </div>
 
+                        @if (config('captcha.enabled'))
+                            <div x-data="{ imageUrl: @js(route('captcha.image')), imageFailed: false }">
+                                <label for="captcha" class="mb-2 block text-sm font-semibold text-slate-700">Security verification <span data-required-marker aria-hidden="true" class="font-bold !text-red-600">*</span><span class="sr-only"> (required)</span></label>
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <img src="{{ route('captcha.image') }}" :src="imageUrl" x-on:load="imageFailed = false" x-on:error="imageFailed = true" alt="CAPTCHA code. Enter the six characters shown." width="240" height="80" class="h-auto w-60 max-w-full rounded-xl border border-slate-200" />
+                                    <button type="button" class="rounded-lg px-3 py-2 text-sm font-semibold text-[#0f766e] hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500" @click="imageUrl = @js(route('captcha.image')) + '?t=' + Date.now(); $refs.captchaInput.value = ''; $refs.captchaInput.focus()">Refresh CAPTCHA</button>
+                                </div>
+                                <p id="captcha-hint" class="my-2 text-sm text-slate-500">Case-sensitive. Enter the six characters shown. The code expires after five minutes.</p>
+                                <p x-cloak x-show="imageFailed" class="mb-2 text-sm text-red-600" role="alert">Unable to load the CAPTCHA. Refresh the image or reload this page.</p>
+                                <input id="captcha" x-ref="captchaInput" class="block h-[52px] w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-[15px] text-slate-900 shadow-sm outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100" type="text" name="captcha" placeholder="Enter CAPTCHA code" required minlength="6" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="captcha-hint captcha-error" @error('captcha') aria-invalid="true" @enderror />
+                                <div id="captcha-error" role="alert"><x-input-error :messages="$errors->get('captcha')" class="mt-2 text-sm" /></div>
+                            </div>
+                        @endif
+
                         <button type="submit" class="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#0f766e] px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:bg-[#115e59] hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-emerald-200 active:translate-y-px">
                             Sign in
                             <svg class="h-4 w-4 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round" /></svg>

@@ -12,10 +12,12 @@ use App\Models\Contractor;
 use App\Models\ServiceContract;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
+use App\Support\DeficiencyCatalog;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -226,6 +228,85 @@ class AdditionalMemoDeficiencyTest extends TestCase
             ->assertSee('x-model="negativePoints"', false);
     }
 
+    #[DataProvider('reviewServiceTypes')]
+    public function test_all_review_headings_match_creation_labels(WorkflowStepType $stage, SdmType $serviceType): void
+    {
+        [$memo, $reviewer] = $this->reviewMemo($stage, $serviceType);
+        $memo->deficiencies()->delete();
+        $assessment = $memo->assessments()->create([
+            'version' => 1, 'round' => 1, 'source_stage' => $stage->value,
+            'proposed_by' => $reviewer->id, 'proposed_total' => 0,
+        ]);
+        foreach ($memo->serviceContract->penaltyClauses as $clause) {
+            $assessment->items()->create([
+                'contract_penalty_clause_id' => $clause->id, 'clause_serial_number' => $clause->serial_number,
+                'clause_description' => $clause->description, 'calculation_type' => $clause->calculation_type,
+                'proposed_amount' => 0,
+            ]);
+        }
+
+        foreach (DeficiencyCatalog::for($serviceType, includeLegacyTomDeficiency: true) as $option) {
+            $memo->deficiencies()->create(['type' => $option['value']]);
+            $response = $this->actingAs($reviewer)->get(route('sdm-memos.show', $memo))->assertOk();
+
+            $response->assertSee('<strong>'.e($option['label']).'</strong>', false);
+            if ($option['serial_number'] !== null) {
+                $response->assertSee('>'.$option['serial_number'].'. '.e($option['label']).'</strong>', false);
+                $this->assertMatchesRegularExpression('/<td class="py-2 pr-4">'.preg_quote(e($option['label']), '/').'\s*<\/td>/', $response->getContent());
+            }
+
+            $memo->deficiencies()->delete();
+        }
+    }
+
+    #[TestWith([WorkflowStepType::LineReview])]
+    #[TestWith([WorkflowStepType::CmcAssessment])]
+    public function test_added_late_reporting_keeps_its_label_in_saved_reviews(WorkflowStepType $stage): void
+    {
+        [$memo, $reviewer] = $this->reviewMemo($stage);
+        $clause = $memo->serviceContract->penaltyClauses()->where('serial_number', 4)->sole();
+
+        $this->actingAs($reviewer)->post(route('sdm-memos.workflow.store', $memo), [
+            ...$this->proposal($clause->id, 100),
+            'additional_deficiencies' => ['late_reporting' => [
+                'type' => 'late_reporting', 'booked_shift_from' => '09:00',
+                'booked_shift_to' => '17:00', 'actual_reporting_time' => '09:20',
+            ]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('memo_deficiencies', ['memo_id' => $memo->id, 'type' => 'late_reporting']);
+        $this->assertDatabaseMissing('memo_deficiencies', ['memo_id' => $memo->id, 'type' => 'leaving_duty']);
+        $response = $this->get(route('sdm-memos.show', $memo))->assertOk();
+        $this->assertMatchesRegularExpression('/<td class="py-2 pr-4">Late reporting\s*<\/td>/', $response->getContent());
+        $this->assertSame($clause->description, $memo->assessments()->sole()->items()->sole()->clause_description);
+
+        foreach ([WorkflowStepType::AmCmcToScrutiny, WorkflowStepType::CmcAssignment, WorkflowStepType::CmcVerification,
+            WorkflowStepType::AmCmcToDgm, WorkflowStepType::DgmApproval] as $nextStage) {
+            $nextReviewer = User::factory()->create();
+            $nextReviewer->assignRole($nextStage->role()->value);
+            $memo->fresh()->currentWorkflowStep->update([
+                'stage' => $nextStage, 'role' => $nextStage->role()->value,
+                'assigned_to' => $nextReviewer->id, 'assigned_name' => $nextReviewer->name,
+            ]);
+
+            $response = $this->actingAs($nextReviewer)->get(route('sdm-memos.show', $memo))->assertOk();
+
+            $this->assertMatchesRegularExpression('/<td class="py-2 pr-4">Late reporting\s*<\/td>/', $response->getContent());
+        }
+    }
+
+    public static function reviewServiceTypes(): array
+    {
+        $cases = [];
+        foreach ([WorkflowStepType::LineReview, WorkflowStepType::CmcAssessment] as $stage) {
+            foreach ([SdmType::Cfs, SdmType::Ticketing, SdmType::WandW, SdmType::Marshal] as $serviceType) {
+                $cases[$stage->value.' '.$serviceType->value] = [$stage, $serviceType];
+            }
+        }
+
+        return $cases;
+    }
+
     public function test_a_newer_line_review_carries_added_points_into_the_next_cmc_assessment(): void
     {
         [$memo, $reviewer, $clause] = $this->reviewMemo(WorkflowStepType::LineReview);
@@ -269,7 +350,7 @@ class AdditionalMemoDeficiencyTest extends TestCase
             'proposed_total' => $amount, 'negative_points' => 0, 'staff_action' => 'warning'];
     }
 
-    private function reviewMemo(WorkflowStepType $stage = WorkflowStepType::CmcAssessment): array
+    private function reviewMemo(WorkflowStepType $stage = WorkflowStepType::CmcAssessment, SdmType $serviceType = SdmType::Ticketing): array
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $reviewer = User::factory()->create();
@@ -277,13 +358,14 @@ class AdditionalMemoDeficiencyTest extends TestCase
         $contractor = Contractor::factory()->create();
         $contract = ServiceContract::query()->create([
             'contract_group' => (string) str()->ulid(), 'version' => 1, 'contractor_id' => $contractor->id,
-            'service_type' => SdmType::Ticketing, 'contract_number' => 'ADDITIONAL-1', 'title' => 'Ticketing contract',
+            'service_type' => $serviceType, 'contract_number' => 'ADDITIONAL-1', 'title' => 'Review contract',
             'effective_from' => '2026-01-01', 'effective_to' => '2026-12-31', 'status' => 'published',
         ]);
         $contract->seedPenaltyClauses();
         $memo = ServiceDeficiencyMemo::factory()->create([
             'created_by' => User::factory()->create()->id, 'contractor_id' => $contractor->id,
             'service_contract_id' => $contract->id, 'employee_number' => 'ADDITIONAL-EMP',
+            'service_type' => $serviceType,
             'status' => MemoStatus::UnderReview, 'incident_date' => '2026-12-01',
         ]);
         $memo->deficiencies()->create(['type' => DeficiencyType::DressCode]);

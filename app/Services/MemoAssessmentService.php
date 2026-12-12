@@ -33,7 +33,7 @@ final class MemoAssessmentService
     {
         $recorded = $memo->deficiencies->pluck('type')->map->value->all();
 
-        return collect(DeficiencyCatalog::for($memo->service_type))
+        return collect(DeficiencyCatalog::for($memo->service_type, $memo->hasLegacyTomDeficiency()))
             ->map(fn (array $option): array => [
                 ...$option,
                 'recorded' => in_array($option['value'], $recorded, true),
@@ -41,6 +41,16 @@ final class MemoAssessmentService
                 'points' => NegativePointCatalog::for(DeficiencyType::from($option['value'])),
             ])->filter(fn (array $option): bool => $option['serial_number'] === null || $option['clause_id'] !== null)
             ->values()->all();
+    }
+
+    /** @return array<int, string> */
+    public function recordedClauseLabels(ServiceDeficiencyMemo $memo): array
+    {
+        return collect($this->additionalDeficiencyOptions($memo))
+            ->filter(fn (array $option): bool => $option['recorded'] && $option['clause_id'] !== null)
+            ->groupBy('clause_id')
+            ->map(fn (Collection $options): string => $options->pluck('label')->join('; '))
+            ->all();
     }
 
     public function clauseInputOptions(ServiceDeficiencyMemo $memo): array

@@ -221,6 +221,55 @@ test('shared clauses remain selected until the last added deficiency is removed'
     assert.equal(form.proposedTotal, 600);
 });
 
+test('assessment headings keep the selected deficiency labels when a clause is shared', () => {
+    const { form } = assessment();
+    form.deficiencyOptions = [
+        { value: 'late_reporting', label: 'Late reporting', clause_id: 12 },
+        { value: 'leaving_duty', label: 'Leaving duty before scheduled time or leaving without informing the on-duty SM/SC', clause_id: 12 },
+    ];
+
+    form.addDeficiency('late_reporting');
+
+    assert.equal(form.clauseLabel('12', 'Combined contractual clause'), 'Late reporting');
+
+    form.addDeficiency('leaving_duty');
+
+    assert.equal(form.clauseLabel('12', 'Combined contractual clause'), 'Late reporting; Leaving duty before scheduled time or leaving without informing the on-duty SM/SC');
+
+    form.removeDeficiency('late_reporting');
+
+    assert.equal(form.clauseLabel('12', 'Combined contractual clause'), 'Leaving duty before scheduled time or leaving without informing the on-duty SM/SC');
+});
+
+test('assessment headings retain recorded labels and fall back for clauses without a deficiency', () => {
+    const { form } = assessment();
+    form.deficiencyOptions = [
+        { value: 'personal_cash_at_tom', label: 'Working at TOM with personal cash', clause_id: 11, recorded: true },
+        { value: 'indulgence_in_malpractices', label: 'Indulgence in malpractices', clause_id: 11 },
+    ];
+
+    assert.equal(form.clauseLabel('11', 'Combined contractual clause'), 'Working at TOM with personal cash');
+    assert.equal(form.clauseLabel('99', 'Custom contractual clause'), 'Custom contractual clause');
+
+    form.addDeficiency('indulgence_in_malpractices');
+
+    assert.equal(form.clauseLabel('11', 'Combined contractual clause'), 'Working at TOM with personal cash; Indulgence in malpractices');
+});
+
+test('the review card heading updates to the chosen deficiency label', () => {
+    const { form } = assessment();
+    form.deficiencyOptions = [{ value: 'late_reporting', label: 'Late reporting', clause_id: 12 }];
+    const source = readFileSync(new URL('../../resources/views/sdm-memos/partials/assessment-clauses.blade.php', import.meta.url), 'utf8');
+    const expression = source.match(/<strong x-text="([^"]+)"/)[1]
+        .replaceAll('{{ $clause->serial_number }}', '4')
+        .replaceAll('{{ $clause->id }}', '12')
+        .replace('@js($clause->description)', JSON.stringify('Combined contractual clause'));
+
+    form.addDeficiency('late_reporting');
+
+    assert.equal(runInNewContext(`with (form) { ${expression} }`, { form }), '4. Late reporting');
+});
+
 test('worker-day and loss-cost inputs recalculate their selected contractual penalties', () => {
     const { form } = assessment({ selected: ['11', '12'], total: '' });
     form.clauses = {

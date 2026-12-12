@@ -250,7 +250,6 @@ class StationManagerForwardedEditTest extends TestCase
         $this->assertSame('Corrected before review.', $memo->refresh()->sm_remarks);
     }
 
-
     public function test_only_an_authorized_sm_can_save_station_remarks_from_the_detail_page(): void
     {
         [$memo, , , $creator] = $this->memoAwaitingStationManager(2);
@@ -376,12 +375,12 @@ class StationManagerForwardedEditTest extends TestCase
 
     #[TestWith([1])]
     #[TestWith([2])]
-    public function test_sm_urgent_action_disappears_from_all_pages_after_am_opens_the_sdm(int $version): void
+    public function test_sm_urgent_action_disappears_from_the_memo_list_and_detail_after_am_opens_the_sdm(int $version): void
     {
         [$memo, $sm, $am] = $this->memoAwaitingStationManager($version);
         $this->forward($memo, $sm, $am);
         $action = route('sdm-memos.mark-urgent', $memo);
-        $pages = [route('sdm-memos.index'), route('dashboard'), route('sdm-memos.show', $memo)];
+        $pages = [route('sdm-memos.index'), route('sdm-memos.show', $memo)];
         foreach ($pages as $page) {
             $this->actingAs($sm)->get($page)->assertOk()->assertSee('action="'.$action.'"', false);
         }

@@ -337,6 +337,7 @@ class ServiceDeficiencyMemoController extends Controller
             'stationManagerConfirmationPreview' => $stationManagerConfirmationPreview,
             'staffAssessmentTotals' => $employeeHistory->staffAssessmentTotals($sdmMemo, $request->user()),
             'assessmentDeficiencyOptions' => $this->assessments->additionalDeficiencyOptions($sdmMemo),
+            'assessmentClauseLabels' => $this->assessments->recordedClauseLabels($sdmMemo),
             'assessmentClauseOptions' => $this->assessments->clauseInputOptions($sdmMemo),
             'assessmentNegativePoints' => $this->assessments->negativePointsPrefill($sdmMemo),
             'showStaffRecallWarning' => $this->memos->showStaffRecallWarning($sdmMemo, $request->user()),

@@ -5,7 +5,9 @@ namespace App\Http\Requests\Auth;
 use App\Enums\UserRole;
 use App\Models\Station;
 use App\Models\User;
+use App\Rules\ValidCaptcha;
 use App\Services\AuthenticationService;
+use App\Services\LoginCaptchaService;
 use App\Services\UserSessionService;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -14,6 +16,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Validator;
 
 class LoginRequest extends FormRequest
 {
@@ -30,13 +33,34 @@ class LoginRequest extends FormRequest
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
-    public function rules(): array
+    public function rules(LoginCaptchaService $captcha): array
     {
-        return [
+        $rules = [
             'username' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
             'station_id' => ['nullable', 'integer', Rule::exists(Station::class, 'id')->where('is_active', true)],
         ];
+
+        if (config('captcha.enabled')) {
+            $rules['captcha'] = [new ValidCaptcha($captcha)];
+        }
+
+        return $rules;
+    }
+
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->has('username')) {
+                return;
+            }
+
+            $this->ensureIsNotRateLimited();
+
+            if ($validator->errors()->has('captcha')) {
+                RateLimiter::hit($this->throttleKey());
+            }
+        }];
     }
 
     /**

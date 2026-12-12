@@ -48,6 +48,14 @@ export function createMemoAssessment(selectedClauses = []) {
                 && (!option.recorded || (option.clause_id && !this.selectedClauses.includes(String(option.clause_id)))));
         },
 
+        clauseLabel(id, fallback) {
+            return this.deficiencyOptions
+                .filter((option) => option.clause_id != null && String(option.clause_id) === String(id)
+                    && (option.recorded || this.additionalDeficiencies[option.value]))
+                .map((option) => option.label)
+                .join('; ') || fallback;
+        },
+
         addDeficiency(type) {
             const option = this.deficiencyOptions.find((item) => item.value === type);
             if (!option || this.additionalDeficiencies[type]) return;

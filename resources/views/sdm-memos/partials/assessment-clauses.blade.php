@@ -17,7 +17,7 @@
         <label class="flex items-start gap-3">
             <input type="checkbox" value="{{ $clause->id }}" x-model="selectedClauses" class="mt-1 rounded border-gray-300 text-emerald-700">
             <span>
-                <strong>{{ $clause->serial_number }}. {{ $clause->description }}</strong>
+                <strong x-text="'{{ $clause->serial_number }}. ' + clauseLabel('{{ $clause->id }}', @js($clause->description))">{{ $clause->serial_number }}. {{ $assessmentClauseLabels[$clause->id] ?? $clause->description }}</strong>
                 <span class="mt-1 block text-xs text-gray-500">
                     @if($isMaximumClause && $maximum !== null)
                         Up to {{ number_format($maximum) }}
