@@ -255,17 +255,14 @@ final class MemoWorkflowService
             throw ValidationException::withMessages(['remarks' => 'The remarks field is required.']);
         }
 
-        $toStaff = $memo->latestCompletedCmcStaffStep !== null;
-        $recipient = $this->memos->findCmcRevertRecipient($memo, $toStaff);
+        $recipient = $this->memos->findVerifyingCmcStaff($memo);
         if ($recipient === null) {
-            throw ValidationException::withMessages(['action' => $toStaff
-                ? 'The CMC Staff who handled this SDM must be enabled before it can be reverted.'
-                : 'The AM/AM/Manager CMC who forwarded this SDM must be enabled before it can be reverted.']);
+            throw ValidationException::withMessages(['action' => 'The CMC Staff who verified this SDM must be enabled before it can be reverted.']);
         }
 
         $step = $memo->currentWorkflowStep;
         $before = ['status' => $memo->status->value, 'cmc_staff_id' => $memo->cmc_staff_id];
-        $destination = $toStaff ? WorkflowStepType::CmcAssessment : WorkflowStepType::AmCmcToScrutiny;
+        $destination = WorkflowStepType::CmcAssessment;
         $this->memos->returnFromCmc($memo, $actor, $recipient, $destination, $remarks);
         $this->audit->record($memo, $actor, 'memo.workflow.return', $before, [
             'step_id' => $step->id, 'stage' => $step->stage->value, 'round' => $step->round,

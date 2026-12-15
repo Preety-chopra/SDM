@@ -1263,13 +1263,17 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->assertDatabaseCount('service_deficiency_memos', 0);
     }
 
-    public function test_submission_generates_a_unique_monthly_sdm_serial_number(): void
+    #[TestWith(['1', '5', 'L-1/RHE/CFA/2026/09/01', 'L-5/APMN/TVS/2026/09/02'])]
+    #[TestWith(['1E', '6N', 'L-1E/RHE/CFA/2026/09/01', 'L-6N/APMN/TVS/2026/09/02'])]
+    #[TestWith(['L-1E', 'L-5', 'L-1E/RHE/CFA/2026/09/01', 'L-5/APMN/TVS/2026/09/02'])]
+    #[TestWith(['RED', 'AEL', 'RED/RHE/CFA/2026/09/01', 'AEL/APMN/TVS/2026/09/02'])]
+    public function test_submission_generates_a_unique_monthly_sdm_serial_number(string $firstCode, string $secondCode, string $firstSerial, string $secondSerial): void
     {
-        Carbon::setTestNow('2026-09-25 10:30:00');
+        $this->travelTo('2026-09-25 10:30:00');
 
-        [$firstUser, $firstLine, $firstStation] = $this->stationUserWithLine('L-1E');
+        [$firstUser, $firstLine, $firstStation] = $this->stationUserWithLine($firstCode);
         $firstStation->update(['code' => 'RHE']);
-        [$secondUser, $secondLine, $secondStation] = $this->stationUserWithLine('L-5');
+        [$secondUser, $secondLine, $secondStation] = $this->stationUserWithLine($secondCode);
         $secondStation->update(['code' => 'APMN']);
         $contractor = Contractor::query()->create(['name' => 'Metro Services', 'is_active' => true]);
 
@@ -1280,7 +1284,7 @@ class ServiceDeficiencyMemoTest extends TestCase
             'incident_time' => '09:00',
             'staff_name' => 'First Staff Member',
             'employee_number' => 'EMP-101',
-            'station_manager_employee_number' => 'L-1E-SM-1',
+            'station_manager_employee_number' => $firstCode.'-SM-1',
             'outsourced_staff_acknowledged' => '1',
             'deficiencies' => [DeficiencyType::Other->value],
             'deficiency_remarks' => [DeficiencyType::Other->value => 'First deficiency.'],
@@ -1293,18 +1297,20 @@ class ServiceDeficiencyMemoTest extends TestCase
             'incident_time' => '09:15',
             'staff_name' => 'Second Staff Member',
             'employee_number' => 'EMP-102',
-            'station_manager_employee_number' => 'L-5-SM-1',
+            'station_manager_employee_number' => $secondCode.'-SM-1',
             'outsourced_staff_acknowledged' => '1',
             'deficiencies' => [DeficiencyType::Other->value],
             'deficiency_remarks' => [DeficiencyType::Other->value => 'Second deficiency.'],
         ])->assertRedirect(route('sdm-memos.index'));
 
-        $this->assertSame('L-1E', $firstLine->code);
-        $this->assertSame('L-5', $secondLine->code);
-        $this->assertSame([
-            'L-1E/RHE/CFA/2026/09/01',
-            'L-5/APMN/TVS/2026/09/02',
-        ], ServiceDeficiencyMemo::query()->orderBy('id')->pluck('serial_number')->all());
+        $this->assertSame($firstCode, $firstLine->fresh()->code);
+        $this->assertSame($secondCode, $secondLine->fresh()->code);
+        $this->assertSame([$firstSerial, $secondSerial], ServiceDeficiencyMemo::query()->orderBy('id')->pluck('serial_number')->all());
+        $this->assertSame([$firstSerial, $secondSerial], AuditLog::query()->where('event', 'memo.submitted')->orderBy('id')->get()->pluck('after_values.serial_number')->all());
+
+        $memo = ServiceDeficiencyMemo::query()->whereBelongsTo($firstUser, 'creator')->sole();
+        $this->actingAs($firstUser)->get(route('sdm-memos.index'))->assertOk()->assertSee($firstSerial);
+        $this->get(route('sdm-memos.show', $memo))->assertOk()->assertSeeInOrder(['SDM Serial Number:', $firstSerial]);
     }
 
     public function test_memo_details_display_the_line_code_and_name_separated_by_a_comma(): void

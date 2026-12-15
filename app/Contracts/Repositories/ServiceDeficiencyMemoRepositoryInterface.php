@@ -111,7 +111,7 @@ interface ServiceDeficiencyMemoRepositoryInterface
 
     public function returnToCmcTeamLead(ServiceDeficiencyMemo $memo, User $actor, User $cmcTeamLead, string $remarks): void;
 
-    public function findCmcRevertRecipient(ServiceDeficiencyMemo $memo, bool $toStaff): ?User;
+    public function findVerifyingCmcStaff(ServiceDeficiencyMemo $memo): ?User;
 
     public function returnFromCmc(ServiceDeficiencyMemo $memo, User $actor, User $recipient, WorkflowStepType $destination, string $remarks): void;
 

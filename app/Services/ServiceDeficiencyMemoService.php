@@ -21,6 +21,7 @@ use App\Models\ServiceContract;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\LineCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
@@ -434,7 +435,7 @@ final class ServiceDeficiencyMemoService
         $sequence = $this->memos->nextSerialSequence($period);
 
         return implode('/', [
-            $lineCode,
+            LineCode::display($lineCode),
             $stationCode,
             $serviceType->code(),
             $issuedAt->format('Y/m'),

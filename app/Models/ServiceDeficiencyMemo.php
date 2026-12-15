@@ -63,7 +63,7 @@ class ServiceDeficiencyMemo extends Model
             ->ofMany(['sequence' => 'max'], fn (Builder $query) => $query
                 ->where('stage', WorkflowStepType::CmcAssessment->value)
                 ->where('role', UserRole::CmcStaff->value)
-                ->whereIn('decision', ['forwarded', 'returned'])
+                ->where('decision', 'forwarded')
                 ->whereNotNull('assigned_to'));
     }
 

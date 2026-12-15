@@ -70,6 +70,12 @@
                         \App\Enums\AmCmcMemoCategory::ProcessedByCmc->value => 'SDMs Processed By CMC',
                         \App\Enums\AmCmcMemoCategory::ApprovedByDgmCmc->value => 'SDMs Approved By DGM/CMC',
                     ],
+                    Auth::user()->hasRole(\App\Enums\UserRole::CmcTeamLead) => [
+                        \App\Enums\CmcTeamLeadMemoCategory::PendingStaffAssignment->value => \App\Enums\CmcTeamLeadMemoCategory::PendingStaffAssignment->label(),
+                        \App\Enums\CmcTeamLeadMemoCategory::AssignedToStaff->value => \App\Enums\CmcTeamLeadMemoCategory::AssignedToStaff->label(),
+                        \App\Enums\CmcTeamLeadMemoCategory::ProcessedByStaff->value => \App\Enums\CmcTeamLeadMemoCategory::ProcessedByStaff->label(),
+                        \App\Enums\AmCmcMemoCategory::ApprovedByDgmCmc->value => \App\Enums\AmCmcMemoCategory::ApprovedByDgmCmc->label(),
+                    ],
                     Auth::user()->hasRole(\App\Enums\UserRole::CmcStaff) => [
                         '' => 'All SDMs',
                         'pending' => 'Pending SDMs',
@@ -77,13 +83,20 @@
                     ],
                     default => [],
                 };
+                $currentSdmCategory = request()->query('category') ?? '';
+                if (Auth::user()->hasRole(\App\Enums\UserRole::CmcTeamLead)
+                    && ! Auth::user()->hasRole(\App\Enums\UserRole::ManagerOperations)
+                    && $currentSdmCategory === \App\Enums\AmCmcMemoCategory::ReceivedFromLines->value
+                    && request()->query('received_tab') === \App\Enums\AmCmcReceivedSdmTab::Pending->value) {
+                    $currentSdmCategory = \App\Enums\CmcTeamLeadMemoCategory::PendingStaffAssignment->value;
+                }
             @endphp
             @if ($sdmSubmenus)
                 <ul x-show="! collapsed || mobileOpen" class="flex flex-col gap-1 border-l border-gray-200 pl-5 dark:border-gray-700" aria-label="SDM submenus">
                     @foreach ($sdmSubmenus as $memoCategory => $memoLabel)
                         @php
                             $isCurrentMemoCategory = request()->routeIs('sdm-memos.index')
-                                && ((request()->query('category') ?? '') === $memoCategory
+                                && ($currentSdmCategory === $memoCategory
                                     || ($memoCategory === 'pending' && in_array(request()->query('category'), ['pending_action', 'urgent_pending_action'], true)));
                         @endphp
                         <li>

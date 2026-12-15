@@ -200,7 +200,7 @@ class MemoTimelineVisibilityTest extends TestCase
 
     #[TestWith([WorkflowStepType::AmCmcToScrutiny, 'forwarded', 'AM/Manager CMC Review'])]
     #[TestWith([WorkflowStepType::AmCmcToDgm, 'forwarded', 'AM/Manager CMC forwarding to DGM/CMC'])]
-    #[TestWith([WorkflowStepType::LineReview, 'returned', 'Assistant Manager/Manager(Line) review'])]
+    #[TestWith([WorkflowStepType::LineReview, 'returned', 'AM/Manager (Line) review'])]
     public function test_remarks_preserve_other_workflow_labels(WorkflowStepType $stage, string $decision, string $label): void
     {
         [$memo] = $this->pendingMemo(2);

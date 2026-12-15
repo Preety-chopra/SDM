@@ -636,9 +636,16 @@ class LineManagerMemoRevertTest extends TestCase
             $this->assertDatabaseHas('audit_logs', ['auditable_id' => $memo->id,
                 'event' => 'memo.assessment.created', 'actor_id' => $reviewer->id]);
             $this->actingAs($memo->fresh()->currentWorkflowStep->assignee)
-                ->post($url, ['action' => 'return', 'remarks' => 'Recheck the proposal.'])
+                ->post($url, [
+                    'action' => $role === UserRole::CmcTeamLead ? 'return_to_line' : 'return',
+                    'remarks' => 'Recheck the proposal.',
+                ])
                 ->assertRedirect()->assertSessionHasNoErrors();
             if ($role === UserRole::CmcTeamLead) {
+                $this->assertSame(WorkflowStepType::LineReview, $memo->fresh()->currentWorkflowStep->stage);
+                $this->actingAs($am)->post($url, ['action' => 'forward', 'items' => [
+                    ['contract_penalty_clause_id' => $clauses[$serial]->id, 'proposed_amount' => 125, 'justification' => 'Rechecked selection.'],
+                ]])->assertRedirect()->assertSessionHasNoErrors();
                 $this->assertSame(WorkflowStepType::AmCmcToScrutiny, $memo->fresh()->currentWorkflowStep->stage);
                 $this->actingAs($memo->fresh()->currentWorkflowStep->assignee)
                     ->post($url, ['action' => 'forward'])->assertRedirect()->assertSessionHasNoErrors();
@@ -656,7 +663,7 @@ class LineManagerMemoRevertTest extends TestCase
             $this->assertSame('125', $xpath->evaluate('string(//input[@name="proposed_total"]/@value)'));
             $this->assertSame('Rechecked selection.', $xpath->evaluate('string(//textarea[@name="items['.($serial - 1).'][justification]"])'));
         }
-        $this->assertSame(3, $memo->assessments()->count());
+        $this->assertSame($role === UserRole::CmcTeamLead ? 5 : 3, $memo->assessments()->count());
         $this->assertSame([$clauses[1]->id], $memo->assessments()->first()->items->pluck('contract_penalty_clause_id')->all());
     }
 

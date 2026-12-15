@@ -1031,17 +1031,12 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         ]);
     }
 
-    public function findCmcRevertRecipient(ServiceDeficiencyMemo $memo, bool $toStaff): ?User
+    public function findVerifyingCmcStaff(ServiceDeficiencyMemo $memo): ?User
     {
-        $prior = $toStaff
-            ? $memo->latestCompletedCmcStaffStep
-            : $memo->workflowSteps()->where('stage', WorkflowStepType::AmCmcToScrutiny->value)
-                ->where('decision', 'forwarded')->reorder('sequence', 'desc')->first();
-        $recipientId = $toStaff
-            ? ($memo->cmc_staff_id ?? $prior?->acted_by ?? $prior?->assigned_to)
-            : ($prior?->acted_by ?? $prior?->assigned_to);
+        $prior = $memo->latestCompletedCmcStaffStep;
+        $recipientId = $prior?->acted_by ?? $prior?->assigned_to;
 
-        return User::query()->role($toStaff ? UserRole::CmcStaff->value : UserRole::ManagerOperations->value)
+        return User::query()->role(UserRole::CmcStaff->value)
             ->whereKey($recipientId)->where('is_enabled', true)->first();
     }
 

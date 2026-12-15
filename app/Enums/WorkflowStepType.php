@@ -18,8 +18,8 @@ enum WorkflowStepType: string
     public function label(): string
     {
         return match ($this) {
-            self::StationManager => 'Station Manager(Line) review',
-            self::LineReview => 'Assistant Manager/Manager(Line) review',
+            self::StationManager => 'Station Manager (Line) review',
+            self::LineReview => 'AM/Manager (Line) review',
             self::AmCmcToScrutiny => 'AM/Manager CMC Review',
             self::CmcAssignment => 'SM CMC Review',
             self::CmcAssessment => 'CMC Staff scrutiny and assessment',

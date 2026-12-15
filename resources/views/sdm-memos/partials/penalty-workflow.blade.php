@@ -1,7 +1,7 @@
 @php
     $currentStep = $memo->currentWorkflowStep;
     $cmcRevertLabel = auth()->user()->can('returnFromCmc', $memo)
-        ? ($memo->latestCompletedCmcStaffStep ? 'Revert to CMC Staff' : 'Revert to AM/AM/Manager CMC')
+        ? 'Revert to CMC Staff'
         : null;
     $assignmentStage = $currentStep?->stage === \App\Enums\WorkflowStepType::CmcAssignment;
     $lineReviewStage = $currentStep?->stage === \App\Enums\WorkflowStepType::LineReview;
@@ -447,9 +447,6 @@
                             Reassign staff
                         </button>
                     @endcan --}}
-                    @unless($cmcRevertLabel)
-                        <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Revert for rechecking</button>
-                    @endunless
                     <button name="action" value="forward" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to AM/Manager CMC</button>
                 @elseif($amCmcToDgmStage)
                     <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Revert to SM/CMC for rechecking</button>

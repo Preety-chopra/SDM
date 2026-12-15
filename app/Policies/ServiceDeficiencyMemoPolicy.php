@@ -115,6 +115,10 @@ class ServiceDeficiencyMemoPolicy
 
     public function returnToLineManager(User $user, ServiceDeficiencyMemo $memo): bool
     {
+        if ($this->isPendingWithCmcTeamLead($memo, $user)) {
+            return ! $memo->isAftInspection();
+        }
+
         if (! $user->hasRole(UserRole::ManagerOperations->value) || ! $this->act($user, $memo)) {
             return false;
         }
@@ -126,6 +130,12 @@ class ServiceDeficiencyMemoPolicy
     }
 
     public function returnFromCmc(User $user, ServiceDeficiencyMemo $memo): bool
+    {
+        return $this->isPendingWithCmcTeamLead($memo, $user)
+            && $memo->latestCompletedCmcStaffStep !== null;
+    }
+
+    private function isPendingWithCmcTeamLead(ServiceDeficiencyMemo $memo, User $user): bool
     {
         return $memo->workflow_version >= 2
             && $user->hasRole(UserRole::CmcTeamLead->value)

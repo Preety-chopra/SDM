@@ -72,9 +72,10 @@ class StoreMemoWorkflowActionRequest extends FormRequest
     {
         $action = $this->string('action')->toString();
         $stage = $memo->currentWorkflowStep?->stage;
-        if ($action === 'return' && $this->user()->can('returnFromCmc', $memo)) {
+        if (($action === 'return' && $this->user()->can('returnFromCmc', $memo))
+            || ($action === 'return_to_line' && $this->user()->can('returnToLineManager', $memo))) {
             return [
-                'action' => ['required', Rule::in(['return'])],
+                'action' => ['required', Rule::in(['return', 'return_to_line'])],
                 'remarks' => ['required', 'string', 'max:5000'],
             ];
         }
