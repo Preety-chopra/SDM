@@ -125,7 +125,7 @@
                                             'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold',
                                             'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200' => $isPending,
                                             'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' => ! $isPending,
-                                        ])>{{ $memo->stationControllerStatusLabel() }}</span>
+                                        ])>{{ $memo->revertedStageLabel(auth()->user()) ?? $memo->stationControllerStatusLabel() }}</span>
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->updated_at?->format('d-m-Y H:i') ?? '—' }}</td>
                                 </tr>

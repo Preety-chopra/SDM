@@ -281,6 +281,11 @@ final class MemoAssessmentService
             : $calculatedTotal;
         $cappedTotal = $prepared->where('cap_applicable', true)->sum('proposed_amount');
         $capPercentage = $monthlyBill && $monthlyBill > 0 ? round(($cappedTotal / $monthlyBill) * 100, 3) : null;
+        $staffAction = $data['staff_action'] ?? null;
+        if ($stage === WorkflowStepType::CmcAssessment && $staffAction === 'final_warning') {
+            $level = min(3, $this->history->priorTotalsForMemo($memo->id)['final_warning_level'] + 1);
+            $staffAction = 'final_warning_'.$level;
+        }
 
         $assessment = $memo->assessments()->create([
             'round' => $round,
@@ -288,9 +293,7 @@ final class MemoAssessmentService
             'source_stage' => $stage->value,
             'proposed_by' => $actor->id,
             'negative_points' => $data['negative_points'] ?? null,
-            'staff_action' => $stage === WorkflowStepType::CmcAssessment
-                ? $this->proposedStaffAction($memo)->value
-                : ($data['staff_action'] ?? null),
+            'staff_action' => $staffAction,
             'bill_month' => isset($data['bill_month']) ? Carbon::createFromFormat('Y-m', $data['bill_month'])->startOfMonth() : null,
             'monthly_bill_value' => $monthlyBill,
             'proposed_total' => $total,

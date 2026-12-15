@@ -395,7 +395,7 @@
                         @forelse($memos as $memo)
                             @php
                                 $highlightedProposal = \App\Support\CmcSdmTableRow::highlightedProposal($memo);
-                                $statusLabel = match (true) {
+                                $statusLabel = $memo->revertedStageLabel(auth()->user()) ?? match (true) {
                                     $lineManagerStatusView => $memo->lineManagerStatusLabel(),
                                     $stationManagerStatusView => $memo->stationManagerListStatusLabel(),
                                     default => $memo->cancellationLabel()

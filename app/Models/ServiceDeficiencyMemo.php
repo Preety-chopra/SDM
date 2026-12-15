@@ -290,25 +290,86 @@ class ServiceDeficiencyMemo extends Model
             || str_starts_with($remarks, self::STATION_MANAGER_CANCELLATION_REQUEST_REMARK."\n\n");
     }
 
+    public function currentWorkflowStageLabel(): ?string
+    {
+        return $this->revertedStageLabel()
+            ?? ($this->workflow_version >= 2 ? $this->currentWorkflowStep?->stage : $this->current_stage)?->label();
+    }
+
+    public function revertedStageLabel(?User $viewer = null): ?string
+    {
+        if ($this->activeWorkflowReversion() === null) {
+            return null;
+        }
+
+        $stage = $this->workflow_version >= 2 ? $this->currentWorkflowStep?->stage : match ($this->current_stage) {
+            WorkflowStage::StationManager => WorkflowStepType::StationManager,
+            WorkflowStage::LineManager => WorkflowStepType::LineReview,
+            default => null,
+        };
+
+        if ($viewer?->isStationController() && $stage !== WorkflowStepType::StationManager) {
+            return null;
+        }
+        if ($viewer?->hasAnyRole([UserRole::StationManager->value, UserRole::AssistantManager->value])
+            && ! in_array($stage, [WorkflowStepType::StationManager, WorkflowStepType::LineReview], true)) {
+            return null;
+        }
+
+        return $stage?->revertedLabel();
+    }
+
+    public function revertedBy(?User $viewer = null): ?string
+    {
+        $return = $this->visibleWorkflowReversion($viewer);
+        if ($return === null) {
+            return null;
+        }
+
+        return $return instanceof MemoWorkflowStep
+            ? ($return->actor_name ?? 'Unknown user')
+            : ($return->actor?->name ?? 'Unknown user');
+    }
+
     public function revertRemarks(?User $viewer = null): ?string
     {
+        $return = $this->visibleWorkflowReversion($viewer);
+
+        return $return instanceof MemoWorkflowStep ? $return->remarks : ($return?->after_values['remarks'] ?? null);
+    }
+
+    private function visibleWorkflowReversion(?User $viewer): MemoWorkflowStep|AuditLog|null
+    {
+        $return = $this->activeWorkflowReversion();
+        if ($viewer?->hasRole(UserRole::AssistantManager->value)) {
+            $visible = $return instanceof MemoWorkflowStep
+                ? in_array($return->stage, [WorkflowStepType::StationManager, WorkflowStepType::LineReview], true)
+                : ($return?->after_values['stage'] ?? null) === WorkflowStage::LineManager->value;
+
+            return $visible ? $return : null;
+        }
+
+        return $return;
+    }
+
+    private function activeWorkflowReversion(): MemoWorkflowStep|AuditLog|null
+    {
         if ($this->workflow_version >= 2) {
-            $returned = $this->latestRevertedWorkflowStep;
-            if ($viewer?->hasRole(UserRole::AssistantManager->value)
-                && ! in_array($returned?->stage, [WorkflowStepType::StationManager, WorkflowStepType::LineReview], true)) {
+            if ($this->currentWorkflowStep?->decision !== 'pending'
+                || in_array($this->status, [MemoStatus::Draft, MemoStatus::Closed, MemoStatus::Cancelled], true)) {
                 return null;
             }
+            $returned = $this->latestRevertedWorkflowStep;
 
             return $returned !== null && ($this->latestWorkflowHandoffStep?->sequence ?? 0) < $returned->sequence
-                ? $returned->remarks
+                ? $returned
                 : null;
         }
 
-        $return = $this->latestLineReturnAudit;
-        if ($viewer?->hasRole(UserRole::AssistantManager->value)
-            && ($return?->after_values['stage'] ?? null) !== WorkflowStage::LineManager->value) {
+        if (! in_array($this->status, [MemoStatus::Submitted, MemoStatus::UnderReview], true)) {
             return null;
         }
+        $return = $this->latestLineReturnAudit;
         $returnedStage = match ($return?->after_values['stage'] ?? null) {
             WorkflowStage::LineManager->value => WorkflowStage::StationManager,
             WorkflowStage::OperationsManager->value => WorkflowStage::LineManager,
@@ -316,7 +377,7 @@ class ServiceDeficiencyMemo extends Model
         };
 
         return $returnedStage !== null && $this->current_stage === $returnedStage
-            ? ($return->after_values['remarks'] ?? null)
+            ? $return
             : null;
     }
 

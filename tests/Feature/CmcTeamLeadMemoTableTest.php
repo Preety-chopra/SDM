@@ -515,7 +515,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
             ->assertOk()
             ->assertSee($memo->serial_number)
             ->assertSee('aria-label="Reverted SDM"', false)
-            ->assertSee('Revert remarks:')
+            ->assertSee('Reason for reversion:')
             ->assertSee('Recheck the attendance evidence before reassessment.');
     }
 
@@ -545,7 +545,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
         $assessmentStep = $memo->fresh()->currentWorkflowStep;
 
         $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
-            ->assertOk()->assertSee('Revert to CMC SM')->assertSee('Revert remark (mandatory)');
+            ->assertOk()->assertSee('Revert to SM CMC')->assertSee('Revert remark (mandatory)');
         $this->post($workflowUrl, ['action' => 'return_to_cmc_sm', 'remarks' => $remarks])
             ->assertRedirect($pendingUrl)->assertSessionHas('status', 'SDM reverted to CMC SM.');
         $this->get($pendingUrl)->assertOk()->assertDontSee($memo->serial_number);
@@ -640,7 +640,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
         $workflowUrl = route('sdm-memos.workflow.store', $memo);
         $payload = ['action' => 'return_to_cmc_sm', 'remarks' => 'Please review the evidence.'];
 
-        $this->actingAs($otherStaff)->get(route('sdm-memos.show', $memo))->assertOk()->assertDontSee('Revert to CMC SM');
+        $this->actingAs($otherStaff)->get(route('sdm-memos.show', $memo))->assertOk()->assertDontSee('Revert to SM CMC');
         $this->post($workflowUrl, $payload)->assertForbidden();
         $this->actingAs($cmcSm)->post($workflowUrl, $payload)->assertForbidden();
         $this->actingAs($cmcStaff)->post($workflowUrl, ['action' => 'return_to_cmc_sm', 'remarks' => '   '])

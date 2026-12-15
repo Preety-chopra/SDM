@@ -65,16 +65,16 @@ class LineManagerStatusVisibilityTest extends TestCase
         foreach ([$pending, $reverted, $cancelled, ...$forwarded] as $memo) {
             $label = match ($memo->id) {
                 $pending->id => 'Pending (at current user level)',
-                $reverted->id => 'Reverted to SM',
+                $reverted->id => $version === 2 ? 'Station Manager (Line) – Review (Reverted)' : 'Reverted to SM',
                 $cancelled->id => 'Cancelled After Counselling',
                 default => 'Forwarded to AM/AM/Manager CMC',
             };
             $this->get(route('sdm-memos.show', $memo))->assertOk()
                 ->assertSeeText($label)
-                ->assertDontSeeText('DGM/CMC approval')
+                ->assertDontSeeText('DGM/CMC – Final Approval')
                 ->assertDontSeeText('DGM/O')
                 ->assertDontSeeText('DOWNSTREAM-ONLY-REMARKS')
-                ->assertDontSeeText('CMC Staff scrutiny and assessment');
+                ->assertDontSeeText('CMC Staff – Review and Assessment');
         }
         $this->get(route('sdm-memos.index'))->assertOk()
             ->assertSeeText('Forwarded to AM/AM/Manager CMC')

@@ -8,6 +8,9 @@
                 <path d="M5 12h9a5 5 0 0 1 5 5v1" stroke-linecap="round" />
             </svg>
         </span>
-        <span><span class="font-semibold">Revert remarks:</span> {{ $remarks }}</span>
+        <span>
+            <span class="block"><span class="font-semibold">Reverted by:</span> {{ $memo->revertedBy(auth()->user()) }}</span>
+            <span class="block"><span class="font-semibold">Reason for reversion:</span> {{ $remarks }}</span>
+        </span>
     </p>
 @endif

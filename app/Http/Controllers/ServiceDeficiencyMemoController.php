@@ -322,6 +322,7 @@ class ServiceDeficiencyMemoController extends Controller
             'assessments.proposer:id,name,employee_number',
             'penaltyLetters', 'currentPenaltyLetter', 'objections', 'deduction',
             'cancellationApproval', 'cancellationWorkflowStep', 'handovers',
+            'latestRevertedWorkflowStep', 'latestWorkflowHandoffStep', 'latestLineReturnAudit.actor:id,name',
             ...($sdmMemo->workflow_version < 2 ? ['legacyWorkflowReturns.actor:id,name'] : []),
         ]);
 
@@ -357,9 +358,9 @@ class ServiceDeficiencyMemoController extends Controller
             'deficiencyLabels' => $deficiencyLabels,
             'timelineSteps' => $timelineSteps,
             'isLineManagerViewer' => $isLineManagerViewer,
-            'memoStatusLabel' => $isLineManagerViewer
+            'memoStatusLabel' => $sdmMemo->revertedStageLabel($request->user()) ?? ($isLineManagerViewer
                 ? $sdmMemo->lineManagerStatusLabel()
-                : ($sdmMemo->cancellationLabel() ?? str($sdmMemo->status->value)->headline()),
+                : ($sdmMemo->cancellationLabel() ?? str($sdmMemo->status->value)->headline())),
             'visibleAssessments' => $isLineManagerViewer
                 ? $sdmMemo->assessments->where('source_stage', WorkflowStepType::LineReview->value)
                 : $sdmMemo->assessments,

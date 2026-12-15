@@ -296,23 +296,139 @@ class CmcStaffBulkVerificationTest extends TestCase
         $this->assertSame($expected, $audit->after_values['staff_action']);
     }
 
-    #[TestWith(['recall'])]
-    #[TestWith(['final_warning_2'])]
-    public function test_single_verification_displays_and_enforces_the_calculated_staff_action(string $submittedAction): void
+    #[TestWith(['warning', 'warning'])]
+    #[TestWith(['final_warning', 'final_warning_2'])]
+    #[TestWith(['recall', 'recall'])]
+    public function test_single_verification_saves_and_audits_the_selected_staff_action(string $submittedAction, string $expectedAction): void
     {
         $memo = $this->memoWithApprovedHistory(101, 1);
         $this->existingAssessment($memo);
 
-        $this->actingAs($this->cmcStaff)->get(route('sdm-memos.show', $memo))->assertOk()
-            ->assertSee('value="Final Warning 2"', false)
-            ->assertSee('name="staff_action" value="final_warning_2"', false);
+        $this->actingAs($this->cmcStaff);
         $this->post(route('sdm-memos.workflow.store', $memo), [
             'action' => 'forward',
             'items' => [['contract_penalty_clause_id' => $this->clauseId, 'proposed_amount' => 100]],
             'proposed_total' => 100, 'negative_points' => 200, 'staff_action' => $submittedAction,
         ])->assertRedirect()->assertSessionHasNoErrors();
 
-        $this->assertSame('final_warning_2', $memo->latestAssessment()->sole()->staff_action);
+        $this->assertSame($expectedAction, $memo->latestAssessment()->sole()->staff_action);
+        $audit = $memo->auditLogs()->where('event', 'memo.assessment.created')->sole();
+        $this->assertSame($expectedAction, $audit->after_values['staff_action']);
+        $this->assertSame($this->cmcStaff->id, $audit->actor_id);
+        $this->assertSame(WorkflowStepType::CmcVerification, $memo->fresh()->currentWorkflowStep->stage);
+    }
+
+    #[TestWith([0, 0, 'final_warning_1'])]
+    #[TestWith([101, 2, 'final_warning_3'])]
+    #[TestWith([101, 3, 'final_warning_3'])]
+    public function test_selecting_final_warning_preserves_numbered_history_even_when_overriding_the_suggestion(int $points, int $warnings, string $expectedAction): void
+    {
+        $memo = $this->memoWithApprovedHistory($points, $warnings);
+        $this->existingAssessment($memo);
+
+        $this->actingAs($this->cmcStaff)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'forward',
+            'items' => [['contract_penalty_clause_id' => $this->clauseId, 'proposed_amount' => 100]],
+            'proposed_total' => 100, 'negative_points' => 1, 'staff_action' => 'final_warning',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame($expectedAction, $memo->latestAssessment()->sole()->staff_action);
+        $this->assertSame($expectedAction, $memo->auditLogs()->where('event', 'memo.assessment.created')->sole()->after_values['staff_action']);
+    }
+
+    #[TestWith([0, 0, 'warning'])]
+    #[TestWith([101, 1, 'final_warning'])]
+    #[TestWith([101, 3, 'recall'])]
+    public function test_pending_staff_action_dropdown_defaults_to_the_calculated_suggestion(int $points, int $warnings, string $expected): void
+    {
+        $memo = $this->memoWithApprovedHistory($points, $warnings);
+        $this->existingAssessment($memo);
+
+        $response = $this->actingAs($this->cmcStaff)->get(route('sdm-memos.show', $memo))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $options = $xpath->query('//select[@name="staff_action"]/option');
+        $this->assertSame(['Warning', 'Final Warning', 'Recall'], array_map(
+            fn (\DOMNode $option): string => trim($option->textContent), iterator_to_array($options),
+        ));
+        $this->assertSame($expected, $xpath->query('//select[@name="staff_action"]/option[@selected]')->item(0)?->getAttribute('value'));
+        $response->assertSee('"name":"staff_action"');
+    }
+
+    #[TestWith(['dismissal'])]
+    #[TestWith([null])]
+    public function test_single_verification_rejects_invalid_or_missing_staff_action(?string $action): void
+    {
+        $memo = $this->pendingMemo('INVALID-ACTION');
+        $this->existingAssessment($memo);
+
+        $this->actingAs($this->cmcStaff)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'forward',
+            'items' => [['contract_penalty_clause_id' => $this->clauseId, 'proposed_amount' => 100]],
+            'proposed_total' => 100, 'negative_points' => 1, 'staff_action' => $action,
+        ])->assertSessionHasErrors('staff_action');
+
+        $this->assertSame(1, $memo->assessments()->count());
+        $this->assertSame(WorkflowStepType::CmcAssessment, $memo->fresh()->currentWorkflowStep->stage);
+        $this->assertSame(0, $memo->auditLogs()->where('event', 'memo.assessment.created')->count());
+    }
+
+    public function test_staff_action_selection_is_retained_after_validation_fails(): void
+    {
+        $memo = $this->pendingMemo('RETRY-ACTION');
+        $this->existingAssessment($memo);
+        $url = route('sdm-memos.show', $memo);
+
+        $this->actingAs($this->cmcStaff)->from($url)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'forward',
+            'items' => [['contract_penalty_clause_id' => $this->clauseId, 'proposed_amount' => 100]],
+            'proposed_total' => -1, 'negative_points' => 1, 'staff_action' => 'recall',
+        ])->assertRedirect($url)->assertSessionHasErrors('proposed_total');
+
+        $response = $this->get($url)->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertSame('recall', $xpath->query('//select[@name="staff_action"]/option[@selected]')->item(0)?->getAttribute('value'));
+    }
+
+    public function test_other_cmc_staff_cannot_change_the_action_on_an_unassigned_sdm(): void
+    {
+        $memo = $this->pendingMemo('OTHER-STAFF');
+        $this->existingAssessment($memo);
+        $otherStaff = User::factory()->create();
+        $otherStaff->assignRole(UserRole::CmcStaff->value);
+
+        $this->actingAs($otherStaff)->get(route('sdm-memos.show', $memo))->assertOk()
+            ->assertDontSee('name="staff_action"', false);
+        $this->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'forward',
+            'items' => [['contract_penalty_clause_id' => $this->clauseId, 'proposed_amount' => 100]],
+            'proposed_total' => 100, 'negative_points' => 1, 'staff_action' => 'recall',
+        ])->assertForbidden();
+
+        $this->assertSame('warning', $memo->latestAssessment()->sole()->staff_action);
+        $this->assertSame(0, $memo->auditLogs()->where('event', 'memo.assessment.created')->count());
+    }
+
+    public function test_staff_action_cannot_be_changed_after_forwarding(): void
+    {
+        $memo = $this->pendingMemo('ALREADY-FORWARDED');
+        $this->existingAssessment($memo);
+        $data = [
+            'action' => 'forward',
+            'items' => [['contract_penalty_clause_id' => $this->clauseId, 'proposed_amount' => 100]],
+            'proposed_total' => 100, 'negative_points' => 1, 'staff_action' => 'warning',
+        ];
+        $this->actingAs($this->cmcStaff)->post(route('sdm-memos.workflow.store', $memo), $data)
+            ->assertSessionHasNoErrors();
+
+        $this->get(route('sdm-memos.show', $memo))->assertOk()->assertDontSee('name="staff_action"', false);
+        $this->post(route('sdm-memos.workflow.store', $memo), [...$data, 'staff_action' => 'recall'])->assertForbidden();
+
+        $this->assertSame('warning', $memo->latestAssessment()->sole()->staff_action);
+        $this->assertSame(1, $memo->auditLogs()->where('event', 'memo.assessment.created')->count());
     }
 
     public function test_approved_final_warning_three_leads_to_recall_with_incomplete_earlier_history(): void

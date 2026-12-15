@@ -317,10 +317,7 @@ final class MemoTimelineService
             }
 
             $remarks[] = [
-                'label' => $step->decision === 'returned'
-                    && in_array($stage, [WorkflowStepType::AmCmcToScrutiny, WorkflowStepType::AmCmcToDgm], true)
-                        ? 'AM/Manager CMC Review'
-                        : $stage->label(),
+                'label' => $stage->label(),
                 'author' => $step instanceof MemoWorkflowStep
                     ? ($step->actor_name ?? 'Unknown user')
                     : ($step->signer_name ?? $step->actor?->name ?? 'Unknown user'),

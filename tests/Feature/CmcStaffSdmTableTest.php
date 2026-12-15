@@ -167,7 +167,7 @@ class CmcStaffSdmTableTest extends TestCase
         $current = $this->memoForStaffAssessment();
 
         $this->get(route('sdm-memos.show', $current))->assertOk()
-            ->assertSee('value="Final Warning 3"', false);
+            ->assertSee('Suggested action: Final Warning 3');
         $this->assertActionHistory($current, '100.5', '2');
     }
 
@@ -181,7 +181,7 @@ class CmcStaffSdmTableTest extends TestCase
         $current = $this->memoForStaffAssessment();
 
         $this->get(route('sdm-memos.show', $current))->assertOk()
-            ->assertSee('value="'.$expected.'"', false);
+            ->assertSee('Suggested action: '.$expected);
     }
 
     #[TestWith(['final_warning_1', 'Final Warning 1'])]

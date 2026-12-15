@@ -29,6 +29,10 @@
             && $assessment->negative_points !== null,
     );
     $negativePointsPrefill = $latestAssessment?->negative_points ?? $previousCmcAssessment?->negative_points ?? $cmcNegativePointsPrefill;
+    $staffActionPrefill = old('staff_action', $proposedStaffAction?->value);
+    if (in_array($staffActionPrefill, \App\Enums\StaffAction::FINAL_WARNINGS, true)) {
+        $staffActionPrefill = 'final_warning';
+    }
     $inputClass = 'mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100';
     $remarksLabel = match ($currentStep?->stage) {
         \App\Enums\WorkflowStepType::DgmApproval => 'Remarks (mandatory when returning or cancelling)',
@@ -47,7 +51,7 @@
             ['label' => 'Staff', 'value' => collect([$memo->staff_name, $memo->employee_number])->filter()->join(' · ')],
             ['label' => 'Station', 'value' => $memo->station_name],
             ['label' => 'Incident date', 'value' => $memo->incident_date?->format('d-m-Y')],
-            ['label' => 'Current stage', 'value' => $currentStep?->stage->label()],
+            ['label' => 'Current stage', 'value' => $memo->currentWorkflowStageLabel()],
         ];
     $confirmationFields = $isStationManagerConfirmation
         ? []
@@ -55,7 +59,7 @@
             ['label' => 'Forward to', 'name' => 'forward_to_employee_number'],
             ['label' => 'Total proposed amount', 'name' => 'proposed_total'],
             ['label' => 'Negative points', 'name' => 'negative_points'],
-            ['label' => 'Staff action', 'name' => 'staff_action_label'],
+            ['label' => 'Staff action', 'name' => 'staff_action'],
             ['label' => 'Bill month', 'name' => 'bill_month'],
             ['label' => 'Monthly bill value', 'name' => 'monthly_bill_value'],
             ['label' => 'Remarks', 'name' => 'remarks'],
@@ -66,7 +70,7 @@
 <section data-table-output-ignore data-table-pagination-ignore class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div><h3 class="font-semibold text-gray-900 dark:text-white">Contract assessment</h3><p class="mt-1 text-sm text-gray-500">{{ $memo->serviceContract?->contract_number }} · {{ $memo->service_type->label() }}</p></div>
-        @if($currentStep)<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Current: {{ $isLineManagerViewer ? $memoStatusLabel : $currentStep->stage->label() }}</span>@endif
+        @if($currentStep)<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Current: {{ $isLineManagerViewer ? $memoStatusLabel : $memo->currentWorkflowStageLabel() }}</span>@endif
     </div>
     @if($visibleAssessments->isNotEmpty())
         @php
@@ -270,7 +274,7 @@
                                     <div class="min-w-0 flex-1">
                                         <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                                             <div class="min-w-0">
-                                                <h5 class="text-sm font-semibold leading-5 text-gray-950 dark:text-white">{{ $step->stage->label() }}</h5>
+                                                <h5 class="text-sm font-semibold leading-5 text-gray-950 dark:text-white">{{ $isCurrent ? $memo->currentWorkflowStageLabel() : $step->stage->label() }}</h5>
                                                 <p class="text-xs leading-5 text-gray-600 dark:text-gray-300">Assigned to <strong>{{ $step->assigned_name }}</strong>@if($step->assigned_employee_number) · {{ $step->assigned_employee_number }}@endif</p>
                                             </div>
                                             <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide {{ $statusClasses }}">{{ $statusLabel }}</span>
@@ -309,7 +313,7 @@
         data-negative-points="{{ max($negativePointsPrefill ?? 0, $assessmentNegativePoints ?? 0) }}"
         data-current-negative-points="{{ old('negative_points', $negativePointsPrefill ?? $assessmentNegativePoints ?? 0) }}"
     @endif>
-        <h3 class="font-semibold text-emerald-950 dark:text-emerald-100">Action required: {{ $currentStep->stage->label() }}</h3>
+        <h3 class="font-semibold text-emerald-950 dark:text-emerald-100">Action required: {{ $memo->currentWorkflowStageLabel() }}</h3>
         <form
             method="POST"
             enctype="multipart/form-data"
@@ -386,10 +390,14 @@
                     </div>
                     <div><x-input-label value="Negative points" required/><input name="negative_points" type="number" min="0" value="{{ old('negative_points', $negativePointsPrefill) }}" x-model="negativePoints" class="{{ $inputClass }}" required></div>
                     <div>
-                        <x-input-label for="staff_action_label" value="Staff action"/>
-                        <input id="staff_action_label" name="staff_action_label" value="{{ $proposedStaffAction->label() }}" class="{{ $inputClass }}" readonly aria-describedby="staff-action-help">
-                        <input type="hidden" name="staff_action" value="{{ $proposedStaffAction->value }}">
-                        <p id="staff-action-help" class="mt-1 text-xs text-emerald-800 dark:text-emerald-200">Calculated from previously approved points and final warnings.</p>
+                        <x-input-label for="staff_action" value="Proposed action on staff" required/>
+                        <select id="staff_action" name="staff_action" class="{{ $inputClass }}" required aria-describedby="staff-action-help">
+                            @foreach(['warning' => 'Warning', 'final_warning' => 'Final Warning', 'recall' => 'Recall'] as $value => $label)
+                                <option value="{{ $value }}" @selected($staffActionPrefill === $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <p id="staff-action-help" class="mt-1 text-xs text-emerald-800 dark:text-emerald-200">Suggested action: {{ $proposedStaffAction->label() }} based on previously approved points and final warnings. You may change this before forwarding.</p>
+                        <x-input-error :messages="$errors->get('staff_action')" class="mt-2"/>
                     </div>
                 </div>
                 <div>
@@ -429,7 +437,7 @@
                     <x-memo-revert-button :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" />
                 @endcan
                 @can('returnToCmcTeamLead', $memo)
-                    <x-memo-revert-button :memo="$memo" action="return_to_cmc_sm" label="Revert to CMC SM" />
+                    <x-memo-revert-button :memo="$memo" action="return_to_cmc_sm" label="Revert to SM CMC" />
                 @endcan
                 @if($assignmentStage)
                     <button name="action" value="assign" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">Assign for scrutiny</button>
@@ -484,7 +492,7 @@
             <x-memo-line-revert-form :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" description="Return this SDM to the AM/Manager (Line) who forwarded it." />
         @endcan
         @can('returnToCmcTeamLead', $memo)
-            <x-memo-line-revert-form :memo="$memo" action="return_to_cmc_sm" label="Revert to CMC SM" description="Return this SDM to the CMC SM who sent it for verification." />
+            <x-memo-line-revert-form :memo="$memo" action="return_to_cmc_sm" label="Revert to SM CMC" description="Return this SDM to the CMC SM who sent it for verification." />
         @endcan
         @if($currentStep->stage === \App\Enums\WorkflowStepType::StationManager)
             @can('reassignStationManager', $memo)

@@ -96,7 +96,7 @@ class LineManagerMemoRevertTest extends TestCase
                 ->where('remarks', $remarks)->isEmpty());
         }
         $this->post($url, $forward)->assertSessionHasNoErrors();
-        $this->get(route('sdm-memos.index'))->assertOk()->assertDontSee('Revert remarks:')->assertDontSee($remarks);
+        $this->get(route('sdm-memos.index'))->assertOk()->assertDontSee('Reason for reversion:')->assertDontSee($remarks);
         $this->get(route('sdm-memos.show', $memo))->assertOk()->assertDontSee($remarks);
         if ($version === 1) {
             $history = $this->get(route('sdm-memos.show', $memo))->assertOk()->viewData('legacyTimelineHistory');
@@ -155,7 +155,7 @@ class LineManagerMemoRevertTest extends TestCase
         $this->assertSame('Please correct the incident details.', $audit->after_values['remarks']);
 
         $this->actingAs($sm)->get(route('sdm-memos.index', ['category' => 'pending']))
-            ->assertOk()->assertSee($memo->serial_number)->assertSee('Revert remarks:')->assertSee('Please correct the incident details.');
+            ->assertOk()->assertSee($memo->serial_number)->assertSee('Reason for reversion:')->assertSee('Please correct the incident details.');
         $this->get(route('sdm-memos.index', ['status' => 'reverted_by_am']))
             ->assertOk()->assertViewHas('memos', fn ($memos): bool => $memos->getCollection()->modelKeys() === [$memo->id]);
         $this->actingAs($sm)->post(route('sdm-memos.workflow.store', $memo), [
@@ -163,7 +163,7 @@ class LineManagerMemoRevertTest extends TestCase
             'forward_to_employee_number' => $am->employee_number,
         ])->assertSessionHasNoErrors();
 
-        $this->get(route('sdm-memos.index'))->assertOk()->assertDontSee('Revert remarks:')->assertDontSee('Please correct the incident details.');
+        $this->get(route('sdm-memos.index'))->assertOk()->assertDontSee('Reason for reversion:')->assertDontSee('Please correct the incident details.');
         $this->get(route('sdm-memos.index', ['status' => 'reverted_by_am']))
             ->assertOk()->assertViewHas('memos', fn ($memos): bool => $memos->isEmpty());
 
@@ -275,7 +275,7 @@ class LineManagerMemoRevertTest extends TestCase
             }
 
             $response
-                ->assertSeeInOrder([$memo->serial_number, 'Revert remarks:', e($remark)], false)
+                ->assertSeeInOrder([$memo->serial_number, 'Reason for reversion:', e($remark)], false)
                 ->assertSee('aria-label="Reverted SDM"', false)
                 ->assertDontSee($remark, false)
                 ->assertDontSee('Earlier remark.');
@@ -336,14 +336,34 @@ class LineManagerMemoRevertTest extends TestCase
         }
     }
 
-    #[TestWith(['line_penalty_review', 'return'])]
-    #[TestWith(['am_cmc_to_scrutiny', 'return_to_line'])]
-    #[TestWith(['cmc_assessment', 'return_to_cmc_sm'])]
-    #[TestWith(['cmc_verification', 'return'])]
-    #[TestWith(['am_cmc_to_dgm', 'return'])]
-    #[TestWith(['am_cmc_to_dgm', 'return_to_line'])]
-    #[TestWith(['dgm_cmc_approval', 'return'])]
-    public function test_revert_remarks_clear_on_the_next_handoff_at_every_level_and_remain_in_the_timeline(string $stage, string $action): void
+    public function test_cmc_staff_show_page_labels_the_revert_to_sm_cmc_button(): void
+    {
+        [$memo] = $this->memoWithLineManager(2);
+        $step = $memo->workflowSteps()->where('stage', WorkflowStepType::CmcAssessment->value)->sole();
+        $memo->update([
+            'status' => MemoStatus::CmcScrutiny,
+            'current_workflow_step_id' => $step->id,
+            'cmc_staff_id' => $step->assigned_to,
+        ]);
+
+        $response = $this->actingAs($step->assignee)->get(route('sdm-memos.show', $memo))->assertOk();
+
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $buttons = $xpath->query('//button[@aria-controls="revert-return_to_cmc_sm-memo-'.$memo->id.'"]');
+        $this->assertCount(1, $buttons);
+        $this->assertSame('Revert to SM CMC', trim($buttons->item(0)->textContent));
+    }
+
+    #[TestWith(['line_penalty_review', 'return', 'Station Manager (Line) – Review (Reverted)'])]
+    #[TestWith(['am_cmc_to_scrutiny', 'return_to_line', 'AM/Manager (Line) – Review (Reverted)'])]
+    #[TestWith(['cmc_assessment', 'return_to_cmc_sm', 'SM CMC – Review (Reverted)'])]
+    #[TestWith(['cmc_verification', 'return', 'CMC Staff – Review and Assessment (Reverted)'])]
+    #[TestWith(['am_cmc_to_dgm', 'return', 'SM CMC – Assessment Verification (Reverted)'])]
+    #[TestWith(['am_cmc_to_dgm', 'return_to_line', 'AM/Manager (Line) – Review (Reverted)'])]
+    #[TestWith(['dgm_cmc_approval', 'return', 'CMC Staff – Review and Assessment (Reverted)'])]
+    public function test_revert_remarks_clear_on_the_next_handoff_at_every_level_and_remain_in_the_timeline(string $stage, string $action, string $stageLabel): void
     {
         $this->freezeTime();
         [$memo] = $this->memoWithLineManager(2);
@@ -364,13 +384,14 @@ class LineManagerMemoRevertTest extends TestCase
 
         $pending = $memo->fresh()->currentWorkflowStep;
         $lineManagerViewer = $pending->assignee->hasRole(UserRole::AssistantManager->value);
-        $list = $this->actingAs($pending->assignee)->get(route('sdm-memos.index'))->assertOk();
+        $list = $this->actingAs($pending->assignee)->get(route('sdm-memos.index'))->assertOk()->assertSee($stageLabel);
         if ($lineManagerViewer) {
-            $list->assertDontSee('Revert remarks:')->assertDontSee($remark);
+            $list->assertDontSee('Reason for reversion:')->assertDontSee($remark);
         } else {
-            $list->assertSee('Revert remarks:')->assertSee($remark)->assertDontSee($remark, false);
+            $list->assertSee('Reason for reversion:')->assertSee($remark)->assertDontSee($remark, false);
         }
         $this->get(route('sdm-memos.show', $memo))->assertOk()
+            ->assertSee($stageLabel)
             ->assertViewHas('timelineSteps', fn ($steps): bool => $steps->contains(fn ($item): bool => $item->id === $step->id && $item->decision === 'returned' && $item->remarks === $remark) === ! $lineManagerViewer);
 
         $forward = ['action' => 'forward'];
@@ -386,8 +407,8 @@ class LineManagerMemoRevertTest extends TestCase
         }
         $this->post($url, $forward)->assertSessionHasNoErrors()->assertRedirect();
 
-        $this->get(route('sdm-memos.index'))->assertOk()->assertDontSee('Revert remarks:')->assertDontSee($remark);
-        $response = $this->get(route('sdm-memos.show', $memo))->assertOk();
+        $this->get(route('sdm-memos.index'))->assertOk()->assertDontSee('Reason for reversion:')->assertDontSee($remark);
+        $response = $this->get(route('sdm-memos.show', $memo))->assertOk()->assertDontSee('(Reverted)');
         $document = new \DOMDocument;
         @$document->loadHTML($response->getContent());
         $xpath = new \DOMXPath($document);

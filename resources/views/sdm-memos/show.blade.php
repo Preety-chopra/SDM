@@ -43,6 +43,9 @@
             $isStationManagerViewer = auth()->user()->hasRole(\App\Enums\UserRole::StationManager->value);
         @endphp
         <div class="mx-auto flex max-w-5xl flex-col gap-6 px-4 sm:px-6 lg:px-8">
+            @unless(auth()->user()->isStationController())
+                <x-memo-revert-remarks :memo="$memo" />
+            @endunless
             @if($showStaffRecallWarning)
                 <div role="alert" class="flex flex-col gap-1 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
                     <p class="font-semibold">Staff is already recalled</p>
@@ -368,7 +371,7 @@
                                 ['label' => 'Staff', 'value' => collect([$memo->staff_name, $memo->employee_number])->filter()->join(' · ')],
                                 ['label' => 'Station', 'value' => $memo->station_name],
                                 ['label' => 'Incident date', 'value' => $memo->incident_date?->format('d-m-Y')],
-                                ['label' => 'Current stage', 'value' => $memo->current_stage->label()],
+                                ['label' => 'Current stage', 'value' => $memo->currentWorkflowStageLabel()],
                             ];
                         $legacyConfirmationFields = $isLegacyStationManagerConfirmation
                             ? []
@@ -377,7 +380,7 @@
                                 ['label' => 'Remarks', 'name' => 'remarks'],
                             ];
                     @endphp
-                    <h3 class="font-semibold text-emerald-950 dark:text-emerald-100">Action required: {{ $memo->current_stage->label() }}</h3>
+                    <h3 class="font-semibold text-emerald-950 dark:text-emerald-100">Action required: {{ $memo->currentWorkflowStageLabel() }}</h3>
                     <form
                         method="POST"
                         enctype="multipart/form-data"

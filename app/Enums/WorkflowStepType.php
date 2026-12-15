@@ -20,15 +20,26 @@ enum WorkflowStepType: string
         return match ($this) {
             self::StationManager => 'Station Manager (Line) review',
             self::LineReview => 'AM/Manager (Line) review',
-            self::AmCmcToScrutiny => 'AM/Manager CMC Review',
-            self::CmcAssignment => 'SM CMC Review',
-            self::CmcAssessment => 'CMC Staff scrutiny and assessment',
-            self::CmcVerification => 'CMC SM verification',
-            self::AmCmcToDgm => 'AM/Manager CMC forwarding to DGM/CMC',
-            self::DgmApproval => 'DGM/CMC approval',
+            self::AmCmcToScrutiny => 'AM/Manager CMC – Initial Review',
+            self::CmcAssignment => 'SM CMC – Review',
+            self::CmcAssessment => 'CMC Staff – Review and Assessment',
+            self::CmcVerification => 'SM CMC – Assessment Verification',
+            self::AmCmcToDgm => 'AM/Manager CMC – Final Review',
+            self::DgmApproval => 'DGM/CMC – Final Approval',
             self::DgmAftReview => 'DGM AFT inspection report review',
             self::DgmCmcToReview => 'DGM/CMC forwarding inspection report to AM CMC',
         };
+    }
+
+    public function revertedLabel(): string
+    {
+        $label = match ($this) {
+            self::StationManager => 'Station Manager (Line) – Review',
+            self::LineReview => 'AM/Manager (Line) – Review',
+            default => $this->label(),
+        };
+
+        return $label.' (Reverted)';
     }
 
     public function role(): UserRole
