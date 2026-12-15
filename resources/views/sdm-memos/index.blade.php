@@ -15,6 +15,7 @@
     <div class="py-10"><div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         @php
             $showStatusColumn = ! in_array($category, ['pending', 'pending_action', 'urgent_pending_action'], true);
+            $showHandoverRecipientColumn = $lineManagerStatusView && $category === 'transferred';
             $queueTab = $verificationTab ?? $receivedTab;
             $queueTabs = $verificationTab ? $verificationTabs : $receivedTabs;
             $queueTabParameter = $verificationTab ? 'verification_tab' : 'received_tab';
@@ -73,7 +74,7 @@
             </nav>
         @endif
         @if($queueTab)
-            <nav aria-label="{{ $verificationTab ? 'CMC verification queue' : 'SDMs received from Lines' }}" class="mb-5 flex flex-wrap gap-2">
+            <nav aria-label="{{ $verificationTab ? 'CMC verification queue' : 'SDMs received from Line Managers' }}" class="mb-5 flex flex-wrap gap-2">
                 @foreach ($queueTabs as $tab)
                     <a
                         href="{{ route('sdm-memos.index', array_filter([...$filters, 'pending_stage' => $pendingStage?->value, 'category' => $category, $queueTabParameter => $tab->value], filled(...))) }}"
@@ -124,7 +125,7 @@
                     <select id="line_code" name="line_code" class="mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                         <option value="">All lines</option>
                         @foreach ($lines as $line)
-                            <option value="{{ $line->code }}" @selected(($filters['line_code'] ?? '') === $line->code)>{{ $line->code }} · {{ $line->name }}</option>
+                            <option value="{{ $line->code }}" @selected(($filters['line_code'] ?? '') === $line->code)>{{ \App\Support\LineCode::display($line->code) }} · {{ $line->name }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -150,7 +151,7 @@
                 <div>
                     <x-input-label for="status" value="Current status" />
                     <select id="status" name="status" class="mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
-                        <option value="">All statuses</option>
+                        <option value="" @if($lineManagerStatusView) hidden @endif>{{ $lineManagerStatusView ? 'Current status' : 'All statuses' }}</option>
                         @foreach ($statuses as $status)
                             <option value="{{ $status->value }}" @selected(($filters['status'] ?? '') === $status->value)>{{ $lineManagerStatusView && $status instanceof \App\Enums\MemoStatus ? $status->lineManagerFilterLabel() : $status->label() }}</option>
                         @endforeach
@@ -176,12 +177,14 @@
         @endunless
         @php
             $bulkFormId = match (true) {
+                $bulkLineManagerHandover => 'bulk-line-manager-handover-form',
                 $bulkForwardLineReceipts => 'bulk-line-receipts-form',
                 $bulkCmcStaffVerification => $bulkCmcActions->contains(['verify']) ? 'bulk-verify-form' : null,
                 $bulkCmcActionsEnabled => 'bulk-cmc-form',
                 default => null,
             };
             $bulkInitialAction = match (true) {
+                $bulkLineManagerHandover => 'handover',
                 $bulkCmcStaffVerification => 'verify',
                 $cmcStaffAssignmentTab => 'assign',
                 default => old('action', 'forward'),
@@ -193,13 +196,31 @@
             @if($bulkForwardLineReceipts)
                 data-destinations='@json($lineReceiptDestinations)'
             @else
-                data-actions="{{ \Illuminate\Support\Js::encode($bulkCmcActions) }}"
+                data-actions="{{ \Illuminate\Support\Js::encode($bulkLineManagerHandover ? $lineManagerHandoverActions : $bulkCmcActions) }}"
                 data-initial-action="{{ $bulkInitialAction }}"
                 data-selected="{{ \Illuminate\Support\Js::encode(old('memo_ids', [])) }}"
             @endif
             class="flex flex-col gap-4"
         >
-            @if($bulkForwardLineReceipts)
+            @if($bulkLineManagerHandover)
+            <form id="bulk-line-manager-handover-form" method="POST" action="{{ route('sdm-memos.bulk-line-manager-handover') }}" class="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+                @csrf
+                <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
+                    <div class="w-full sm:max-w-md">
+                        <x-employee-autocomplete
+                            name="line_manager_employee_number"
+                            label="Handover to AM/Manager (Line) employee number"
+                            :candidates="$lineManagerHandoverCandidates"
+                            :value="old('line_manager_employee_number')"
+                        />
+                    </div>
+                    <button type="submit" disabled :disabled="selected.length === 0" class="rounded-lg bg-amber-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-800 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-gray-800">Handover selected SDMs</button>
+                    <p class="text-sm text-gray-600 dark:text-gray-300" aria-live="polite"><span x-text="selected.length">0</span> selected</p>
+                </div>
+                <x-input-error :messages="$errors->get('line_manager_employee_number')" />
+                <x-input-error :messages="array_merge($errors->get('memo_ids'), \Illuminate\Support\Arr::flatten($errors->get('memo_ids.*')))" />
+            </form>
+            @elseif($bulkForwardLineReceipts)
             <form id="bulk-line-receipts-form" method="POST" action="{{ route('sdm-memos.bulk-forward') }}" class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
                 @csrf
                 <input type="hidden" name="category" value="{{ $category }}">
@@ -246,7 +267,7 @@
                                     <option value="forward">Send to DGM/CMC for approval</option>
                                     <option value="return">Revert to SM/CMC for rechecking</option>
                                 @else
-                                    <option value="forward">Forward to Manager CMC</option>
+                                    <option value="forward">Forward to AM/Manager CMC</option>
                                     <option value="return">Revert for rechecking</option>
                                 @endif
                             </select>
@@ -267,7 +288,7 @@
                             <x-remarks-input as="input" id="bulk_cmc_remarks" name="remarks" :value="old('remarks')" ::required="action === 'return'" ::disabled="action !== 'return'" class="mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" />
                         </div>
                         @endunless
-                        <button type="submit" disabled :disabled="selected.length === 0" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">{{ $cmcStaffAssignmentTab ? 'Assign selected' : 'Apply action' }}</button>
+                        <button type="submit" disabled :disabled="selected.length === 0" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">{{ $cmcStaffAssignmentTab ? 'Assign' : 'Apply action' }}</button>
                     </div>
                 </div>
                 @error('action')<p class="mt-3 text-sm font-semibold text-rose-700 dark:text-rose-300">{{ $message }}</p>@enderror
@@ -285,11 +306,11 @@
                                 <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                                     <label class="inline-flex items-center gap-2 normal-case tracking-normal">
                                         <input type="checkbox" :checked="allPageSelected" :disabled="availableIds().length === 0" @change="togglePage($event.target.checked)" class="rounded border-gray-300 text-emerald-700 focus:ring-emerald-500">
-                                        <span>Select page</span>
+                                        <span>Select All</span>
                                     </label>
                                 </th>
                             @endif
-                            @foreach(array_filter(['SDM serial number', 'SDM type', 'SDM deficiency', 'Line', 'Station', 'Incident date', 'Submitted on', $showStatusColumn ? 'Current status' : null, 'Last updated on', $showActionColumn ? 'Action' : null]) as $heading)
+                            @foreach(array_filter(['SDM serial number', 'SDM type', 'SDM deficiency', 'Line', 'Station', 'Incident date', 'Submitted on', $showHandoverRecipientColumn ? 'Handed over to' : null, $showStatusColumn ? 'Current status' : null, 'Last Updated On', $showActionColumn ? 'Action' : null]) as $heading)
                                 @if($cmcSdmTable && $heading === 'Incident date')
                                     <x-cmc-sdm-operator-headings :options="$operatorFilterOptions" :filters="$filters" :only="['staff_name', 'employee_number']" />
                                     <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Cash mismatch</th>
@@ -298,7 +319,7 @@
                                     <x-cmc-sdm-assessment-headings :options="$assessmentFilterOptions" :filters="$filters" form="sdm-filter-form" />
                                 @endif
                                 <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                                    @if($dateColumn = ['Incident date' => 'incident_date', 'Submitted on' => 'submitted_at', 'Last updated on' => 'updated_at'][$heading] ?? null)
+                                    @if($dateColumn = ['Incident date' => 'incident_date', 'Submitted on' => 'submitted_at', 'Last Updated On' => 'updated_at'][$heading] ?? null)
                                         <x-table-date-sort :column="$dateColumn" :label="$heading" />
                                     @endif
                                     @if($heading === 'SDM serial number')
@@ -326,7 +347,7 @@
                                                     <select x-ref="picker" data-filter-picker form="sdm-filter-form" name="line_code" aria-label="Filter by line" @change="$el.form.requestSubmit()" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
                                                         <option value="">All lines</option>
                                                         @foreach($lines as $line)
-                                                            <option value="{{ $line->code }}" data-search-label="{{ $line->name }}" data-option-detail="{{ $line->name }}" @selected(($filters['line_code'] ?? '') === $line->code)>{{ $line->code }}</option>
+                                                            <option value="{{ $line->code }}" data-search-label="{{ $line->name }}" data-option-detail="{{ $line->name }}" @selected(($filters['line_code'] ?? '') === $line->code)>{{ \App\Support\LineCode::display($line->code) }}</option>
                                                         @endforeach
                                                     </select>
                                                 </x-column-filter-dropdown>
@@ -354,7 +375,7 @@
                                                 @break
                                             @case('Current status')
                                                 <x-column-filter-dropdown label="Current status" :active="filled($filters['status'] ?? null)">
-                                                    <select id="status" x-ref="picker" data-filter-picker form="sdm-filter-form" name="status" aria-label="Filter by status" @change="$el.form.requestSubmit()" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"><option value="">All statuses</option>@foreach($statuses as $status)<option value="{{ $status->value }}" @selected(($filters['status'] ?? '') === $status->value)>{{ $lineManagerStatusView && $status instanceof \App\Enums\MemoStatus ? $status->lineManagerFilterLabel() : $status->label() }}</option>@endforeach</select>
+                                                    <select id="status" x-ref="picker" data-filter-picker form="sdm-filter-form" name="status" aria-label="Filter by status" @change="$el.form.requestSubmit()" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"><option value="" @if($lineManagerStatusView) hidden @endif>{{ $lineManagerStatusView ? 'Current status' : 'All statuses' }}</option>@foreach($statuses as $status)<option value="{{ $status->value }}" @selected(($filters['status'] ?? '') === $status->value)>{{ $lineManagerStatusView && $status instanceof \App\Enums\MemoStatus ? $status->lineManagerFilterLabel() : $status->label() }}</option>@endforeach</select>
                                                 </x-column-filter-dropdown>
                                                 @break
                                             @default
@@ -374,14 +395,16 @@
                         @forelse($memos as $memo)
                             @php
                                 $highlightedProposal = \App\Support\CmcSdmTableRow::highlightedProposal($memo);
-                                $statusLabel = $stationManagerStatusView
-                                    ? $memo->stationManagerListStatusLabel()
-                                    : ($memo->cancellationLabel()
+                                $statusLabel = match (true) {
+                                    $lineManagerStatusView => $memo->lineManagerStatusLabel(),
+                                    $stationManagerStatusView => $memo->stationManagerListStatusLabel(),
+                                    default => $memo->cancellationLabel()
                                         ?? ($memo->currentWorkflowStep?->stage?->label()
                                             ? 'With '.$memo->currentWorkflowStep->stage->label()
                                             : ($memo->current_stage?->label()
                                                 ? 'With '.$memo->current_stage->label()
-                                                : str($memo->status->value)->headline())));
+                                                : str($memo->status->value)->headline())),
+                                };
                                 $isDirectCancellationStage = $memo->workflow_version >= 2
                                     ? $memo->currentWorkflowStep?->stage === \App\Enums\WorkflowStepType::LineReview
                                     : $memo->current_stage === \App\Enums\WorkflowStage::LineManager;
@@ -390,7 +413,7 @@
                             <tr class="align-top" @if($highlightedProposal) data-cmc-proposal="{{ $highlightedProposal }}" @endif><x-table-serial-cell :number="$memos->firstItem() + $loop->index" />
                                 @if($bulkFormId)
                                     <td class="whitespace-nowrap px-5 py-4">
-                                        @if(! $bulkCmcStaffVerification || $bulkCmcActions->get($memo->id))
+                                        @if($bulkLineManagerHandover ? $lineManagerHandoverActions->get($memo->id) : (! $bulkCmcStaffVerification || $bulkCmcActions->get($memo->id)))
                                         <label class="inline-flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
                                             <input
                                                 form="{{ $bulkFormId }}"
@@ -438,7 +461,7 @@
                                 @endif
                                 <td class="min-w-64 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->deficiencyLabels()->join(', ') ?: '—' }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm font-medium text-gray-900 dark:text-gray-100">
-                                    {{ ($headerFilterTable ? ($memo->line_code ?: $memo->line_name) : ($memo->line_name ?: $memo->line_code)) ?: '—' }}
+                                    {{ \App\Support\LineCode::display($memo->line_code) ?: ($memo->line_name ?: '—') }}
                                 </td>
                                 <td class="min-w-40 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->station_name ?: '—' }}</td>
                                 @if($cmcSdmTable)
@@ -452,6 +475,12 @@
                                     <x-cmc-sdm-assessment-cells :row="\App\Support\CmcSdmTableRow::fromMemo($memo)" />
                                 @endif
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->submitted_at?->format('d-m-Y H:i') ?? '—' }}</td>
+                                @if($showHandoverRecipientColumn)
+                                    <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
+                                        <span class="block font-medium">{{ $lineManagerHandoverRecipients->get($memo->id)['name'] ?? '—' }}</span>
+                                        <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $lineManagerHandoverRecipients->get($memo->id)['employee_number'] ?? '—' }}</span>
+                                    </td>
+                                @endif
                                 @if($showStatusColumn)
                                 <td class="whitespace-nowrap px-5 py-4">
                                     <span @class([
@@ -471,11 +500,11 @@
                                                 @if($memo->currentWorkflowStep->stage === \App\Enums\WorkflowStepType::CmcAssignment)
                                                     <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">Assign to CMC staff</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-64 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="assign"><select name="cmc_staff_id" required class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800">@foreach($cmcStaffUsers as $cmcUser)<option value="{{ $cmcUser->id }}">{{ $cmcUser->name }} · {{ $cmcUser->employee_number }}</option>@endforeach</select><button class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Assign</button></form></details>
                                                 @elseif($memo->currentWorkflowStep->stage === \App\Enums\WorkflowStepType::CmcVerification)
-                                                    <form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}">@csrf<input type="hidden" name="action" value="forward"><button class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Forward to Manager CMC</button></form>
+                                                    <form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}">@csrf<input type="hidden" name="action" value="forward"><button class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Forward to AM/Manager CMC</button></form>
                                                 @endif
                                             @endif
                                             @can('returnFromCmc', $memo)
-                                                @php($cmcRevertLabel = $memo->latestCompletedCmcStaffStep ? 'Revert to CMC Staff' : 'Revert to AM/Manager CMC')
+                                                @php($cmcRevertLabel = $memo->latestCompletedCmcStaffStep ? 'Revert to CMC Staff' : 'Revert to AM/AM/Manager CMC')
                                                 <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">{{ $cmcRevertLabel }}</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-72 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="return"><x-remarks-input as="input" name="remarks" required placeholder="Reason for rechecking" class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800" /><button class="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white">Revert</button></form></details>
                                             @endcan
                                             @can('delete', $memo)
@@ -507,11 +536,11 @@
                                                 @if($memo->currentWorkflowStep->stage === \App\Enums\WorkflowStepType::CmcAssignment)
                                                     <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">Assign to CMC staff</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-64 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="assign"><select name="cmc_staff_id" required class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800">@foreach($cmcStaffUsers as $cmcUser)<option value="{{ $cmcUser->id }}">{{ $cmcUser->name }} · {{ $cmcUser->employee_number }}</option>@endforeach</select><button class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Assign</button></form></details>
                                                 @elseif($memo->currentWorkflowStep->stage === \App\Enums\WorkflowStepType::CmcVerification)
-                                                    <form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}">@csrf<input type="hidden" name="action" value="forward"><button class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Forward to Manager CMC</button></form>
+                                                    <form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}">@csrf<input type="hidden" name="action" value="forward"><button class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Forward to AM/Manager CMC</button></form>
                                                 @endif
                                             @endif
                                             @can('returnFromCmc', $memo)
-                                                @php($cmcRevertLabel = $memo->latestCompletedCmcStaffStep ? 'Revert to CMC Staff' : 'Revert to AM/Manager CMC')
+                                                @php($cmcRevertLabel = $memo->latestCompletedCmcStaffStep ? 'Revert to CMC Staff' : 'Revert to AM/AM/Manager CMC')
                                                 <details class="relative"><summary class="cursor-pointer list-none font-semibold text-amber-700 hover:underline dark:text-amber-300">{{ $cmcRevertLabel }}</summary><form method="POST" action="{{ route('sdm-memos.workflow.store', $memo) }}" class="absolute right-0 z-10 mt-2 flex w-72 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">@csrf<input type="hidden" name="action" value="return"><x-remarks-input as="input" name="remarks" required placeholder="Reason for rechecking" class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800" /><button class="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white">Revert</button></form></details>
                                             @endcan
                                             @can('delete', $memo)
@@ -535,7 +564,7 @@
                                 @endif
                             </tr>
                         @empty
-                            <tr><td colspan="{{ 9 + ($showStatusColumn ? 1 : 0) + ($cmcSdmTable ? 8 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
+                            <tr><td colspan="{{ 9 + ($showStatusColumn ? 1 : 0) + ($showHandoverRecipientColumn ? 1 : 0) + ($cmcSdmTable ? 8 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => $lineManagerStatusView ? 'No SDMs have been handed over to or by you.' : 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

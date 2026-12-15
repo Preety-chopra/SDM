@@ -47,7 +47,7 @@ final class UserActivityService
         foreach (WorkflowStepType::cases() as $stage) {
             $levels[$stage->value] = ['label' => $stage->label(), ...$empty];
         }
-        $levels['legacy_manager_operations'] = ['label' => 'Manager CMC (legacy workflow)', ...$empty];
+        $levels['legacy_manager_operations'] = ['label' => 'AM/Manager CMC (legacy workflow)', ...$empty];
         foreach ($summary['levels'] as $row) {
             if (! isset($levels[$row->stage])) {
                 continue;

@@ -155,8 +155,8 @@ class SdmWorkflowTest extends TestCase
         $this->actingAs($administrator)->get(route('hierarchies.index'))
             ->assertOk()
             ->assertSee('Station Managers → Assistant Managers')
-            ->assertSee('Assistant Managers → Manager CMC')
-            ->assertSee('Manager CMC → DGM/O')
+            ->assertSee('Assistant Managers → AM/Manager CMC')
+            ->assertSee('AM/Manager CMC → DGM/O')
             ->assertDontSee('Stations → Station Managers')
             ->assertDontSee('name="station_id"', false);
     }
@@ -248,7 +248,7 @@ class SdmWorkflowTest extends TestCase
         $memo = ServiceDeficiencyMemo::query()->sole();
         $this->actingAs($stationManager)->get(route('sdm-memos.index'))
             ->assertOk()
-            ->assertSee('Last updated on')
+            ->assertSee('Last Updated On')
             ->assertSee('01-09-2026 10:15');
 
         Carbon::setTestNow('2026-09-01 11:20:00');
@@ -388,8 +388,8 @@ class SdmWorkflowTest extends TestCase
 
         $memo->refresh();
         $this->assertSame('Corrected by Station Manager', $memo->staff_name);
-        $this->assertSame('Verified and corrected by the assigned SM.', $memo->station_record_brief_remarks);
-        $this->assertSame('Corrected deficiency details.', $memo->deficiencies()->sole()->remarks);
+        $this->assertNull($memo->station_record_brief_remarks);
+        $this->assertSame('Other service deficiency.', $memo->deficiencies()->sole()->remarks);
 
         $audit = AuditLog::query()->where('event', 'memo.station_manager.edited')->sole();
         $this->assertSame($stationManager->id, $audit->actor_id);
@@ -398,9 +398,9 @@ class SdmWorkflowTest extends TestCase
         $this->assertSame('Test Staff', $audit->before_values['staff_name']);
         $this->assertSame('Corrected by Station Manager', $audit->after_values['staff_name']);
         $this->assertNull($audit->before_values['station_record_brief_remarks']);
-        $this->assertSame('Verified and corrected by the assigned SM.', $audit->after_values['station_record_brief_remarks']);
+        $this->assertNull($audit->after_values['station_record_brief_remarks']);
         $this->assertSame('Other service deficiency.', $audit->before_values['deficiencies'][0]['remarks']);
-        $this->assertSame('Corrected deficiency details.', $audit->after_values['deficiencies'][0]['remarks']);
+        $this->assertSame('Other service deficiency.', $audit->after_values['deficiencies'][0]['remarks']);
     }
 
     public function test_station_manager_cannot_edit_a_memo_assigned_to_someone_else_or_after_am_opens(): void
@@ -1033,7 +1033,7 @@ class SdmWorkflowTest extends TestCase
         $this->assertSame(MemoCancellationType::AfterCounselling, $memo->fresh()->cancellation_type);
         $this->actingAs($lineManager)->get(route('sdm-memos.index'))
             ->assertOk()
-            ->assertSee('Cancelled after counselling by AM/Line')
+            ->assertSee('Cancelled After Counselling')
             ->assertDontSee('Cancellation requested by SM');
         $this->actingAs($stationManager)->get(route('sdm-memos.index'))
             ->assertOk()

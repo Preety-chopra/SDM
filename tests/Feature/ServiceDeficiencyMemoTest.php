@@ -231,9 +231,16 @@ class ServiceDeficiencyMemoTest extends TestCase
             ->assertSee($station->code.' · '.$station->name);
     }
 
-    public function test_create_form_displays_the_line_code_and_station_name_beside_memo_details(): void
+    #[TestWith(['1', 'L-1'])]
+    #[TestWith(['2', 'L-2'])]
+    #[TestWith(['10', 'L-10'])]
+    #[TestWith(['6N', 'L-6N'])]
+    #[TestWith(['L-1', 'L-1'])]
+    #[TestWith(['RED', 'RED'])]
+    #[TestWith(['AEL', 'AEL'])]
+    public function test_create_form_displays_the_line_code_and_station_name_beside_memo_details(string $lineCode, string $expectedLine): void
     {
-        [$user, $line, $station] = $this->stationUserWithLine();
+        [$user, , $station] = $this->stationUserWithLine($lineCode);
 
         $this->actingAs($user)
             ->get(route('sdm-memos.create'))
@@ -241,7 +248,7 @@ class ServiceDeficiencyMemoTest extends TestCase
             ->assertSeeInOrder([
                 'Memo details',
                 'data-memo-location',
-                '['.$line->code.' · '.$station->name.']',
+                '['.$expectedLine.' . '.$station->name.']',
             ], false);
     }
 
@@ -1606,7 +1613,7 @@ class ServiceDeficiencyMemoTest extends TestCase
             ])
             ->get(route('sdm-memos.create'))
             ->assertOk()
-            ->assertSee('<option value="'.$chosenStation->id.'" selected>L-RED Alternate</option>', false);
+            ->assertSee('<option value="'.$chosenStation->id.'" selected>RED Alternate</option>', false);
     }
 
     public function test_public_complaint_station_preserves_the_saved_choice_when_editing(): void
@@ -1624,7 +1631,7 @@ class ServiceDeficiencyMemoTest extends TestCase
             ->withSession(['auth.station_id' => $loginStation->id])
             ->get(route('sdm-memos.edit', $memo))
             ->assertOk()
-            ->assertSee('<option value="'.$complaintStation->id.'" selected>L-RED Complaint Station</option>', false);
+            ->assertSee('<option value="'.$complaintStation->id.'" selected>RED Complaint Station</option>', false);
     }
 
     public function test_station_controller_create_form_has_a_clear_submit_forwarding_prompt(): void

@@ -7,7 +7,10 @@ use App\Enums\CmcVerificationSdmTab;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
 use App\Models\AuditLog;
+use App\Models\MemoApproval;
 use App\Models\MemoAssessment;
+use App\Models\MemoAttachment;
+use App\Models\MemoWorkflowStep;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -15,6 +18,11 @@ use Illuminate\Support\Collection;
 
 interface ServiceDeficiencyMemoRepositoryInterface
 {
+    public function countAttachments(ServiceDeficiencyMemo $memo): int;
+
+    /** @param array<string, mixed> $attributes */
+    public function createAttachment(ServiceDeficiencyMemo $memo, array $attributes): MemoAttachment;
+
     /** @param array<string, int|string> $filters */
     public function paginateFor(User $user, array $filters = [], ?WorkflowStage $pendingStage = null, ?string $category = null, ?AmCmcReceivedSdmTab $receivedTab = null, ?CmcVerificationSdmTab $verificationTab = null): LengthAwarePaginator;
 
@@ -44,6 +52,14 @@ interface ServiceDeficiencyMemoRepositoryInterface
      * @return Collection<int, ServiceDeficiencyMemo>
      */
     public function bulkCmcAssessmentMemos(User $user, array $memoIds): Collection;
+
+    /**
+     * @param  list<int>  $memoIds
+     * @return Collection<int, ServiceDeficiencyMemo>
+     */
+    public function bulkLineManagerHandoverMemos(array $memoIds): Collection;
+
+    public function handoverLineManagerAssignment(MemoApproval|MemoWorkflowStep $assignment, User $recipient): void;
 
     /**
      * @param  array<string, int|string>  $filters

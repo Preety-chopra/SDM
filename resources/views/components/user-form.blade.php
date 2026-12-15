@@ -42,7 +42,7 @@
             <select id="line_id" name="line_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
                 <option value="">Select a line</option>
                 @foreach ($lines as $line)
-                    <option value="{{ $line->id }}" @selected((string) old('line_id', $managedUser?->station?->line_id) === (string) $line->id)>{{ $line->code }} · {{ $line->name }}</option>
+                    <option value="{{ $line->id }}" @selected((string) old('line_id', $managedUser?->station?->line_id) === (string) $line->id)>{{ \App\Support\LineCode::display($line->code) }} · {{ $line->name }}</option>
                 @endforeach
             </select>
             <x-input-error :messages="$errors->get('line_id')" class="mt-2" />
@@ -52,7 +52,7 @@
             <select id="station_id" name="station_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
                 <option value="">Select a station</option>
                 @foreach ($stations as $station)
-                    <option value="{{ $station->id }}" @selected((string) old('station_id', $managedUser?->station_id) === (string) $station->id)>{{ $station->metroLine->code }} · {{ $station->code }} · {{ $station->name }}</option>
+                    <option value="{{ $station->id }}" @selected((string) old('station_id', $managedUser?->station_id) === (string) $station->id)>{{ \App\Support\LineCode::display($station->metroLine->code) }} · {{ $station->code }} · {{ $station->name }}</option>
                 @endforeach
             </select>
             <x-input-error :messages="$errors->get('station_id')" class="mt-2" />

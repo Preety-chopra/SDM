@@ -1,4 +1,5 @@
 import { Chart, registerables } from 'chart.js';
+import { formatLineCode } from './line-code.js';
 
 Chart.register(...registerables);
 
@@ -360,6 +361,7 @@ export function createDashboardCharts(config) {
 
 export function createLineManagerDashboardCharts(config) {
     return {
+        formatLineCode,
         charts: [],
         lineModalOpen: false,
         lineModalLoading: false,
@@ -423,7 +425,7 @@ export function createLineManagerDashboardCharts(config) {
                         onClick: (_event, elements) => {
                             if (!elements.length) return;
 
-                            this.openLineModal(config.lineDistribution.labels[elements[0].index]);
+                            this.openLineModal(config.lineDistribution.codes?.[elements[0].index] ?? config.lineDistribution.labels[elements[0].index]);
                         },
                         onHover: (event, elements) => {
                             if (event.native?.target) {

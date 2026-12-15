@@ -38,7 +38,7 @@ class StationControllerMemoPortalTest extends TestCase
     {
         [$controller] = $this->stationControllerWithHierarchy();
 
-        $this->actingAs($controller)->get(route('sdm-memos.create'))
+        $response = $this->actingAs($controller)->get(route('sdm-memos.create'))
             ->assertOk()
             ->assertSee('data-station-controller-navigation', false)
             ->assertSee(route('sdm-memos.create'), false)
@@ -48,9 +48,16 @@ class StationControllerMemoPortalTest extends TestCase
             ->assertSee('View All')
             ->assertSee('Drafts')
             ->assertDontSee('data-app-sidebar', false)
-            ->assertDontSee(route('dashboard'), false)
             ->assertSee(route('feedback.inbox'), false)
             ->assertSee(route('profile.edit'), false);
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $links = (new \DOMXPath($document))->query('//nav[@data-station-controller-navigation]//a');
+
+        $this->assertSame([
+            route('sdm-memos.create'), route('sdm-memos.index'), route('sdm-memos.drafts'),
+        ], array_map(fn ($link): string => $link->getAttribute('href'), iterator_to_array($links)));
     }
 
     public function test_station_controller_can_open_the_create_form_when_the_feedback_inbox_route_is_missing(): void
@@ -119,6 +126,10 @@ class StationControllerMemoPortalTest extends TestCase
     }
 
     #[TestWith(['sdm-memos.index', MemoStatus::Submitted, 'RED', 'RED'])]
+    #[TestWith(['sdm-memos.index', MemoStatus::Submitted, '1', 'L-1'])]
+    #[TestWith(['sdm-memos.index', MemoStatus::Submitted, '6N', 'L-6N'])]
+    #[TestWith(['sdm-memos.drafts', MemoStatus::Draft, '2', 'L-2'])]
+    #[TestWith(['sdm-memos.drafts', MemoStatus::Draft, 'L-2', 'L-2'])]
     #[TestWith(['sdm-memos.drafts', MemoStatus::Draft, null, 'Red Line'])]
     public function test_station_controller_lists_line_and_station_in_separate_columns(string $route, MemoStatus $status, ?string $lineCode, string $expectedLine): void
     {
@@ -156,8 +167,8 @@ class StationControllerMemoPortalTest extends TestCase
         @$document->loadHTML($response->getContent());
         $xpath = new \DOMXPath($document);
 
-        $this->assertSame(9, $xpath->query('//thead/tr/th')->length);
-        $this->assertSame(9, $xpath->query('//tbody/tr/td')->length);
+        $this->assertSame(10, $xpath->query('//thead/tr/th')->length);
+        $this->assertSame(10, $xpath->query('//tbody/tr/td')->length);
         $this->assertSame(route('sdm-memos.show', $memo), $xpath->evaluate('string(//tbody/tr/td[2]/descendant::a[normalize-space(.) = "SDM-LINK"]/@href)'));
     }
 

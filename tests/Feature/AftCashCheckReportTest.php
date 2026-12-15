@@ -146,7 +146,7 @@ class AftCashCheckReportTest extends TestCase
         $this->get(route('aft-cash-check-reports.index'))->assertOk()->assertSee($report->report_number);
         $this->actingAs($reviewers['dgm'])->get(route('aft-cash-check-reports.index', ['pending' => 1]))
             ->assertOk()->assertSee($report->report_number);
-        $this->get(route('aft-cash-check-reports.show', $report))->assertOk()->assertSee('SARTAJ AHAMAD');
+        $this->get(route('aft-cash-check-reports.show', $report))->assertOk()->assertSee('SARTAJ AHAMAD')->assertSeeText('L-7');
     }
 
     public function test_aft_can_open_the_digital_format_and_save_an_incomplete_multi_row_draft(): void

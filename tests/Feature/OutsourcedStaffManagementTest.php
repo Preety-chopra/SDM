@@ -12,6 +12,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\TestCase;
 use ZipArchive;
@@ -161,13 +162,20 @@ class OutsourcedStaffManagementTest extends TestCase
             ->assertViewHas('staff', fn ($rows) => str_contains($rows->url(2), 'is_active='));
     }
 
-    public function test_staff_list_is_paginated_and_does_not_expose_aadhaar(): void
+    #[TestWith([[], 10, 10])]
+    #[TestWith([['per_page' => 25], 25, 25])]
+    #[TestWith([['per_page' => 25, 'page' => 2], 25, 1])]
+    public function test_staff_list_is_paginated_and_does_not_expose_aadhaar(array $query, int $perPage, int $count): void
     {
         OutsourcedStaff::factory()->count(26)->create(['aadhaar_number' => '012345678901']);
 
-        $this->actingAs($this->administrator())->get(route('outsourced-staff.index'))
-            ->assertOk()->assertDontSee('012345678901', false)
-            ->assertViewHas('staff', fn ($rows) => $rows->total() === 26 && $rows->count() === 25);
+        $response = $this->actingAs($this->administrator())->get(route('outsourced-staff.index', $query));
+
+        $response->assertOk()->assertDontSee('012345678901', false);
+        $staff = $response->viewData('staff');
+        $this->assertSame(26, $staff->total());
+        $this->assertSame($perPage, $staff->perPage());
+        $this->assertCount($count, $staff);
     }
 
     public function test_guests_are_redirected_to_login(): void

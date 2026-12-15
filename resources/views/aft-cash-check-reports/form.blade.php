@@ -64,7 +64,7 @@
                                     <label :for="'cash-' + row._key + '-line'" class="sr-only">Line (required on submission) <span x-text="'· cash check ' + (index + 1)"></span></label>
                                     <select :id="'cash-' + row._key + '-line'" :name="'entries[' + index + '][line_id]'" x-model="row.line_id" @change="changeLine(row)" required class="{{ $inputClass }}">
                                         <option value="">Choose line</option>
-                                        @foreach($lines as $line)<option value="{{ $line->id }}">{{ $line->code }} · {{ $line->name }}</option>@endforeach
+                                        @foreach($lines as $line)<option value="{{ $line->id }}">{{ \App\Support\LineCode::display($line->code) }} · {{ $line->name }}</option>@endforeach
                                     </select>
                                 </td>
                                 <td class="{{ $cellClass }} min-w-64">

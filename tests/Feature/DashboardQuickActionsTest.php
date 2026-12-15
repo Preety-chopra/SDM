@@ -16,7 +16,7 @@ class DashboardQuickActionsTest extends TestCase
     #[TestWith([UserRole::Administrator, 'Administrator Dashboard'])]
     #[TestWith([UserRole::StationManager, 'Station Manager (Line) Dashboard'])]
     #[TestWith([UserRole::AssistantManager, 'AM/Manager (Line) Dashboard'])]
-    #[TestWith([UserRole::ManagerOperations, 'Manager CMC Dashboard'])]
+    #[TestWith([UserRole::ManagerOperations, 'AM/Manager CMC Dashboard'])]
     #[TestWith([UserRole::CmcTeamLead, 'CMC SM Dashboard'])]
     #[TestWith([UserRole::CmcStaff, 'CMC Staff Dashboard'])]
     #[TestWith([UserRole::DeputyGeneralManager, 'DGM/CMC Dashboard'])]

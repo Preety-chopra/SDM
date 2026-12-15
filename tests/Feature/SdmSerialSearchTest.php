@@ -16,6 +16,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class SdmSerialSearchTest extends TestCase
@@ -31,8 +32,8 @@ class SdmSerialSearchTest extends TestCase
     public static function searchableRoles(): array
     {
         return array_combine(
-            array_map(fn (UserRole $role) => $role->value, array_filter(UserRole::cases(), fn (UserRole $role) => $role !== UserRole::Station)),
-            array_map(fn (UserRole $role) => [$role], array_filter(UserRole::cases(), fn (UserRole $role) => $role !== UserRole::Station)),
+            array_map(fn (UserRole $role) => $role->value, array_filter(UserRole::cases(), fn (UserRole $role) => ! in_array($role, [UserRole::Station, UserRole::DgmAft], true))),
+            array_map(fn (UserRole $role) => [$role], array_filter(UserRole::cases(), fn (UserRole $role) => ! in_array($role, [UserRole::Station, UserRole::DgmAft], true))),
         );
     }
 
@@ -50,6 +51,15 @@ class SdmSerialSearchTest extends TestCase
             ->assertViewHas('memos', fn ($memos) => $memos->pluck('id')->all() === [$match->id]);
 
         $this->assertSearchesAreInColumnHeaders($response->getContent());
+    }
+
+    public function test_dgm_aft_cannot_search_assigned_memos_by_serial_number(): void
+    {
+        $user = $this->user(UserRole::DgmAft);
+        $memo = $this->memo('DGM-AFT-PRIVATE-SDM', $user);
+
+        $this->actingAs($user)->get(route('sdm-memos.index', ['serial_number' => $memo->serial_number]))
+            ->assertForbidden();
     }
 
     public function test_search_respects_station_manager_assignment_and_does_not_reveal_another_list(): void
@@ -134,9 +144,11 @@ class SdmSerialSearchTest extends TestCase
             ->assertOk()->assertViewHas('memos', fn ($memos) => $memos->isEmpty());
     }
 
-    public function test_dashboard_without_an_sdm_list_does_not_show_an_inactive_search(): void
+    #[TestWith([UserRole::Aft])]
+    #[TestWith([UserRole::DgmAft])]
+    public function test_dashboard_without_an_sdm_list_does_not_show_an_inactive_search(UserRole $role): void
     {
-        $this->actingAs($this->user(UserRole::Aft))->get(route('dashboard'))
+        $this->actingAs($this->user($role))->get(route('dashboard'))
             ->assertOk()->assertDontSee('data-sdm-serial-search', false);
     }
 
@@ -145,11 +157,10 @@ class SdmSerialSearchTest extends TestCase
         return [
             'station manager' => [UserRole::StationManager, WorkflowStepType::StationManager, 'stationManagerDashboard'],
             'line manager' => [UserRole::AssistantManager, WorkflowStepType::LineReview, 'lineManagerDashboard'],
-            'manager CMC' => [UserRole::ManagerOperations, WorkflowStepType::AmCmcToScrutiny, 'workflowRoleDashboard'],
+            'AM/Manager CMC' => [UserRole::ManagerOperations, WorkflowStepType::AmCmcToScrutiny, 'workflowRoleDashboard'],
             'CMC SM' => [UserRole::CmcTeamLead, WorkflowStepType::CmcAssignment, 'workflowRoleDashboard'],
             'CMC staff' => [UserRole::CmcStaff, WorkflowStepType::CmcAssessment, 'workflowRoleDashboard'],
             'DGM CMC' => [UserRole::DeputyGeneralManager, WorkflowStepType::DgmApproval, 'workflowRoleDashboard'],
-            'DGM AFT' => [UserRole::DgmAft, WorkflowStepType::DgmAftReview, 'workflowRoleDashboard'],
         ];
     }
 

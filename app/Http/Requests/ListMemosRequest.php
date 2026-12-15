@@ -65,7 +65,9 @@ class ListMemosRequest extends FormRequest
             'submitted_date_from' => ['nullable', 'date_format:Y-m-d'],
             'submitted_date_to' => ['nullable', 'date_format:Y-m-d', Rule::when($this->filled('submitted_date_from'), ['after_or_equal:submitted_date_from'])],
             'submitted_to' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', Rule::enum($statusEnum)],
+            'status' => ['nullable', $this->user()?->hasRole(UserRole::AssistantManager->value)
+                ? Rule::in(array_column(MemoStatus::lineManagerFilterCases(), 'value'))
+                : Rule::enum($statusEnum)],
             'acknowledge_notifications' => ['nullable', 'boolean'],
         ];
     }

@@ -106,6 +106,7 @@ final class StationManagerDashboardRepository implements StationManagerDashboard
     {
         return match ($status) {
             null => $query,
+            StationManagerDashboardStatus::GeneratedByMe => $query->where('created_by', $manager->id),
             StationManagerDashboardStatus::SubmittedBySc => $query->where(fn (Builder $query) => $query
                 ->where('created_by_station_controller', true)
                 ->orWhere(fn (Builder $query) => $query->whereNull('created_by_station_controller')

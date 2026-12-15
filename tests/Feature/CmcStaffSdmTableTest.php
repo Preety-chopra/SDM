@@ -96,7 +96,7 @@ class CmcStaffSdmTableTest extends TestCase
 
         $this->assertSame(['0', '2500'], $response->viewData('assessmentFilterOptions')['proposed_penalty_amount']->pluck('value')->all());
         $this->assertSame(16, $response->viewData('memos')->total());
-        $this->assertCount(1, $response->viewData('memos')->items());
+        $this->assertCount(6, $response->viewData('memos')->items());
         $response->assertSee('value="2500" selected', false);
         $this->get(route('sdm-memos.index', ['proposed_penalty_amount' => '']))->assertOk()
             ->assertViewHas('memos', fn ($memos): bool => $memos->total() === 17);

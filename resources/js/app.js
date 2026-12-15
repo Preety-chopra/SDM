@@ -19,6 +19,7 @@ import { createRecallLetterEmployee, createRecallLetterNumber } from './recall-l
 import { preventInputWheelChanges } from './input-wheel-guard';
 import { createLoginStationSelect } from './login-station-select';
 import { createStationLineFilter } from './station-line-filter';
+import { formatLineCode } from './line-code';
 import { attachCharacterCount } from './character-count';
 import { createColumnFilterDropdown } from './column-filter-dropdown';
 import { createSdmTextSuggestions } from './sdm-text-suggestions';
@@ -31,6 +32,7 @@ import { installTableDateSorting, sortDateRows } from './table-date-sorting';
 preventInputWheelChanges();
 
 window.Alpine = Alpine;
+Alpine.magic('lineCode', () => formatLineCode);
 Alpine.magic('sortDates', () => (rows, column, direction) => sortDateRows(rows, (row) => row[column], direction));
 
 Alpine.directive('character-count', (element, bindings, { cleanup }) => {

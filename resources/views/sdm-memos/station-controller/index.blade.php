@@ -33,9 +33,10 @@
                     <table data-server-paginated class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50 dark:bg-gray-900">
                             <tr>
-                                @foreach (['S. No.', 'SDM serial number', 'SDM type', 'Deficiency', 'Line', 'Station', 'Submitted on', 'Submitted to', 'Status'] as $heading)
+                                @foreach (['S. No.', 'SDM serial number', 'SDM type', 'Deficiency', 'Line', 'Station', 'Submitted on', 'Submitted to', 'Status', 'Last Updated On'] as $heading)
                                     <th scope="col" class="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                                         @if($heading === 'Submitted on')<x-table-date-sort column="submitted_at" :label="$heading" />@endif
+                                        @if($heading === 'Last Updated On')<x-table-date-sort column="updated_at" :label="$heading" />@endif
                                         @if($heading === 'SDM serial number')
                                             {{ $heading }}
                                             <x-sdm-serial-search form="sdm-filter-form" :suggestions="$serialSuggestions" />
@@ -52,7 +53,7 @@
                                             <x-column-filter-dropdown label="Line" :active="filled($filters['line_code'] ?? null)">
                                                 <select form="sdm-filter-form" name="line_code" aria-label="Filter by line" @change="$el.form.requestSubmit()" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
                                                     <option value="">All lines</option>
-                                                    @foreach($lines as $line)<option value="{{ $line->code }}" data-search-label="{{ $line->name }}" data-option-detail="{{ $line->name }}" @selected(($filters['line_code'] ?? '') === $line->code)>{{ $line->code }}</option>@endforeach
+                                                    @foreach($lines as $line)<option value="{{ $line->code }}" data-search-label="{{ $line->name }}" data-option-detail="{{ $line->name }}" @selected(($filters['line_code'] ?? '') === $line->code)>{{ \App\Support\LineCode::display($line->code) }}</option>@endforeach
                                                 </select>
                                             </x-column-filter-dropdown>
                                         @elseif($heading === 'Station')
@@ -110,7 +111,7 @@
                                     <td class="min-w-64 px-4 py-4 text-sm text-gray-700 dark:text-gray-200">
                                         {{ $memo->deficiencyLabels()->join(', ') ?: '—' }}
                                     </td>
-                                    <td class="whitespace-nowrap px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->line_code ?: ($memo->line_name ?: '—') }}</td>
+                                    <td class="whitespace-nowrap px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ \App\Support\LineCode::display($memo->line_code) ?: ($memo->line_name ?: '—') }}</td>
                                     <td class="px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->station_name ?: '—' }}</td>
                                     <td class="whitespace-nowrap px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->submitted_at?->format('d-m-Y H:i') ?? '—' }}</td>
                                     <td class="px-4 py-4 text-sm text-gray-700 dark:text-gray-200">
@@ -126,10 +127,11 @@
                                             'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' => ! $isPending,
                                         ])>{{ $memo->stationControllerStatusLabel() }}</span>
                                     </td>
+                                    <td class="whitespace-nowrap px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->updated_at?->format('d-m-Y H:i') ?? '—' }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="9" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : (count($filters) ? 'No SDMs match the selected filters.' : 'You have not submitted any SDMs yet.') }}</td>
+                                    <td colspan="10" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : (count($filters) ? 'No SDMs match the selected filters.' : 'You have not submitted any SDMs yet.') }}</td>
                                 </tr>
                             @endforelse
                         </tbody>

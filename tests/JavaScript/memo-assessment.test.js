@@ -261,13 +261,12 @@ test('the review card heading updates to the chosen deficiency label', () => {
     form.deficiencyOptions = [{ value: 'late_reporting', label: 'Late reporting', clause_id: 12 }];
     const source = readFileSync(new URL('../../resources/views/sdm-memos/partials/assessment-clauses.blade.php', import.meta.url), 'utf8');
     const expression = source.match(/<strong x-text="([^"]+)"/)[1]
-        .replaceAll('{{ $clause->serial_number }}', '4')
         .replaceAll('{{ $clause->id }}', '12')
         .replace('@js($clause->description)', JSON.stringify('Combined contractual clause'));
 
     form.addDeficiency('late_reporting');
 
-    assert.equal(runInNewContext(`with (form) { ${expression} }`, { form }), '4. Late reporting');
+    assert.equal(runInNewContext(`with (form) { ${expression} }`, { form }), 'Late reporting');
 });
 
 test('worker-day and loss-cost inputs recalculate their selected contractual penalties', () => {
@@ -283,4 +282,57 @@ test('worker-day and loss-cost inputs recalculate their selected contractual pen
     assert.equal(form.clauseAmounts['11'], 6000);
     assert.equal(form.clauseAmounts['12'], 6500);
     assert.equal(form.proposedTotal, 12500);
+});
+
+test('Done refreshes added penalties and points and finishes editing without submitting', () => {
+    const { form } = assessment();
+    form.deficiencyOptions = [
+        { value: 'overcharging', clause_id: '12', points: 10 },
+        { value: 'late_reporting', clause_id: '13', points: 0 },
+    ];
+    form.clauses = { 12: { amount: 1000 }, 13: { amount: 500, maximum: 500 } };
+    form.addDeficiency('overcharging');
+    form.addDeficiency('late_reporting');
+    form.clauseAmounts['12'] = '750';
+    Object.assign(form.additionalDeficiencies.late_reporting, { booked_shift_from: '09:00', actual_reporting_time: '09:20' });
+    form.proposedTotal = '100';
+    form.negativePoints = 0;
+
+    form.completeDeficiencies();
+
+    assert.equal(form.proposedTotal, 950);
+    assert.equal(form.negativePoints, 10);
+    assert.equal(form.editingDeficiencies, false);
+    assert.equal(form.additionalDeficiencies.overcharging.type, 'overcharging');
+
+    form.removeDeficiency('late_reporting');
+    form.addDeficiency('late_reporting');
+
+    assert.equal(form.editingDeficiencies, true);
+});
+
+test('Done keeps the added details open and reports invalid inputs', () => {
+    const { form } = assessment();
+    let reported = false;
+    form.$el.querySelectorAll = () => [{ reportValidity: () => { reported = true; return false; } }];
+
+    form.completeDeficiencies();
+
+    assert.equal(reported, true);
+    assert.equal(form.editingDeficiencies, true);
+});
+
+test('Done clears a previous cash mismatch penalty when only hidden cash remains', () => {
+    const { form } = assessment();
+    form.deficiencyOptions = [{ value: 'cash_check', clause_id: '12', points: null }];
+    form.clauses = { 12: { amount: 0 } };
+    form.addDeficiency('cash_check');
+    Object.assign(form.additionalDeficiencies.cash_check, { amount: 100, hidden_cash_amount: 1 });
+    form.updateDeficiency('cash_check');
+    form.additionalDeficiencies.cash_check.amount = '';
+
+    form.completeDeficiencies();
+
+    assert.equal(form.proposedTotal, 100);
+    assert.equal(form.negativePoints, 10);
 });

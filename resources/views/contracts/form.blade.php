@@ -35,7 +35,7 @@
                                 <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition hover:border-emerald-400 hover:bg-emerald-50/50 dark:hover:border-emerald-600 dark:hover:bg-emerald-950/20" :class="lineIds.includes('{{ $line->id }}') ? 'border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600 dark:border-emerald-500 dark:bg-emerald-950/30 dark:ring-emerald-500' : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900'">
                                     <input type="checkbox" name="line_ids[]" value="{{ $line->id }}" x-model="lineIds" @change="pruneStations" class="mt-0.5 rounded border-gray-300 text-emerald-700 focus:ring-emerald-600 dark:border-gray-600 dark:bg-gray-800">
                                     <span class="min-w-0">
-                                        <span class="block text-sm font-semibold text-gray-950 dark:text-white">{{ $line->code }}</span>
+                                        <span class="block text-sm font-semibold text-gray-950 dark:text-white">{{ \App\Support\LineCode::display($line->code) }}</span>
                                         <span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ $line->name }}</span>
                                         <span class="mt-2 block text-xs font-medium text-emerald-700 dark:text-emerald-400" x-show="lineIds.includes('{{ $line->id }}')"><span x-text="stationCountForLine('{{ $line->id }}')"></span> selected</span>
                                     </span>
@@ -69,7 +69,7 @@
                                     <section x-cloak x-show="lineIds.includes('{{ $line->id }}')" class="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
                                         <div class="flex flex-col gap-3 border-b border-gray-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-gray-700">
                                             <div>
-                                                <h4 class="text-sm font-semibold text-gray-950 dark:text-white">{{ $line->code }} · {{ $line->name }}</h4>
+                                                <h4 class="text-sm font-semibold text-gray-950 dark:text-white">{{ \App\Support\LineCode::display($line->code) }} · {{ $line->name }}</h4>
                                                 <p class="text-xs text-gray-500 dark:text-gray-400"><span x-text="stationCountForLine('{{ $line->id }}')"></span> of {{ $lineStations->count() }} stations selected</p>
                                             </div>
                                             <div class="flex gap-2">

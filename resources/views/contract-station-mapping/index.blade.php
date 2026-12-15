@@ -73,7 +73,7 @@
                     <tbody>
                         <tr>
                             <th colspan="{{ $status === 'published' ? 7 : 6 }}" class="bg-gray-100 px-4 py-2 font-semibold text-gray-900 dark:bg-gray-900/70 dark:text-white">
-                                {{ $lineCode === null ? 'Unassigned line' : (ctype_digit($lineCode) ? 'Line '.$lineCode : $lineCode) }}
+                                {{ \App\Support\LineCode::display($lineCode) ?? 'Unassigned line' }}
                             </th>
                         </tr>
                     </tbody>

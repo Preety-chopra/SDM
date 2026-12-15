@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\LineManagerDashboardMemosRequest;
 use App\Models\ServiceDeficiencyMemo;
 use App\Services\LineManagerDashboardService;
+use App\Support\LineCode;
 use Illuminate\Http\JsonResponse;
 
 class LineManagerDashboardMemosController extends Controller
@@ -29,9 +30,9 @@ class LineManagerDashboardMemosController extends Controller
             'memos' => $memos->take(100)->map(fn (ServiceDeficiencyMemo $memo): array => [
                 'id' => $memo->id,
                 'service' => $memo->service_type->code(),
-                'line' => $memo->line_code ?: 'Not recorded',
+                'line' => LineCode::display($memo->line_code) ?: 'Not recorded',
                 'station' => $memo->station_name ?: 'Not recorded',
-                'status' => $memo->status->label(),
+                'status' => $memo->lineManagerStatusLabel(),
                 'submitted_at' => $memo->submitted_at?->format('d M Y'),
                 'url' => route('sdm-memos.show', $memo),
             ])->values(),

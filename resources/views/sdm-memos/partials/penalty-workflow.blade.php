@@ -1,7 +1,7 @@
 @php
     $currentStep = $memo->currentWorkflowStep;
     $cmcRevertLabel = auth()->user()->can('returnFromCmc', $memo)
-        ? ($memo->latestCompletedCmcStaffStep ? 'Revert to CMC Staff' : 'Revert to AM/Manager CMC')
+        ? ($memo->latestCompletedCmcStaffStep ? 'Revert to CMC Staff' : 'Revert to AM/AM/Manager CMC')
         : null;
     $assignmentStage = $currentStep?->stage === \App\Enums\WorkflowStepType::CmcAssignment;
     $lineReviewStage = $currentStep?->stage === \App\Enums\WorkflowStepType::LineReview;
@@ -66,14 +66,14 @@
 <section data-table-output-ignore data-table-pagination-ignore class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div><h3 class="font-semibold text-gray-900 dark:text-white">Contract assessment</h3><p class="mt-1 text-sm text-gray-500">{{ $memo->serviceContract?->contract_number }} · {{ $memo->service_type->label() }}</p></div>
-        @if($currentStep)<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Current: {{ $currentStep->stage->label() }}</span>@endif
+        @if($currentStep)<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Current: {{ $isLineManagerViewer ? $memoStatusLabel : $currentStep->stage->label() }}</span>@endif
     </div>
-    @if($memo->assessments->isNotEmpty())
+    @if($visibleAssessments->isNotEmpty())
         @php
             $reviewNumbers = [];
         @endphp
         <div class="mt-5 flex flex-col gap-4">
-            @foreach($memo->assessments as $assessment)
+            @foreach($visibleAssessments as $assessment)
                 @php
                     $reviewNumber = ($reviewNumbers[$assessment->source_stage] ?? 0) + 1;
                     $reviewNumbers[$assessment->source_stage] = $reviewNumber;
@@ -450,7 +450,7 @@
                     @unless($cmcRevertLabel)
                         <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Revert for rechecking</button>
                     @endunless
-                    <button name="action" value="forward" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to Manager CMC</button>
+                    <button name="action" value="forward" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to AM/Manager CMC</button>
                 @elseif($amCmcToDgmStage)
                     <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Revert to SM/CMC for rechecking</button>
                     <button name="action" value="forward" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to DGM/CMC</button>
@@ -463,7 +463,7 @@
                 @elseif($currentStep->stage === \App\Enums\WorkflowStepType::DgmCmcToReview)
                     <button name="action" value="forward" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to AM CMC for review</button>
                 @else
-                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Verify and forward</button>
+                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">{{ auth()->user()->hasRole(\App\Enums\UserRole::ManagerOperations->value) ? 'Forward to SM CMC' : 'Verify and forward' }}</button>
                     @if($currentStep->stage === \App\Enums\WorkflowStepType::StationManager)
                         <button name="action" value="request_cancellation" data-sdm-confirm data-confirmation-action="Request cancellation" class="rounded-lg border border-rose-600 px-5 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-500 dark:text-rose-300 dark:hover:bg-rose-950/40">Request for cancellation</button>
                         <x-memo-station-manager-actions :memo="$memo" />
@@ -579,7 +579,7 @@
 @endif
 
 
-@if($approvedAssessment)
+@if($approvedAssessment && ! $isLineManagerViewer)
     @php($objectionsByLetter = $memo->objections->keyBy('memo_penalty_letter_id'))
     <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <h3 class="font-semibold">Penalty letter, objection, and deduction</h3>

@@ -12,12 +12,6 @@ final class LoginCaptchaService
 {
     public const SESSION_KEY = 'auth.captcha';
 
-    private const DIGITS = '23456789';
-
-    private const LOWERCASE = 'abcdefghijkmnpqrstuvwxyz';
-
-    private const UPPERCASE = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-
     public function __construct(private Session $session, private AuditService $audit) {}
 
     public function image(): string
@@ -44,7 +38,7 @@ final class LoginCaptchaService
         // Consume before any checks, including a missing answer or corrupt payload.
         $encrypted = $this->session->pull(self::SESSION_KEY);
 
-        if (is_string($encrypted) && is_string($answer) && strlen($answer) === 6) {
+        if (is_string($encrypted) && is_string($answer) && preg_match('/\A[0-9]{6}\z/', $answer) === 1) {
             try {
                 $payload = json_decode(Crypt::decryptString($encrypted), true, flags: JSON_THROW_ON_ERROR);
 
@@ -67,18 +61,12 @@ final class LoginCaptchaService
 
     private function generateCode(): string
     {
-        $alphabet = self::DIGITS.self::LOWERCASE.self::UPPERCASE;
-        $characters = [];
-        foreach ([self::DIGITS, self::LOWERCASE, self::UPPERCASE, $alphabet, $alphabet, $alphabet] as $pool) {
-            $characters[] = $pool[random_int(0, strlen($pool) - 1)];
+        $code = '';
+        for ($index = 0; $index < 6; $index++) {
+            $code .= random_int(0, 9);
         }
 
-        for ($index = count($characters) - 1; $index > 0; $index--) {
-            $other = random_int(0, $index);
-            [$characters[$index], $characters[$other]] = [$characters[$other], $characters[$index]];
-        }
-
-        return implode('', $characters);
+        return $code;
     }
 
     private function render(#[\SensitiveParameter] string $code, string $font): string

@@ -7,6 +7,7 @@ use App\Enums\MemoStatus;
 use App\Enums\SdmType;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
+use App\Support\LineCode;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -35,7 +36,8 @@ final class LineManagerDashboardService
             'forwarded_count' => $summary['forwarded'],
             'cancelled_count' => $summary['cancelled'],
             'line_distribution' => [
-                'labels' => $lineRows->map(fn (object $row): string => $row->line_code ?: 'N/A')->all(),
+                'labels' => $lineRows->map(fn (object $row): string => LineCode::display($row->line_code) ?: 'N/A')->all(),
+                'codes' => $lineRows->pluck('line_code')->all(),
                 'counts' => $lineRows->map(fn (object $row): int => (int) $row->aggregate)->all(),
                 'colors' => $lineRows->pluck('color')->all(),
             ],

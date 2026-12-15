@@ -103,6 +103,17 @@ class EmployeeHistoryTest extends TestCase
             ->assertDontSee('href="'.route('employee-history.index').'"', false);
     }
 
+    public function test_history_line_columns_prefix_numeric_codes_for_live_and_imported_memos(): void
+    {
+        $contractor = Contractor::factory()->create();
+        $this->memo(['contractor_id' => $contractor->id, 'serial_number' => 'LIVE-LINE', 'line_code' => '2']);
+        $this->historical($contractor, ['memo_number' => 'IMPORTED-LINE', 'source_line' => '6N']);
+
+        $this->actingAs($this->user(UserRole::CmcTeamLead))->get('/employee-history?'.http_build_query([
+            'contractor_id' => $contractor->id, 'employee_number' => '009001',
+        ]))->assertOk()->assertViewHas('report', fn ($report): bool => $report->rows->pluck('line')->all() === ['L-6N', 'L-2']);
+    }
+
     #[DataProvider('cmcRoles')]
     public function test_search_shows_live_and_imported_records_for_the_exact_employee_and_contractor(UserRole $role): void
     {
@@ -161,7 +172,7 @@ class EmployeeHistoryTest extends TestCase
         $cells = fn (string $query) => array_map(fn ($cell) => trim($cell->nodeName === 'th' ? $xpath->evaluate('string(.//button[@popovertarget]/span[1] | ./text()[normalize-space()])', $cell) : $cell->textContent), iterator_to_array($xpath->query($query)));
 
         $this->assertSame(['Sr.No.', 'SDM serial number', 'Incident Date', 'Line', 'Station', 'Discrepancies', 'Proposed Action on outsourced Staff', 'Proposed Penalty Amount on Contractor', 'Proposed Negative Points on Outsourced staff', 'Cumulative Negative Points on staff'], $cells('//table/thead/tr[last()]/th'));
-        $this->assertSame(['1', '00047', '01-Jan-25', '2S', 'HCC', 'Left post early', 'Warning', '200', '2.5', '2.5'], $cells('//table/tbody/tr[1]/td'));
+        $this->assertSame(['1', '00047', '01-Jan-25', 'L-2S', 'HCC', 'Left post early', 'Warning', '200', '2.5', '2.5'], $cells('//table/tbody/tr[1]/td'));
         $this->assertSame(['Warning', '300', '3', '5.5'], array_slice($cells('//table/tbody/tr[2]/td'), 6));
         $this->assertSame(['3', 'UNDATED', 'May 2026'], array_slice($cells('//table/tbody/tr[3]/td'), 0, 3));
         $this->assertSame('5.5', $cells('//table/tbody/tr[3]/td[last()]')[0]);
@@ -409,7 +420,7 @@ class EmployeeHistoryTest extends TestCase
             'Cumulative Negative Points', 'Proposed Negative Points', 'Proposed Action', 'SNO', 'ON DUTY STAFF', 'FILE NO', 'Aadhar Number', 'C&P No',
         ], array_map(fn (\DOMNode $cell): string => trim($xpath->evaluate('string(.//button[@popovertarget]/span[1] | ./text()[normalize-space()])', $cell)), iterator_to_array($xpath->query($table.'/thead/tr/th'))));
         $this->assertSame([
-            '1', 'HISTORY-42', '—', 'Reported late', '8 E', 'TEST STATION', '01 Jan 2025', '₹1,235', '0', '2.5', 'Written warning',
+            '1', 'HISTORY-42', '—', 'Reported late', 'L-8 E', 'TEST STATION', '01 Jan 2025', '₹1,235', '0', '2.5', 'Written warning',
             '1', 'Workbook Staff', '009001', 'XXXX XXXX 9012', 'CP/42',
         ], array_map($cellText, iterator_to_array($xpath->query($table.'/tbody/tr[1]/td'))));
         $this->assertSame([

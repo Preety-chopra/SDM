@@ -259,11 +259,11 @@ class LineSectionsTest extends TestCase
         $revision = ServiceContract::query()->where('version', 2)->sole();
         $this->assertSame($target->id, $revision->line_id);
         $this->assertSame([$target->id], $revision->lines->modelKeys());
-        $this->assertSame(['7 - Station 1 - Station 1'], app(ServiceContractService::class)->locationSummaries($revision->load('stations'))->all());
+        $this->assertSame(['L-7 - Station 1 - Station 1'], app(ServiceContractService::class)->locationSummaries($revision->load('stations'))->all());
 
         $currentContract = $contract->fresh();
         app(ServiceContractRepositoryInterface::class)->setStations($currentContract, collect([$stations[1]->fresh()]), $administrator->id);
-        $this->assertSame(['7 - Station 2 - Station 2'], app(ServiceContractService::class)->locationSummaries($currentContract->fresh()->load(['lines', 'stations']))->all());
+        $this->assertSame(['L-7 - Station 2 - Station 2'], app(ServiceContractService::class)->locationSummaries($currentContract->fresh()->load(['lines', 'stations']))->all());
     }
 
     public function test_merge_requires_two_active_lines_and_a_target_from_the_selection(): void

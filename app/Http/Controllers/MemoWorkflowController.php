@@ -119,7 +119,7 @@ class MemoWorkflowController extends Controller
         );
         $label = match ($action) {
             'assign' => 'assigned to CMC Staff',
-            'forward' => $amCmcReview ? 'sent to DGM/CMC for approval' : 'forwarded to Manager CMC',
+            'forward' => $amCmcReview ? 'sent to DGM/CMC for approval' : 'forwarded to AM/Manager CMC',
             'return' => $amCmcReview ? 'reverted to SM/CMC for rechecking' : 'reverted for rechecking',
         };
 

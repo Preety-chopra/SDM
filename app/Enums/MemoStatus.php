@@ -42,22 +42,19 @@ enum MemoStatus: string
     {
         return [
             self::LineReview,
-            self::AmCmcReview,
-            self::CmcAssignment,
-            self::CmcScrutiny,
-            self::DgmApproval,
-            self::PendingPenaltyLetter,
-            self::ObjectionWindow,
-            self::ObjectionReview,
             self::Cancelled,
-            self::Closed,
+            self::AmCmcReview,
+            self::AwaitingStationManager,
         ];
     }
 
     public function lineManagerFilterLabel(): string
     {
-        return $this === self::LineReview
-            ? 'Pending (at current user level)'
-            : $this->label();
+        return match ($this) {
+            self::LineReview => 'Pending (at current user level)',
+            self::Cancelled => 'Cancelled After Counselling',
+            self::AwaitingStationManager => 'Reverted to SM',
+            default => 'Forwarded to AM/AM/Manager CMC',
+        };
     }
 }

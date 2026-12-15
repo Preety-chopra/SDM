@@ -102,7 +102,8 @@ for (const kind of ['chart', 'line']) {
             modal.chartSerialNumber = '';
             await modal.loadChartMemos();
         } else {
-            await modal.openLineModal('L-1E');
+            await modal.openLineModal('2');
+            assert.equal(modal.formatLineCode(modal.selectedLineCode), 'L-2');
             modal.lineSerialNumber = 'SDM/CFA/00001';
             await modal.loadLineMemos();
             modal.lineSerialNumber = '';
@@ -113,7 +114,7 @@ for (const kind of ['chart', 'line']) {
         assert.equal(requests[2].searchParams.has('serial_number'), false);
         for (const url of requests) {
             assert.equal(url.searchParams.get('date_from'), '2026-09-01');
-            assert.equal(url.searchParams.get(kind === 'chart' ? 'service_type' : 'line_code'), kind === 'chart' ? 'cfs' : 'L-1E');
+            assert.equal(url.searchParams.get(kind === 'chart' ? 'service_type' : 'line_code'), kind === 'chart' ? 'cfs' : '2');
         }
     });
 }

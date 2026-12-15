@@ -9,6 +9,7 @@ use App\Models\ServiceContract;
 use App\Models\Station;
 use App\Models\User;
 use App\Support\ContractStationMappingWorkbook;
+use App\Support\LineCode;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -45,7 +46,7 @@ final class ContractStationMappingService
 
         foreach ($stations as $station) {
             $agencies = $contractsByStation->get($station->id, collect())->groupBy('service_type');
-            $row = [count($rows) + 1, $station->metroLine?->code ?? '', $station->code];
+            $row = [count($rows) + 1, LineCode::display($station->metroLine?->code) ?? '', $station->code];
 
             foreach ([SdmType::Ticketing, SdmType::Cfs, SdmType::WandW, SdmType::Marshal] as $type) {
                 $row[] = $agencies->get($type->value, collect())->pluck('contractor.name')->unique()->implode("\n");

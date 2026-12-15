@@ -14,6 +14,7 @@ use App\Models\ServiceContract;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\CmcSdmTableRow;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -39,12 +40,16 @@ class CmcTeamLeadMemoTableTest extends TestCase
         ]);
     }
 
-    public function test_cmc_sm_all_memos_table_has_filters_without_selection_or_row_actions(): void
+    #[TestWith(['YL', 'YL'])]
+    #[TestWith(['2', 'L-2'])]
+    public function test_cmc_sm_all_memos_table_has_filters_without_selection_or_row_actions(string $lineCode, string $expectedLine): void
     {
         $cmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-01');
         $cmcStaff = $this->user(UserRole::CmcStaff, 'CMC-STAFF-01');
         $assignmentMemo = $this->memoAtStage('CMC-TABLE-ASSIGN', $cmcSm, WorkflowStepType::CmcAssignment);
         $verificationMemo = $this->memoAtStage('CMC-TABLE-VERIFY', $cmcSm, WorkflowStepType::CmcVerification, $cmcStaff);
+        $assignmentMemo->update(['line_code' => $lineCode]);
+        $verificationMemo->update(['line_code' => $lineCode]);
 
         $response = $this->actingAs($cmcSm)
             ->get(route('sdm-memos.index'));
@@ -68,9 +73,9 @@ class CmcTeamLeadMemoTableTest extends TestCase
             ->assertDontSee('<tr class="border-t border-gray-200 align-top dark:border-gray-700">', false)
             ->assertDontSee('Submitted Till')
             ->assertDontSee('name="memo_ids[]"', false)
-            ->assertDontSee('Select page')
+            ->assertDontSee('Select All')
             ->assertDontSee('id="bulk-cmc-form"', false)
-            ->assertSee('YL')
+            ->assertSeeText($expectedLine)
             ->assertDontSeeText('Yellow Line')
             ->assertSee('aria-label="Open SDM '.$assignmentMemo->serial_number.'"', false)
             ->assertSee('href="'.route('sdm-memos.show', $assignmentMemo).'"', false)
@@ -80,6 +85,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
 
         $this->assertDoesNotMatchRegularExpression('/>\s*Serial number\s*</', $response->getContent());
         $this->assertDoesNotMatchRegularExpression('/>\s*Action\s*<\/th>/', $response->getContent());
+        $this->assertSame($expectedLine, CmcSdmTableRow::fromMemo($assignmentMemo)['line']);
     }
 
     public function test_submitted_on_suggestions_filter_by_the_displayed_submission_date(): void
@@ -303,7 +309,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
                 ->assertViewHas('memos', fn ($memos): bool => $memos->pluck('id')->sort()->values()->all() === [$verification->id, $directVerification->id])
                 ->assertSee('name="memo_ids[]"', false)
                 ->assertSee('data-initial-action="forward"', false)
-                ->assertSee('Forward to Manager CMC')
+                ->assertSee('Forward to AM/Manager CMC')
                 ->assertSee('Revert for rechecking')
                 ->assertDontSee('action="'.route('sdm-memos.workflow.store', $verification).'"', false)
                 ->assertSee('href="'.route('sdm-memos.show', $verification).'"', false);
@@ -403,7 +409,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
 
         $this->actingAs($forward->currentWorkflowStep->assignee)->post(route('sdm-memos.workflow.store', $forward), [
             'action' => 'return',
-            'remarks' => 'Manager CMC requests another review.',
+            'remarks' => 'AM/Manager CMC requests another review.',
         ])->assertSessionHasNoErrors();
 
         $this->actingAs($cmcSm)->get(route('sdm-memos.index', $queue))
@@ -724,7 +730,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
         $current = $memo->currentWorkflowStep;
 
         $this->actingAs($sm)->get(route('sdm-memos.show', $memo))->assertOk()
-            ->assertSee('Revert to AM/Manager CMC')->assertDontSee('Revert to CMC Staff');
+            ->assertSee('Revert to AM/AM/Manager CMC')->assertDontSee('Revert to CMC Staff');
         $this->post(route('sdm-memos.workflow.store', $memo), [
             'action' => 'return', 'remarks' => 'Please clarify the original proposal.',
         ])->assertSessionHasNoErrors();
@@ -751,7 +757,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
         $this->assertNull($memo->fresh()->cmc_staff_id);
 
         $this->actingAs($sm)->get(route('sdm-memos.show', $memo))->assertOk()
-            ->assertSee('Revert to CMC Staff')->assertDontSee('Revert to AM/Manager CMC');
+            ->assertSee('Revert to CMC Staff')->assertDontSee('Revert to AM/AM/Manager CMC');
         $this->post($url, ['action' => 'return', 'remarks' => 'Clarification provided; please recheck.'])->assertSessionHasNoErrors();
 
         $memo->refresh();
@@ -792,7 +798,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
         $memo = $this->memoAtStage('CMC-VERIFIED-REVERT', $sm, WorkflowStepType::CmcVerification, $staff);
 
         $this->actingAs($sm)->get(route('sdm-memos.show', $memo))->assertOk()
-            ->assertSee('Revert to CMC Staff')->assertDontSee('Revert to AM/Manager CMC');
+            ->assertSee('Revert to CMC Staff')->assertDontSee('Revert to AM/AM/Manager CMC');
         $this->post(route('sdm-memos.workflow.store', $memo), ['action' => 'return', 'remarks' => 'Recheck.'])
             ->assertSessionHasNoErrors();
 

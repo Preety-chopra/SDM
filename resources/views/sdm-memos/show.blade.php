@@ -5,7 +5,7 @@
             @if($memo->submitted_at && filled($memo->serial_number))
                 <p class="text-sm font-semibold text-gray-700 dark:text-gray-200">SDM Serial Number: {{ $memo->serial_number }}</p>
             @endif
-            <p class="text-sm text-gray-500">{{ $memo->service_type->code() }} · {{ $memo->cancellationLabel() ?? str($memo->status->value)->headline() }}</p>
+            <p class="text-sm text-gray-500">{{ $memo->service_type->code() }} · {{ $memoStatusLabel }}</p>
         </div>
     </x-slot> --}}
     <x-slot name="header">
@@ -18,7 +18,7 @@
                 @if($memo->submitted_at && filled($memo->serial_number))
                     <p class="text-sm font-semibold text-gray-700 dark:text-gray-200">SDM Serial Number: {{ $memo->serial_number }}</p>
                 @endif
-                <p class="text-sm text-gray-500">{{ $memo->service_type->code() }} · {{ $memo->cancellationLabel() ?? str($memo->status->value)->headline() }}</p>
+                <p class="text-sm text-gray-500">{{ $memo->service_type->code() }} · {{ $memoStatusLabel }}</p>
             </div>
 
             @if($memo->workflow_version >= 2)
@@ -132,7 +132,7 @@
                 </div>
             @endif
 
-            @if($memo->cancellationLabel())
+            @if(! $isLineManagerViewer && $memo->cancellationLabel())
                 <div class="rounded-lg border border-rose-200 bg-rose-50 p-4 font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{{ $memo->cancellationLabel() }}</div>
             @endif
             @can('update', $memo)
@@ -197,7 +197,7 @@
             <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <dl class="grid gap-5 md:grid-cols-3">
                     @foreach([
-                        'Line'=>collect([$memo->line_code, $memo->line_name])->filter()->join(', '),
+                        'Line'=>collect([\App\Support\LineCode::display($memo->line_code), $memo->line_name])->filter()->join(', '),
                         'Station'=>$memo->station_name,
                         'Contractor'=>$memo->contractor_name,
                         'SDM Type'=>$memo->service_type->label(),
@@ -222,27 +222,6 @@
                         <dd class="mt-1 whitespace-pre-wrap break-words text-gray-900 dark:text-white">{{ $memo->sm_remarks }}</dd>
                     </dl>
                 @endif
-                {{-- @can('updateRemarks', $memo)
-                    @php
-                        $remarks = old('sm_remarks', $memo->sm_remarks);
-                    @endphp
-                    <details class="mt-4" @if($errors->has('sm_remarks')) open @endif>
-                        <summary class="w-fit cursor-pointer rounded text-sm font-semibold text-emerald-700 hover:underline focus-visible:outline-emerald-600 dark:text-emerald-300">
-                            {{ filled($memo->sm_remarks) ? 'Edit SM remarks' : 'Add SM remarks' }}
-                        </summary>
-                        <form method="POST" action="{{ route('sdm-memos.remarks.update', $memo) }}" class="mt-3 flex flex-col items-start gap-2">
-                            @csrf
-                            @method('PATCH')
-                            <x-input-label for="sm_remarks" value="SM remarks" />
-                            <x-remarks-input id="sm_remarks" name="sm_remarks" rows="3" :value="is_string($remarks) ? $remarks : $memo->sm_remarks"
-                                :aria-invalid="$errors->has('sm_remarks') ? 'true' : null" :aria-describedby="$errors->has('sm_remarks') ? 'sm_remarks_error' : null"
-                                class="block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-                            />
-                            <x-input-error id="sm_remarks_error" :messages="$errors->get('sm_remarks')" />
-                            <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">Save remarks</button>
-                        </form>
-                    </details>
-                @endcan --}}
             </section>
             <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <h3 class="font-semibold text-gray-900 dark:text-white">Deficiencies</h3>
@@ -306,7 +285,7 @@
                     </dl>
                 </section>
             @endif
-            @if($memo->attachments->isNotEmpty())
+            @if($memo->attachments->isNotEmpty() || auth()->user()->can('uploadAttachments', $memo))
                 <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                     <h3 class="font-semibold">Attachments</h3>
                     <div class="mt-3 flex flex-col gap-2">
@@ -314,6 +293,21 @@
                             <a class="text-emerald-700 hover:underline" href="{{ route('sdm-memos.attachments.download',[$memo,$attachment]) }}">{{ $attachment->original_name }}</a>
                         @endforeach
                     </div>
+                    @can('uploadAttachments', $memo)
+                        <form method="POST" action="{{ route('sdm-memos.attachments.store', $memo) }}" enctype="multipart/form-data" class="mt-4 flex flex-col gap-3">
+                            @csrf
+                            <div>
+                                <x-input-label for="review-attachments" value="Upload supporting documents" />
+                                <input id="review-attachments" type="file" name="attachments[]" multiple required accept=".pdf,.jpg,.jpeg,.png" aria-describedby="review-attachments-help" class="mt-2 block w-full text-sm text-gray-700 file:mr-4 file:rounded-md file:border-0 file:bg-emerald-50 file:px-4 file:py-2 file:font-semibold file:text-emerald-700 dark:text-gray-200 dark:file:bg-emerald-950 dark:file:text-emerald-300" />
+                                <p id="review-attachments-help" class="mt-2 text-sm text-gray-500 dark:text-gray-400">PDF, JPG or PNG, up to 10 MB each. Maximum five attachments per SDM, including existing documents. Uploading saves documents to this SDM without forwarding it.</p>
+                                <x-input-error :messages="$errors->get('attachments')" class="mt-2" />
+                                @foreach($errors->get('attachments.*') as $messages)
+                                    <x-input-error :messages="$messages" class="mt-2" />
+                                @endforeach
+                            </div>
+                            <div><x-primary-button>Upload documents</x-primary-button></div>
+                        </form>
+                    @endcan
                 </section>
             @endif
             @if($memo->workflow_version >= 2)
@@ -435,7 +429,7 @@
                             @if($memo->current_stage === \App\Enums\WorkflowStage::DeputyGeneralManager)
                                 <button name="action" value="approve" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Approve SDM</button>
                             @else
-                                <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Verify and forward</button>
+                                <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">{{ auth()->user()->hasRole(\App\Enums\UserRole::ManagerOperations->value) ? 'Forward to SM CMC' : 'Verify and forward' }}</button>
                                 @if($memo->current_stage === \App\Enums\WorkflowStage::StationManager)
                                     <button name="action" value="request_cancellation" data-sdm-confirm data-confirmation-action="Request cancellation" class="rounded-lg border border-rose-600 px-5 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-500 dark:text-rose-300 dark:hover:bg-rose-950/40">Request for cancellation</button>
                                     <x-memo-station-manager-actions :memo="$memo" />

@@ -198,8 +198,8 @@ class MemoTimelineVisibilityTest extends TestCase
         }
     }
 
-    #[TestWith([WorkflowStepType::AmCmcToScrutiny, 'forwarded', 'Manager CMC forwarding for scrutiny'])]
-    #[TestWith([WorkflowStepType::AmCmcToDgm, 'forwarded', 'Manager CMC forwarding to DGM/CMC'])]
+    #[TestWith([WorkflowStepType::AmCmcToScrutiny, 'forwarded', 'AM/Manager CMC Review'])]
+    #[TestWith([WorkflowStepType::AmCmcToDgm, 'forwarded', 'AM/Manager CMC forwarding to DGM/CMC'])]
     #[TestWith([WorkflowStepType::LineReview, 'returned', 'Assistant Manager/Manager(Line) review'])]
     public function test_remarks_preserve_other_workflow_labels(WorkflowStepType $stage, string $decision, string $label): void
     {
@@ -274,11 +274,11 @@ class MemoTimelineVisibilityTest extends TestCase
         [$memo, $sm] = $this->pendingMemo($version);
         $relation = $version === 2 ? $memo->workflowSteps() : $memo->approvals();
         $relation->where('sequence', 1)->update(['remarks' => '   ']);
-        $relation->where('sequence', 3)->update(['remarks' => 'Restricted Manager CMC remark.']);
+        $relation->where('sequence', 3)->update(['remarks' => 'Restricted AM/Manager CMC remark.']);
 
         $this->actingAs($sm)->get(route('sdm-memos.show', $memo))
             ->assertOk()->assertDontSee('aria-label="SDM remarks"', false)
-            ->assertDontSee('Restricted Manager CMC remark.');
+            ->assertDontSee('Restricted AM/Manager CMC remark.');
     }
 
     #[TestWith([1, false, false])]
@@ -371,13 +371,16 @@ class MemoTimelineVisibilityTest extends TestCase
 
         $response->assertOk()->assertSeeInOrder([
             'Case timeline', 'SDM created', 'Original SM action', 'AM Line returns to SM',
-            'SM reassessment action', 'AM Line reassessment action', 'CMC return action',
-            'CMC forwarding after reassessment', 'Later CMC staff scrutiny', 'Current pending review',
+            'SM reassessment action', 'AM Line reassessment action',
         ]);
         if ($viewerRole === UserRole::Administrator) {
-            $response->assertSeeInOrder(['Current pending review', 'Future pending scrutiny']);
+            $response->assertSeeInOrder(['CMC return action', 'CMC forwarding after reassessment', 'Later CMC staff scrutiny', 'Current pending review', 'Future pending scrutiny']);
         } else {
-            $response->assertDontSee('Future pending scrutiny');
+            $response->assertSee('Current pending review')
+                ->assertDontSee('CMC return action')
+                ->assertDontSee('CMC forwarding after reassessment')
+                ->assertDontSee('Later CMC staff scrutiny')
+                ->assertDontSee('Future pending scrutiny');
         }
     }
 

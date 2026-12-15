@@ -63,7 +63,7 @@ class CmcMemoOperatorColumnsTest extends TestCase
         ]))->assertOk();
 
         $this->assertSame(16, $response->viewData('memos')->total());
-        $this->assertCount(1, $response->viewData('memos')->items());
+        $this->assertCount(6, $response->viewData('memos')->items());
         parse_str(parse_url($response->viewData('memos')->url(1), PHP_URL_QUERY), $query);
         $this->assertSame($values[$column], $query[$column]);
         $response->assertSee('value="'.$values[$column].'" selected', false);

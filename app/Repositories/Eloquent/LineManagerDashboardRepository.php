@@ -78,7 +78,8 @@ final class LineManagerDashboardRepository implements LineManagerDashboardReposi
     {
         return $this->filteredQuery($manager, $from, $to, $serviceType, $status)
             ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
-            ->select(['id', 'serial_number', 'service_type', 'station_name', 'line_code', 'line_name', 'status', 'submitted_at', 'created_at'])
+            ->select(['id', 'serial_number', 'service_type', 'station_name', 'line_code', 'line_name', 'status', 'workflow_version', 'current_stage', 'submitted_at', 'created_at'])
+            ->with(['cancellationWorkflowStep', 'cancellationApproval'])
             ->latest('submitted_at')
             ->latest('id')
             ->limit($limit)
@@ -113,7 +114,8 @@ final class LineManagerDashboardRepository implements LineManagerDashboardReposi
         return $this->filteredQuery($manager, $from, $to, $serviceType, $status)
             ->where('line_code', $lineCode)
             ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
-            ->select(['id', 'service_type', 'station_name', 'line_code', 'status', 'submitted_at'])
+            ->select(['id', 'service_type', 'station_name', 'line_code', 'status', 'workflow_version', 'current_stage', 'submitted_at'])
+            ->with(['cancellationWorkflowStep', 'cancellationApproval'])
             ->latest('submitted_at')
             ->latest('id')
             ->limit($limit)
@@ -133,7 +135,7 @@ final class LineManagerDashboardRepository implements LineManagerDashboardReposi
                         ->where('assigned_to', $manager->id));
             })
             ->when($serviceType, fn (Builder $query) => $query->where('service_type', $serviceType->value))
-            ->when($status, fn (Builder $query) => $query->where('status', $status->value));
+            ->when($status, fn (Builder $query) => $query->withLineManagerStatus($status));
     }
 
     /** @param list<string> $decisions */

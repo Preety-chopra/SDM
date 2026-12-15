@@ -51,7 +51,7 @@ class BulkMemoForwardingTest extends TestCase
             ->assertOk()
             ->assertSee(route('sdm-memos.show', $toScrutiny))
             ->assertSee(route('sdm-memos.show', $toDgm))
-            ->assertDontSee('Bulk forward Manager CMC memos')
+            ->assertDontSee('Bulk forward AM/Manager CMC memos')
             ->assertDontSee('name="memo_ids[]"', false);
 
         $this->post(route('sdm-memos.bulk-forward'), [
@@ -178,7 +178,7 @@ class BulkMemoForwardingTest extends TestCase
         $detail = route('sdm-memos.show', $memo);
 
         $this->actingAs($amCmc)->get($pending)->assertOk()->assertSee($memo->serial_number);
-        $this->from($pending)->get($detail)->assertOk()->assertSee('Verify and forward');
+        $this->from($pending)->get($detail)->assertOk()->assertSee('Forward to SM CMC');
         $this->from($detail)->post(route('sdm-memos.workflow.store', $memo), ['action' => 'forward'])
             ->assertSessionHasNoErrors()
             ->assertRedirect($pending);

@@ -19,14 +19,13 @@ final class CmcSdmMovementLogRepository implements CmcSdmMovementLogRepositoryIn
             ->select(['id', 'serial_number', 'submitted_at', 'workflow_version'])
             ->where('status', '!=', MemoStatus::Draft->value)
             ->where(fn (Builder $query) => $query
-                ->whereHas('workflowSteps', fn (Builder $steps) => $steps->where('assigned_to', $user->id))
-                ->orWhereHas('approvals', fn (Builder $steps) => $steps->where('assigned_to', $user->id))
+                ->whereHas('workflowSteps', fn (Builder $steps) => $steps
+                    ->where('acted_by', $user->id)->whereNotNull('acted_at'))
+                ->orWhereHas('approvals', fn (Builder $steps) => $steps
+                    ->where('acted_by', $user->id)->whereNotNull('acted_at'))
                 ->orWhereHas('auditLogs', fn (Builder $audits) => $audits
                     ->whereIn('event', ['memo.cmc_staff.reassigned', 'memo.cmc_team_lead.reassigned'])
-                    ->where(fn (Builder $query) => $query
-                        ->where('before_values->cmc_staff_id', $user->id)
-                        ->orWhere('before_values->cmc_team_lead_id', $user->id)
-                        ->orWhere('actor_id', $user->id))))
+                    ->where('actor_id', $user->id)))
             ->when($serviceType, fn (Builder $query) => $query->where('service_type', $serviceType->value))
             ->when($status, fn (Builder $query) => $query->where('status', $status->value))
             ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))

@@ -14,6 +14,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class LineManagerDashboardTest extends TestCase
@@ -69,18 +70,27 @@ class LineManagerDashboardTest extends TestCase
             ->assertSee('Line-wise received SDMs')
             ->assertDontSeeText('SDMs by service')
             ->assertDontSee('x-ref="lineManagerServices"', false)
-            ->assertSee('Select a bar to view its SDMs.')
+            ->assertSee('data-assigned-sdm-chart', false)
             ->assertSee('lineMemosUrl', false)
             ->assertSee('Select a station name below to open the SDM details.')
             ->assertDontSee('>Action</th>', false)
             ->assertSee(':href="memo.url" x-text="memo.station"', false)
             ->assertSee('x-text="memo.line"', false)
             ->assertSeeInOrder(['>Line</th>', '>Station</th>', '>Status</th>'], false)
-            ->assertSee('>L-1E</td>', false)
-            ->assertSee('>South Station</td>', false)
-            ->assertSee('>L-3E&amp;4</td>', false)
-            ->assertSee('>L-9</td>', false)
-            ->assertSee('>AEL</td>', false)
+            ->assertViewHas('lineManagerDashboard', function (array $dashboard): bool {
+                $memos = $dashboard['recent_sdms'];
+
+                return $memos->pluck('line_code')->unique()->sort()->values()->all() === ['AEL', 'L-1E', 'L-3E&4', 'L-9']
+                    && $memos->pluck('station_name')->unique()->sort()->values()->all() === ['Airport Station', 'Central Station', 'Grey Station', 'South Station']
+                    && $memos->pluck('serial_number')->sort()->values()->all() === [
+                        'AM-AEL',
+                        'AM-CANCELLED',
+                        'AM-FORWARDED-1',
+                        'AM-FORWARDED-2',
+                        'AM-LINE-9',
+                        'AM-PENDING',
+                    ];
+            })
             ->assertDontSee('OTHER-AM');
 
         $this->assertSame('#0d6efd', Line::query()->where('code', 'L-3E&4')->value('color'));
@@ -116,7 +126,7 @@ class LineManagerDashboardTest extends TestCase
             ->assertDontSee('TVS-AUGUST');
     }
 
-    public function test_line_manager_current_status_filter_contains_only_am_and_downstream_statuses(): void
+    public function test_line_manager_current_status_filter_contains_only_line_manager_outcomes(): void
     {
         $manager = $this->lineManager('AM-100');
 
@@ -125,17 +135,12 @@ class LineManagerDashboardTest extends TestCase
             ->assertOk()
             ->assertViewHas('lineManagerDashboard', fn (array $dashboard): bool => $dashboard['statuses'] === [
                 ['value' => MemoStatus::LineReview->value, 'label' => 'Pending (at current user level)'],
-                ['value' => MemoStatus::AmCmcReview->value, 'label' => 'AM CMC Review'],
-                ['value' => MemoStatus::CmcAssignment->value, 'label' => 'CMC Assignment'],
-                ['value' => MemoStatus::CmcScrutiny->value, 'label' => 'CMC Scrutiny'],
-                ['value' => MemoStatus::DgmApproval->value, 'label' => 'DGM Approval'],
-                ['value' => MemoStatus::PendingPenaltyLetter->value, 'label' => 'Pending Penalty Letter'],
-                ['value' => MemoStatus::ObjectionWindow->value, 'label' => 'Objection Window'],
-                ['value' => MemoStatus::ObjectionReview->value, 'label' => 'Objection Review'],
-                ['value' => MemoStatus::Cancelled->value, 'label' => 'Cancelled'],
-                ['value' => MemoStatus::Closed->value, 'label' => 'Closed'],
+                ['value' => MemoStatus::Cancelled->value, 'label' => 'Cancelled After Counselling'],
+                ['value' => MemoStatus::AmCmcReview->value, 'label' => 'Forwarded to AM/AM/Manager CMC'],
+                ['value' => MemoStatus::AwaitingStationManager->value, 'label' => 'Reverted to SM'],
             ])
             ->assertSee('Pending (at current user level)')
+            ->assertDontSee('>All statuses</option>', false)
             ->assertDontSee('value="draft"', false)
             ->assertDontSee('>Draft</option>', false)
             ->assertDontSee('value="pending_deduction"', false);
@@ -194,11 +199,14 @@ class LineManagerDashboardTest extends TestCase
         }
     }
 
-    public function test_line_manager_can_load_only_their_sdms_for_a_selected_line(): void
+    #[TestWith(['L-3E&4', 'L-3E&4'])]
+    #[TestWith(['2', 'L-2'])]
+    public function test_line_manager_can_load_only_their_sdms_for_a_selected_line(string $lineCode, string $expectedLine): void
     {
         $manager = $this->lineManager('AM-100');
         $otherManager = $this->lineManager('AM-200');
         [$blueStation, $redStation] = $this->stations();
+        $blueStation->metroLine->update(['code' => $lineCode]);
 
         $selectedMemo = $this->assignedMemo(
             $manager,
@@ -213,18 +221,22 @@ class LineManagerDashboardTest extends TestCase
 
         $this->actingAs($manager)
             ->getJson(route('dashboard.line-sdms', [
-                'line_code' => 'L-3E&4',
+                'line_code' => $lineCode,
                 'date_from' => '2026-09-01',
                 'date_to' => '2026-09-30',
             ]))
             ->assertOk()
-            ->assertJsonPath('line_code', 'L-3E&4')
+            ->assertJsonPath('line_code', $lineCode)
             ->assertJsonCount(1, 'memos')
             ->assertJsonPath('memos.0.id', $selectedMemo->id)
-            ->assertJsonPath('memos.0.line', 'L-3E&4')
+            ->assertJsonPath('memos.0.line', $expectedLine)
             ->assertJsonPath('memos.0.station', 'Central Station')
             ->assertJsonMissingPath('memos.0.serial_number')
             ->assertJsonPath('memos.0.url', route('sdm-memos.show', $selectedMemo));
+
+        $this->get(route('dashboard', ['date_from' => '2026-09-01', 'date_to' => '2026-09-30']))
+            ->assertOk()->assertViewHas('lineManagerDashboard', fn (array $dashboard): bool => in_array($expectedLine, $dashboard['line_distribution']['labels'], true)
+                && in_array($lineCode, $dashboard['line_distribution']['codes'], true));
     }
 
     public function test_non_line_manager_cannot_load_line_dashboard_sdms(): void

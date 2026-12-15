@@ -7,6 +7,7 @@ export function createMemoAssessment(selectedClauses = []) {
         deficiencyOptions: [],
         clauses: {},
         additionalDeficiencies: {},
+        editingDeficiencies: true,
         originalClauses: [...selectedClauses],
         baseNegativePoints: 0,
         negativePoints: 0,
@@ -61,6 +62,7 @@ export function createMemoAssessment(selectedClauses = []) {
             if (!option || this.additionalDeficiencies[type]) return;
 
             if (!option.recorded) this.additionalDeficiencies[type] = { type };
+            this.editingDeficiencies = true;
             if (option.clause_id) {
                 const id = String(option.clause_id);
                 if (!this.selectedClauses.includes(id)) {
@@ -83,6 +85,22 @@ export function createMemoAssessment(selectedClauses = []) {
             }
             this.updateNegativePoints();
             this.updateProposedTotal();
+        },
+
+        completeDeficiencies() {
+            const inputs = this.$el.querySelectorAll('[data-additional-deficiency-editor] input, [data-additional-deficiency-editor] select, [data-additional-deficiency-editor] textarea');
+            for (const input of inputs) {
+                if (!input.disabled && !input.reportValidity()) return false;
+            }
+
+            for (const type of Object.keys(this.additionalDeficiencies)) {
+                this.updateDeficiency(type);
+            }
+            this.updateNegativePoints();
+            this.updateProposedTotal();
+            this.showAllClauses = false;
+            this.editingDeficiencies = false;
+            return true;
         },
 
         updateDeficiency(type) {

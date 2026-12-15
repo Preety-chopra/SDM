@@ -14,7 +14,9 @@ use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
 use App\Models\Contractor;
+use App\Models\MemoApproval;
 use App\Models\MemoAttachment;
+use App\Models\MemoWorkflowStep;
 use App\Models\ServiceContract;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
@@ -242,6 +244,51 @@ final class ServiceDeficiencyMemoService
         Storage::disk('local')->delete($attachment->storage_path);
     }
 
+    /** @param list<UploadedFile> $files */
+    public function uploadAttachments(ServiceDeficiencyMemo $memo, User $actor, array $files): void
+    {
+        $storedPaths = [];
+
+        try {
+            DB::transaction(function () use ($memo, $actor, $files, &$storedPaths): void {
+                $memo = $this->memos->findForUpdate($memo->id);
+                Gate::forUser($actor)->authorize('uploadAttachments', $memo);
+
+                if ($this->memos->countAttachments($memo) + count($files) > 5) {
+                    throw ValidationException::withMessages([
+                        'attachments' => 'A memo can contain no more than five attachments.',
+                    ]);
+                }
+
+                $attachmentIds = [];
+                foreach ($files as $file) {
+                    $path = $file->store("sdm-memos/{$memo->id}/line-review", 'local');
+                    if ($path === false) {
+                        throw ValidationException::withMessages([
+                            'attachments' => 'The documents could not be stored. Please try again.',
+                        ]);
+                    }
+                    $storedPaths[] = $path;
+                    $attachment = $this->memos->createAttachment($memo, [
+                        'original_name' => $file->getClientOriginalName(),
+                        'storage_path' => $path,
+                        'mime_type' => $file->getMimeType(),
+                        'size_bytes' => $file->getSize(),
+                        'uploaded_by' => $actor->id,
+                    ]);
+                    $attachmentIds[] = $attachment->id;
+                }
+
+                $this->audit->record($memo, $actor, 'memo.attachments.uploaded', [], [
+                    'attachment_ids' => $attachmentIds,
+                ]);
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('local')->delete($storedPaths);
+            throw $exception;
+        }
+    }
+
     public function deleteDraft(ServiceDeficiencyMemo $memo): void
     {
         DB::transaction(fn () => $this->memos->forceDelete($memo));
@@ -265,6 +312,14 @@ final class ServiceDeficiencyMemoService
                     && $user->hasRole(UserRole::StationManager->value);
                 if ($isStationManagerEdit) {
                     $this->markStationManagerOpenedIfPending($memo, $user);
+                    if ($memo->wasCreatedByStationController()) {
+                        foreach ($memo->deficiencies->whereNotNull('remarks') as $deficiency) {
+                            $data['deficiency_remarks'][$deficiency->type->value] = $deficiency->remarks;
+                        }
+                        if (is_array($data['cash_check'] ?? null)) {
+                            $data['cash_check']['remarks'] = $memo->cashCheck?->remarks;
+                        }
+                    }
                 }
                 $beforeAuditValues = $isStationManagerEdit ? $this->auditValues($memo) : [];
                 if ($memo !== null && ! $isStationManagerEdit) {
@@ -300,9 +355,16 @@ final class ServiceDeficiencyMemoService
                     'employee_number' => $data['employee_number'] ?? null,
                     'incident_date' => filled($data['incident_date'] ?? null) ? CarbonImmutable::createFromFormat('Y-m-d', $data['incident_date'])->toDateString() : null,
                     'incident_time' => $data['incident_time'] ?? null,
-                    'station_record_brief_remarks' => Arr::get($data, 'station_record_brief_remarks', $memo?->station_record_brief_remarks),
+                    'station_record_brief_remarks' => $isStationManagerEdit && $memo->wasCreatedByStationController()
+                        ? $memo->station_record_brief_remarks
+                        : Arr::get($data, 'station_record_brief_remarks', $memo?->station_record_brief_remarks),
                     'updated_by' => $user->id,
                 ];
+
+                if ($memo !== null && array_key_exists('sm_remarks', $data)) {
+                    Gate::forUser($user)->authorize('updateRemarks', $memo);
+                    $attributes['sm_remarks'] = $data['sm_remarks'];
+                }
 
                 if ($submit) {
                     $attributes['status'] = $contract ? MemoStatus::AwaitingStationManager->value : MemoStatus::Submitted->value;
@@ -494,20 +556,43 @@ final class ServiceDeficiencyMemoService
         });
     }
 
+    /** @param list<int> $memoIds */
+    public function bulkHandoverLineManager(User $actor, array $memoIds, string $employeeNumber): int
+    {
+        Gate::forUser($actor)->authorize('bulkHandoverLineManager', ServiceDeficiencyMemo::class);
+
+        return DB::transaction(function () use ($actor, $memoIds, $employeeNumber): int {
+            $memos = $this->memos->bulkLineManagerHandoverMemos($memoIds);
+
+            if ($memos->isEmpty()
+                || $memos->count() !== count($memoIds)
+                || $memos->contains(fn (ServiceDeficiencyMemo $memo): bool => Gate::forUser($actor)->denies('handoverLineManager', $memo))) {
+                throw ValidationException::withMessages([
+                    'memo_ids' => 'One or more selected SDMs can no longer be handed over. Refresh the list and select again.',
+                ]);
+            }
+
+            $lineManager = $this->lineManagerHandoverRecipient($employeeNumber);
+            if ($lineManager->id === $actor->id) {
+                throw ValidationException::withMessages([
+                    'line_manager_employee_number' => 'Select a different AM/Manager (Line).',
+                ]);
+            }
+
+            foreach ($memos as $memo) {
+                $assignment = $memo->workflow_version >= 2 ? $memo->currentWorkflowStep : $memo->lineManagerApproval;
+                $this->recordLineManagerHandover($memo, $actor, $lineManager, $assignment);
+            }
+
+            return $memos->count();
+        });
+    }
+
     public function handoverLineManager(ServiceDeficiencyMemo $memo, User $actor, string $employeeNumber): ServiceDeficiencyMemo
     {
         return DB::transaction(function () use ($memo, $actor, $employeeNumber): ServiceDeficiencyMemo {
-            $lockedMemo = ServiceDeficiencyMemo::query()->whereKey($memo->id)->lockForUpdate()->firstOrFail();
-            $lineManager = $this->users->findEnabledForRoleByEmployeeNumber(
-                UserRole::AssistantManager->value,
-                $employeeNumber,
-            );
-
-            if (! $lineManager) {
-                throw ValidationException::withMessages([
-                    'line_manager_employee_number' => 'Enter the employee number of an enabled AM/Manager (Line).',
-                ]);
-            }
+            $lockedMemo = $this->memos->findForUpdate($memo->id);
+            $lineManager = $this->lineManagerHandoverRecipient($employeeNumber);
 
             $assignment = $lockedMemo->workflow_version >= 2
                 ? $lockedMemo->workflowSteps()
@@ -543,27 +628,40 @@ final class ServiceDeficiencyMemoService
                 ]);
             }
 
-            $before = [
-                'line_manager_id' => $assignment->assigned_to,
-                'line_manager_name' => $assignment->assigned_name,
-                'line_manager_employee_number' => $assignment->assigned_employee_number,
-            ];
-
-            $assignment->update([
-                'assigned_to' => $lineManager->id,
-                'assigned_name' => $lineManager->name,
-                'assigned_employee_number' => $lineManager->employee_number,
-                'assignment_source' => 'handover',
-            ]);
-
-            $this->audit->record($lockedMemo, $actor, 'memo.line_manager.handed_over', $before, [
-                'line_manager_id' => $lineManager->id,
-                'line_manager_name' => $lineManager->name,
-                'line_manager_employee_number' => $lineManager->employee_number,
-            ]);
+            $this->recordLineManagerHandover($lockedMemo, $actor, $lineManager, $assignment);
 
             return $lockedMemo->refresh();
         });
+    }
+
+    private function lineManagerHandoverRecipient(string $employeeNumber): User
+    {
+        $lineManager = $this->users->findEnabledForRoleByEmployeeNumber(UserRole::AssistantManager->value, $employeeNumber);
+
+        if (! $lineManager) {
+            throw ValidationException::withMessages([
+                'line_manager_employee_number' => 'Enter the employee number of an enabled AM/Manager (Line).',
+            ]);
+        }
+
+        return $lineManager;
+    }
+
+    private function recordLineManagerHandover(ServiceDeficiencyMemo $memo, User $actor, User $lineManager, MemoApproval|MemoWorkflowStep $assignment): void
+    {
+        $before = [
+            'line_manager_id' => $assignment->assigned_to,
+            'line_manager_name' => $assignment->assigned_name,
+            'line_manager_employee_number' => $assignment->assigned_employee_number,
+        ];
+
+        $this->memos->handoverLineManagerAssignment($assignment, $lineManager);
+
+        $this->audit->record($memo, $actor, 'memo.line_manager.handed_over', $before, [
+            'line_manager_id' => $lineManager->id,
+            'line_manager_name' => $lineManager->name,
+            'line_manager_employee_number' => $lineManager->employee_number,
+        ]);
     }
 
     private function resolveContract(array $data, bool $submit, int $stationId, bool $forceContract = false): ?ServiceContract
@@ -736,6 +834,7 @@ final class ServiceDeficiencyMemoService
             'incident_date' => $memo->incident_date?->toDateString(),
             'incident_time' => $memo->incident_time,
             'station_record_brief_remarks' => $memo->station_record_brief_remarks,
+            'sm_remarks' => $memo->sm_remarks,
             'deficiencies' => $memo->deficiencies
                 ->sortBy(fn ($deficiency): string => $deficiency->type->value)
                 ->values()
@@ -777,7 +876,7 @@ final class ServiceDeficiencyMemoService
             return [
                 WorkflowStage::StationManager->value => null,
                 WorkflowStage::LineManager->value => null,
-                WorkflowStage::OperationsManager->value => $this->resolveDefaultAssignee(UserRole::ManagerOperations, 'Manager CMC'),
+                WorkflowStage::OperationsManager->value => $this->resolveDefaultAssignee(UserRole::ManagerOperations, 'AM/Manager CMC'),
                 WorkflowStage::DeputyGeneralManager->value => $this->resolveDefaultAssignee(UserRole::DeputyGeneralManager, 'DGM/CMC'),
             ];
         }
@@ -802,7 +901,7 @@ final class ServiceDeficiencyMemoService
         return [
             WorkflowStage::StationManager->value => $stationManager,
             WorkflowStage::LineManager->value => $lineManager,
-            WorkflowStage::OperationsManager->value => $this->resolveDefaultAssignee(UserRole::ManagerOperations, 'Manager CMC'),
+            WorkflowStage::OperationsManager->value => $this->resolveDefaultAssignee(UserRole::ManagerOperations, 'AM/Manager CMC'),
             WorkflowStage::DeputyGeneralManager->value => $this->resolveDefaultAssignee(UserRole::DeputyGeneralManager, 'DGM/CMC'),
         ];
     }

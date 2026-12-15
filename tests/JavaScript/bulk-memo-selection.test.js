@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createBulkMemoSelection } from '../../resources/js/bulk-memo-selection.js';
 import { createCmcMemoSelection } from '../../resources/js/cmc-memo-selection.js';
 
-test('select page includes only memos for the chosen destination', () => {
+test('select all includes only memos for the chosen destination', () => {
     const selection = createBulkMemoSelection();
     selection.destinations = {
         11: 'am_cmc_to_scrutiny',

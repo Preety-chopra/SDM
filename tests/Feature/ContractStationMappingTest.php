@@ -126,7 +126,7 @@ class ContractStationMappingTest extends TestCase
             }
         }
 
-        $lineLabels = array_map(fn (int|string $code): string => $code === 'AEL' ? 'AEL' : 'Line '.$code, $lineCodes);
+        $lineLabels = array_map(fn (int|string $code): string => $code === 'AEL' ? 'AEL' : 'L-'.$code, $lineCodes);
 
         $this->actingAs($this->user(UserRole::Administrator));
 
@@ -134,7 +134,7 @@ class ContractStationMappingTest extends TestCase
             $this->get(route('contract-station-mapping.index', ['status' => $status, 'per_page' => 30]))
                 ->assertOk()
                 ->assertSeeTextInOrder($lineLabels)
-                ->assertSeeTextInOrder(['Line 1', 'Zebra Station', 'Station for 1', 'Aardvark Station', 'Line 2'])
+                ->assertSeeTextInOrder(['L-1', 'Zebra Station', 'Station for 1', 'Aardvark Station', 'L-2'])
                 ->assertDontSeeText('Internal line name');
         }
     }
@@ -315,8 +315,8 @@ class ContractStationMappingTest extends TestCase
 
         $response->assertOk();
         $rows = $this->workbookRows($response->getContent());
-        $this->assertSame(['1', '2', '001', "=TVS & \"Agency\"\nSecond Agency", '', '', ''], $rows[1]);
-        $this->assertSame(['2', '10', 'TEN', '', '', '', ''], $rows[2]);
+        $this->assertSame(['1', 'L-2', '001', "=TVS & \"Agency\"\nSecond Agency", '', '', ''], $rows[1]);
+        $this->assertSame(['2', 'L-10', 'TEN', '', '', '', ''], $rows[2]);
     }
 
     public function test_excel_download_with_no_matching_stations_contains_the_headings(): void

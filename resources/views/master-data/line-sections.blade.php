@@ -1,6 +1,6 @@
-<x-app-layout :title="'Sections · '.$line->code">
+<x-app-layout :title="'Sections · '.\App\Support\LineCode::display($line->code)">
     <x-slot name="header">
-        <h1 class="text-xl font-semibold text-gray-900 dark:text-white">Sections · {{ $line->code }} · {{ $line->name }}</h1>
+        <h1 class="text-xl font-semibold text-gray-900 dark:text-white">Sections · {{ \App\Support\LineCode::display($line->code) }} · {{ $line->name }}</h1>
     </x-slot>
     <div class="py-8">
         <div class="mx-auto flex max-w-6xl flex-col gap-5 px-4 sm:px-6 lg:px-8">
@@ -14,7 +14,7 @@
                     @csrf @method('PUT')
                     <input type="hidden" name="sections" value="">
                     <div class="grid gap-3 rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-                        <p class="text-sm text-gray-600 dark:text-gray-300">Add sections such as 6N / Line-6N and 6S / Line-6S. Assign every station to exactly one section, including inactive stations. Select an inclusive station range or choose stations individually. Changes apply when you save; existing SDMs keep their recorded line details.</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-300">Add sections such as L-6N and L-6S. Assign every station to exactly one section, including inactive stations. Select an inclusive station range or choose stations individually. Changes apply when you save; existing SDMs keep their recorded line details.</p>
                         <p class="text-sm font-medium dark:text-gray-200" x-text="sections.length ? assignedCount() + ' of ' + stations.length + ' stations assigned' : 'Whole line · no sections'"></p>
                         <div class="flex flex-wrap gap-3">
                             <button type="button" @click="addSection()" class="rounded-lg border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">Add section</button>
@@ -27,7 +27,7 @@
                             <input type="hidden" :name="'sections[' + index + '][selection_mode]'" value="stations">
                             <div class="grid gap-4 sm:grid-cols-2">
                                 <label class="grid gap-1 text-sm font-medium dark:text-gray-200">Section code
-                                    <input :name="'sections[' + index + '][code]'" x-model="section.code" maxlength="30" placeholder="6N" required class="rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-white">
+                                    <x-line-code-input ::name="'sections[' + index + '][code]'" model="section.code" maxlength="30" placeholder="Section code" required />
                                 </label>
                                 <label class="grid gap-1 text-sm font-medium dark:text-gray-200">Section name
                                     <input :name="'sections[' + index + '][name]'" x-model="section.name" maxlength="255" placeholder="Line-6N" required class="rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-white">

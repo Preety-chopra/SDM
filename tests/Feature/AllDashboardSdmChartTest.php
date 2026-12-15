@@ -78,6 +78,7 @@ class AllDashboardSdmChartTest extends TestCase
         $response = $this->actingAs($user)->get(route('dashboard'))->assertOk()
             ->assertSee('data-assigned-sdm-chart', false);
         $chart = $response->viewData('sdmChart');
+        $this->assertSame('L-1', $chart['lines'][0]['label']);
         $expected = match ($role) {
             UserRole::Administrator => [1, 1, 0, 0, 0],
             default => [1, 0, 0, 0, 0],

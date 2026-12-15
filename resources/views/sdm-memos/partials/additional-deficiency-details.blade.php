@@ -1,3 +1,4 @@
+<div x-cloak x-show="Object.keys(additionalDeficiencies).length && editingDeficiencies" x-ref="additionalDeficiencyEditor" data-additional-deficiency-editor class="flex flex-col gap-3">
 @foreach($assessmentDeficiencyOptions as $option)
     @php
         $type = $option['value'];
@@ -27,7 +28,7 @@
                 </p>
                 <div>
                     <x-input-label :for="$prefix.'-proposed-amount'" value="Proposed amount" required/>
-                    <input id="{{ $prefix }}-proposed-amount" type="number" min="0" step="1" x-model="clauseAmounts['{{ $clause->id }}']" @input="updateClauseAmount('{{ $clause->id }}', $event.target.value)" class="{{ $inputClass }}">
+                    <input id="{{ $prefix }}-proposed-amount" type="number" min="0" step="1" x-model="clauseAmounts['{{ $clause->id }}']" @input="updateClauseAmount('{{ $clause->id }}', $event.target.value)" required class="{{ $inputClass }}">
                 </div>
             @endif
             <div class="grid gap-3 md:grid-cols-3">
@@ -60,6 +61,15 @@
     <x-input-label for="additional-deficiency-attachments" value="Supporting documents for public complaint" :required="$memo->attachments->isEmpty()"/>
     <input id="additional-deficiency-attachments" name="deficiency_attachments[]" type="file" multiple accept=".pdf,.jpg,.jpeg,.png" :disabled="!additionalDeficiencies.public_complaint" @if($memo->attachments->isEmpty()) :required="!!additionalDeficiencies.public_complaint" @endif class="{{ $inputClass }} p-2">
     <p class="mt-1 text-xs text-gray-500">PDF, JPG or PNG, up to 10 MB each. Maximum five SDM attachments, including existing documents.</p>
+</div>
+<div class="flex flex-wrap items-center justify-end gap-3">
+    <p class="text-xs text-emerald-800 dark:text-emerald-200">Click Done to update the proposed total and negative points.</p>
+    <button type="button" @click="$nextTick(() => completeDeficiencies() && $nextTick(() => $refs.editAddedDeficiencies.focus()))" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-emerald-950">Done</button>
+</div>
+</div>
+<div x-cloak x-show="Object.keys(additionalDeficiencies).length && !editingDeficiencies" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-white p-4 dark:border-emerald-900 dark:bg-gray-900">
+    <p role="status" class="text-sm text-emerald-800 dark:text-emerald-200">Changes updated.</p>
+    {{-- <button type="button" x-ref="editAddedDeficiencies" @click="editingDeficiencies = true; $nextTick(() => $refs.additionalDeficiencyEditor.querySelector('input:not([type=hidden]), textarea')?.focus())" class="rounded-lg border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:border-emerald-500 dark:text-emerald-200 dark:hover:bg-emerald-900/50 dark:focus:ring-offset-emerald-950">Edit added deficiencies</button> --}}
 </div>
 @foreach($errors->getMessages() as $key => $messages)
     @if(str_starts_with($key, 'additional_deficiencies') || str_starts_with($key, 'deficiency_attachments'))

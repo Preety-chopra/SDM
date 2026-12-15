@@ -112,6 +112,7 @@ Route::middleware(['auth', 'enabled'])->group(function () {
     Route::post('/sdm-memos/{sdm_memo}/staff-lookup', SdmOutsourcedStaffLookupController::class)->middleware('throttle:60,1,sdm-staff-lookup:')->name('sdm-memos.staff-lookup-for-edit');
     Route::post('/sdm-memos/submit', [ServiceDeficiencyMemoController::class, 'storeAndSubmit'])->name('sdm-memos.store-and-submit');
     Route::post('/sdm-memos/bulk-forward', [MemoWorkflowController::class, 'bulkForward'])->name('sdm-memos.bulk-forward');
+    Route::post('/sdm-memos/bulk-line-manager-handover', [ServiceDeficiencyMemoController::class, 'bulkHandoverLineManager'])->name('sdm-memos.bulk-line-manager-handover');
     Route::post('/sdm-memos/bulk-cmc-action', [MemoWorkflowController::class, 'bulkCmcAction'])->name('sdm-memos.bulk-cmc-action');
     Route::post('/sdm-memos/bulk-verify', [MemoWorkflowController::class, 'bulkVerify'])->name('sdm-memos.bulk-verify.store');
     Route::get('/sdm-memos/drafts', [ServiceDeficiencyMemoController::class, 'drafts'])->name('sdm-memos.drafts');
@@ -134,6 +135,7 @@ Route::middleware(['auth', 'enabled'])->group(function () {
     Route::get('/sdm-memos/{sdm_memo}/objections/{objection}', [MemoPrivateDocumentController::class, 'objection'])->name('sdm-memos.objection.download');
     Route::get('/sdm-memos/{sdm_memo}/workflow-evidence/{attachment}', [MemoApprovalAttachmentController::class, 'download'])->name('sdm-memos.workflow-evidence.download');
     Route::get('/sdm-memos/{sdm_memo}/attachments/{attachment}', [MemoAttachmentController::class, 'download'])->name('sdm-memos.attachments.download');
+    Route::post('/sdm-memos/{sdm_memo}/attachments', [MemoAttachmentController::class, 'store'])->name('sdm-memos.attachments.store');
     Route::delete('/sdm-memos/{sdm_memo}/attachments/{attachment}', [MemoAttachmentController::class, 'destroy'])->name('sdm-memos.attachments.destroy');
 
     Route::resource('lines', LineController::class)->only(['index', 'store', 'update', 'destroy']);

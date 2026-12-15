@@ -101,7 +101,7 @@ final class WorkflowRoleDashboardService
                 'completed_label' => 'Reports forwarded',
             ],
             UserRole::ManagerOperations => [
-                'title' => 'Manager CMC Dashboard',
+                'title' => 'AM/Manager CMC Dashboard',
                 // 'eyebrow' => 'My CMC review portfolio',
                 'description' => 'Track SDMs routed to you for scrutiny coordination and onward submission.',
                 'completed_label' => 'Forwarded onward',

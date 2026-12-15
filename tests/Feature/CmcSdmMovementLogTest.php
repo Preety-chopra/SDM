@@ -30,6 +30,33 @@ class CmcSdmMovementLogTest extends TestCase
     #[TestWith([UserRole::CmcStaff, WorkflowStepType::CmcAssessment])]
     #[TestWith([UserRole::CmcTeamLead, WorkflowStepType::CmcAssignment])]
     #[TestWith([UserRole::ManagerOperations, WorkflowStepType::AmCmcToScrutiny])]
+    public function test_log_only_lists_memos_with_an_action_by_the_current_user(UserRole $role, WorkflowStepType $stage): void
+    {
+        $user = $this->user($role);
+        $other = $this->user($role);
+        foreach (['UNTOUCHED', 'ACTED-BY-OTHER', 'MY-FORWARD', 'MY-RETURN', 'MY-CANCELLATION'] as $serial) {
+            $memo = $this->memo($serial);
+            $this->step($memo, $other, WorkflowStepType::LineReview, 1, 'forwarded', '2026-12-01 09:00:00');
+            $decision = match ($serial) {
+                'UNTOUCHED' => 'pending',
+                'MY-RETURN' => 'returned',
+                'MY-CANCELLATION' => 'cancelled',
+                default => 'forwarded',
+            };
+            $step = $this->step($memo, $user, $stage, 2, $decision, $serial === 'UNTOUCHED' ? null : '2026-12-02 09:00:00');
+            if ($serial === 'ACTED-BY-OTHER') {
+                $step->update(['acted_by' => $other->id]);
+            }
+        }
+
+        $rows = $this->actingAs($user)->get(route('dashboard'))->assertOk()->viewData('cmcSdmMovementLog');
+
+        $this->assertSame(['MY-CANCELLATION', 'MY-RETURN', 'MY-FORWARD'], $rows->pluck('serial_number')->all());
+    }
+
+    #[TestWith([UserRole::CmcStaff, WorkflowStepType::CmcAssessment])]
+    #[TestWith([UserRole::CmcTeamLead, WorkflowStepType::CmcAssignment])]
+    #[TestWith([UserRole::ManagerOperations, WorkflowStepType::AmCmcToScrutiny])]
     public function test_dashboard_shows_personal_receipts_and_actual_onward_handoffs(UserRole $role, WorkflowStepType $stage): void
     {
         $user = $this->user($role);
@@ -58,7 +85,7 @@ class CmcSdmMovementLogTest extends TestCase
         foreach (['START' => '2026-12-01 00:00:00', 'END' => '2026-12-10 23:59:59', 'OLD' => '2026-11-30 23:59:59', 'LATER' => '2026-12-11 00:00:00'] as $serial => $date) {
             $memo = $this->memo($serial);
             $this->step($memo, $sender, WorkflowStepType::CmcAssignment, 1, 'forwarded', $date);
-            $this->step($memo, $user, WorkflowStepType::CmcAssessment, 2);
+            $this->step($memo, $user, WorkflowStepType::CmcAssessment, 2, 'forwarded', '2026-12-11 10:00:00');
         }
         $unreached = $this->memo('NOT-YET-RECEIVED');
         $this->step($unreached, $sender, WorkflowStepType::CmcAssignment, 1);
@@ -121,7 +148,7 @@ class CmcSdmMovementLogTest extends TestCase
         foreach (['MATCH', 'OTHER', 'DELETED'] as $serial) {
             $memo = $this->memo($serial);
             $this->step($memo, $sender, WorkflowStepType::CmcAssignment, 1, 'forwarded', '2026-12-01 10:00:00');
-            $this->step($memo, $user, WorkflowStepType::CmcAssessment, 2);
+            $this->step($memo, $user, WorkflowStepType::CmcAssessment, 2, 'forwarded', '2026-12-02 10:00:00');
             if ($serial === 'DELETED') {
                 $memo->delete();
             }
@@ -142,7 +169,7 @@ class CmcSdmMovementLogTest extends TestCase
 
     #[TestWith([UserRole::CmcStaff, WorkflowStepType::CmcAssessment, UserRole::CmcTeamLead, WorkflowStepType::CmcAssignment, 'cmc_staff'])]
     #[TestWith([UserRole::CmcTeamLead, WorkflowStepType::CmcAssignment, UserRole::ManagerOperations, WorkflowStepType::AmCmcToScrutiny, 'cmc_team_lead'])]
-    public function test_reassignment_keeps_the_original_recipient_and_both_users_receipt_dates(UserRole $role, WorkflowStepType $stage, UserRole $senderRole, WorkflowStepType $senderStage, string $prefix): void
+    public function test_reassignment_keeps_receipt_dates_only_for_users_who_have_acted(UserRole $role, WorkflowStepType $stage, UserRole $senderRole, WorkflowStepType $senderStage, string $prefix): void
     {
         $sm = $this->user($senderRole);
         $oldStaff = $this->user($role);
@@ -163,9 +190,7 @@ class CmcSdmMovementLogTest extends TestCase
         $this->assertSame($newStaff->name.' ('.$newStaff->employee_number.')', $rows->first()['sent_to']);
         $this->assertSame($oldStaff->name.' ('.$oldStaff->employee_number.')', $rows->last()['sent_to']);
         $rows = $this->actingAs($oldStaff)->get(route('dashboard'))->assertOk()->viewData('cmcSdmMovementLog');
-        $this->assertCount(1, $rows);
-        $this->assertSame('2026-12-01 09:00:00', $rows[0]['received_at']->toDateTimeString());
-        $this->assertNull($rows[0]['sent_at']);
+        $this->assertCount(0, $rows);
         $rows = $this->actingAs($newStaff)->get(route('dashboard'))->assertOk()->viewData('cmcSdmMovementLog');
         $this->assertSame('2026-12-04 10:00:00', $rows[0]['received_at']->toDateTimeString());
     }
@@ -183,9 +208,7 @@ class CmcSdmMovementLogTest extends TestCase
         }
 
         $rows = $this->actingAs($user)->get(route('dashboard'))->assertOk()->viewData('cmcSdmMovementLog');
-        $this->assertCount(2, $rows);
-        $this->assertSame([null, null], $rows->pluck('sent_to')->all());
-        $this->assertSame([null, null], $rows->pluck('sent_at')->all());
+        $this->assertCount(0, $rows);
     }
 
     public function test_log_escapes_serial_numbers_and_recipient_names(): void
@@ -220,6 +243,17 @@ class CmcSdmMovementLogTest extends TestCase
                 'acted_at' => $date, 'acted_by' => $date ? $assignee->id : null,
             ]);
         }
+        $untouched = $this->memo('LEGACY-UNTOUCHED');
+        $untouched->update(['workflow_version' => 1]);
+        $untouched->approvals()->create([
+            'role' => WorkflowStage::LineManager, 'sequence' => WorkflowStage::LineManager->sequence(),
+            'assigned_to' => $sender->id, 'assigned_name' => $sender->name, 'decision' => 'approved',
+            'acted_by' => $sender->id, 'acted_at' => '2026-12-01 09:00:00',
+        ]);
+        $untouched->approvals()->create([
+            'role' => WorkflowStage::OperationsManager, 'sequence' => WorkflowStage::OperationsManager->sequence(),
+            'assigned_to' => $manager->id, 'assigned_name' => $manager->name, 'decision' => 'pending',
+        ]);
 
         $rows = $this->actingAs($manager)->get(route('dashboard'))->assertOk()->viewData('cmcSdmMovementLog');
         $this->assertCount(1, $rows);

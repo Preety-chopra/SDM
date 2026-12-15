@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
 use App\Models\MemoApproval;
+use App\Models\MemoAttachment;
 use App\Models\MemoWorkflowStep;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
@@ -14,6 +15,19 @@ use Illuminate\Support\Collection;
 
 final class MemoTimelineService
 {
+    /** @return Collection<int, MemoAttachment> */
+    public function visibleAttachments(ServiceDeficiencyMemo $memo, User $viewer): Collection
+    {
+        if (! $viewer->hasRole(UserRole::AssistantManager->value)) {
+            return $memo->attachments;
+        }
+
+        // CMC assessment PDFs use a dedicated directory rather than workflow evidence rows.
+        return $memo->attachments->reject(fn (MemoAttachment $attachment): bool => str_starts_with(
+            $attachment->storage_path, "sdm-memos/{$memo->id}/assessments/",
+        ))->values();
+    }
+
     /**
      * @param  Collection<int, MemoWorkflowStep|MemoApproval>  $steps
      * @return Collection<int, array{step: MemoWorkflowStep|MemoApproval|null, handover: array|null, round: int, position: int, acted_at: Carbon|null}>
@@ -107,7 +121,17 @@ final class MemoTimelineService
             )->values();
         }
 
-        if ($cancelledStep !== null || $viewer->hasRole(UserRole::Administrator->value)) {
+        if ($viewer->hasRole(UserRole::Administrator->value)) {
+            return $steps;
+        }
+
+        if ($viewer->hasRole(UserRole::AssistantManager->value)) {
+            return $steps->filter(fn (MemoWorkflowStep $step): bool => in_array($step->stage, [
+                WorkflowStepType::StationManager, WorkflowStepType::LineReview,
+            ], true))->values();
+        }
+
+        if ($cancelledStep !== null) {
             return $steps;
         }
 
@@ -119,7 +143,6 @@ final class MemoTimelineService
         }
 
         if ($viewer->hasAnyRole([
-            UserRole::AssistantManager->value,
             UserRole::ManagerOperations->value,
             UserRole::CmcTeamLead->value,
             UserRole::CmcStaff->value,
@@ -142,7 +165,7 @@ final class MemoTimelineService
             return $approvals->filter(fn (MemoApproval $approval): bool => $approval->role === WorkflowStage::StationManager)->values();
         }
 
-        if ($viewer->hasRole(UserRole::StationManager->value)) {
+        if ($viewer->hasAnyRole([UserRole::StationManager->value, UserRole::AssistantManager->value])) {
             return $this->throughNextPendingStep($approvals)->filter(fn (MemoApproval $approval): bool => in_array($approval->role, [
                 WorkflowStage::StationManager,
                 WorkflowStage::LineManager,
@@ -184,7 +207,8 @@ final class MemoTimelineService
                         : null,
                 ]))->setRelation('attachments', collect()));
             }
-            if ($visibleStages->containsStrict($stage) || ($return->after_values['returned_to'] ?? null) === $viewer->id) {
+            if ($visibleStages->containsStrict($stage)
+                || (! $viewer->hasRole(UserRole::AssistantManager->value) && ($return->after_values['returned_to'] ?? null) === $viewer->id)) {
                 $history->push((new MemoApproval([
                     'role' => $stage,
                     'decision' => 'returned',
@@ -262,7 +286,8 @@ final class MemoTimelineService
             }
 
             $returnRemarks = $return->after_values['remarks'] ?? null;
-            if (filled($returnRemarks) && ($visibleStages->containsStrict($stage) || ($return->after_values['returned_to'] ?? null) === $viewer->id)) {
+            if (filled($returnRemarks) && ($visibleStages->containsStrict($stage)
+                || (! $viewer->hasRole(UserRole::AssistantManager->value) && ($return->after_values['returned_to'] ?? null) === $viewer->id))) {
                 $remarks[] = [
                     'label' => $returnLabel,
                     'author' => $return->actor?->name ?? 'Unknown user',
@@ -294,7 +319,7 @@ final class MemoTimelineService
             $remarks[] = [
                 'label' => $step->decision === 'returned'
                     && in_array($stage, [WorkflowStepType::AmCmcToScrutiny, WorkflowStepType::AmCmcToDgm], true)
-                        ? 'Manager CMC Review'
+                        ? 'AM/Manager CMC Review'
                         : $stage->label(),
                 'author' => $step instanceof MemoWorkflowStep
                     ? ($step->actor_name ?? 'Unknown user')

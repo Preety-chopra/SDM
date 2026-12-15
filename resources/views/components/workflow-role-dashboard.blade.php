@@ -86,7 +86,7 @@
         <x-cmc-sdm-summary :summary="$summary" />
     @endif
 
-    <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+    {{-- <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <h2 class="text-lg font-black text-gray-950 dark:text-white">Assigned SDMs over time</h2>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Latest six months, grouped by service type.</p>
         <div class="mt-5 h-72 min-w-0"><canvas x-ref="workflowRoleTrend" role="img" aria-label="Monthly assigned SDMs by service type"></canvas></div>
@@ -96,7 +96,7 @@
         <h2 class="text-lg font-black text-gray-950 dark:text-white">Current workflow status</h2>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Where your assigned SDMs currently sit in the workflow. Select a bar to view its SDMs.</p>
         <div class="mt-5 h-72 min-w-0"><canvas x-ref="workflowRoleStatuses" role="img" aria-label="Assigned SDMs grouped by current workflow status"></canvas></div>
-    </article>
+    </article> --}}
 
     @if ($movementLog !== null)
         <x-cmc-sdm-movement-log :rows="$movementLog" :filters="$filters" />

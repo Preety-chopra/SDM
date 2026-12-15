@@ -35,7 +35,7 @@
             <label class="block">
                 <span class="mb-1.5 block text-xs font-bold text-gray-600 dark:text-gray-300">Current status</span>
                 <select name="status" class="block min-h-10 w-full rounded-xl border-gray-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white">
-                    <option value="">All statuses</option>
+                    <option value="" hidden>Current status</option>
                     @foreach ($dashboard['statuses'] as $status)
                         <option value="{{ $status['value'] }}" @selected($filters['status'] === $status['value'])>{{ $status['label'] }}</option>
                     @endforeach
@@ -71,13 +71,13 @@
 
     <x-assigned-sdm-chart :distribution="$sdmChart" />
 
-    <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+    {{-- <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <h2 class="text-lg font-black text-gray-950 dark:text-white">SDMs received over time</h2>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Latest six months, with one line for each SDM type received by you.</p>
         <div class="mt-5 h-72 min-w-0"><canvas x-ref="lineManagerTrend" role="img" aria-label="Monthly SDMs received by this AM or Line Manager by service type"></canvas></div>
-    </article>
+    </article> --}}
 
-    <div class="grid grid-cols-1 gap-5 xl:grid-cols-5">
+    {{-- <div class="grid grid-cols-1 gap-5 xl:grid-cols-5">
         <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800 xl:col-span-3">
             <h2 class="text-lg font-black text-gray-950 dark:text-white">Line-wise received SDMs</h2>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Received SDM volume grouped by originating line. Select a bar to view its SDMs.</p>
@@ -107,9 +107,9 @@
                         @forelse ($dashboard['recent_sdms'] as $memo)
                             <tr class="transition hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20"><x-table-serial-cell :number="$loop->iteration" />
                                 <td class="whitespace-nowrap px-5 py-4 text-sm sm:px-6"><a href="{{ route('sdm-memos.show', $memo) }}" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Open SDM</a></td>
-                                <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->line_code ?: 'Not recorded' }}</td>
+                                <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ \App\Support\LineCode::display($memo->line_code) ?: 'Not recorded' }}</td>
                                 <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->station_name ?: 'Not recorded' }}</td>
-                                <td class="whitespace-nowrap px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-200 sm:px-6">{{ $memo->status->label() }}</td>
+                                <td class="whitespace-nowrap px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-200 sm:px-6">{{ $memo->lineManagerStatusLabel() }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-sm text-gray-600 dark:text-gray-300 sm:px-6">{{ $memo->submitted_at?->format('d M Y') }}</td>
                             </tr>
                         @empty
@@ -119,7 +119,7 @@
                 </table>
             </div>
         </article>
-    </div>
+    </div> --}}
 
     <div
         x-cloak
@@ -138,7 +138,7 @@
                 <div>
                     <p class="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-400">Line-wise received SDMs</p>
                     <h2 id="line-sdm-modal-title" class="mt-1 text-xl font-black text-gray-950 dark:text-white">
-                        <span x-text="selectedLineCode"></span> SDMs
+                        <span x-text="formatLineCode(selectedLineCode)"></span> SDMs
                     </h2>
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Select a station name below to open the SDM details.</p>
                 </div>

@@ -139,7 +139,7 @@ class UrgentServiceDeficiencyMemoTest extends TestCase
             ->assertSee('animate-pulse', false);
     }
 
-    public function test_assignee_sees_pending_and_urgent_counts_immediately_after_login(): void
+    public function test_station_manager_sees_pending_count_without_urgent_details_immediately_after_login(): void
     {
         [$controller, $station] = $this->stationController();
         $stationManager = User::factory()->create();
@@ -167,7 +167,8 @@ class UrgentServiceDeficiencyMemoTest extends TestCase
         $this->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Pending SDMs awaiting your action')
-            ->assertSee('Urgent SDMs');
+            ->assertSee('Pending SDMs')
+            ->assertDontSee('Urgent SDMs');
     }
 
     public function test_login_modal_excludes_urgent_memos_not_awaiting_the_user(): void

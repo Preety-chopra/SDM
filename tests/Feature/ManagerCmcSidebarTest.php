@@ -13,7 +13,7 @@ class ManagerCmcSidebarTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_manager_cmc_sidebar_links_to_all_four_sdm_views_from_other_pages(): void
+    public function test_manager_cmc_sidebar_links_to_all_sdm_views_from_other_pages(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $manager = User::factory()->create()->assignRole(UserRole::ManagerOperations);
@@ -23,13 +23,15 @@ class ManagerCmcSidebarTest extends TestCase
 
         $this->assertSame([
             'All Memos',
-            'SDMs Received From Lines',
+            'SDMs Received From Line Managers',
+            'SDMs forwarded to SM CMC',
             'SDMs Processed By CMC',
             'SDMs Approved By DGM/CMC',
         ], collect($links)->map(fn (\DOMElement $link): string => trim($link->textContent))->all());
         $this->assertSame([
             route('sdm-memos.index', ['acknowledge_notifications' => 1]),
             route('sdm-memos.index', ['category' => 'received_from_lines']),
+            route('sdm-memos.index', ['category' => 'forwarded_to_sm_cmc']),
             route('sdm-memos.index', ['category' => 'processed_by_cmc']),
             route('sdm-memos.index', ['category' => 'approved_by_dgm_cmc']),
         ], collect($links)->map(fn (\DOMElement $link): string => $link->getAttribute('href'))->all());
@@ -37,7 +39,8 @@ class ManagerCmcSidebarTest extends TestCase
     }
 
     #[TestWith([null, 'All Memos'])]
-    #[TestWith(['received_from_lines', 'SDMs Received From Lines'])]
+    #[TestWith(['received_from_lines', 'SDMs Received From Line Managers'])]
+    #[TestWith(['forwarded_to_sm_cmc', 'SDMs forwarded to SM CMC'])]
     #[TestWith(['processed_by_cmc', 'SDMs Processed By CMC'])]
     #[TestWith(['approved_by_dgm_cmc', 'SDMs Approved By DGM/CMC'])]
     public function test_manager_cmc_sidebar_marks_only_the_open_sdm_view_as_current(?string $category, string $label): void
@@ -68,7 +71,8 @@ class ManagerCmcSidebarTest extends TestCase
 
             $this->actingAs($user)->get(route('profile.edit'))
                 ->assertOk()
-                ->assertDontSee('title="SDMs Received From Lines"', false)
+                ->assertDontSee('title="SDMs Received From Line Managers"', false)
+                ->assertDontSee('title="SDMs forwarded to SM CMC"', false)
                 ->assertDontSee('title="SDMs Processed By CMC"', false)
                 ->assertDontSee('title="SDMs Approved By DGM/CMC"', false);
         }

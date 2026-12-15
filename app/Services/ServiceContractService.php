@@ -8,6 +8,7 @@ use App\Models\Line;
 use App\Models\ServiceContract;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\LineCode;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
@@ -58,7 +59,7 @@ final class ServiceContractService
     public function locationSummaries(ServiceContract $contract): Collection
     {
         if ($contract->location_snapshot !== null) {
-            return collect($contract->location_snapshot);
+            return collect($contract->location_snapshot)->map(fn (string $label): string => LineCode::display($label));
         }
 
         return $contract->lines
@@ -71,7 +72,7 @@ final class ServiceContractService
                 $from = $stations->first()?->name ?? 'Not mapped';
                 $till = $stations->last()?->name ?? 'Not mapped';
 
-                return $line->code.' - '.$from.' - '.$till;
+                return LineCode::display($line->code).' - '.$from.' - '.$till;
             })
             ->values();
     }

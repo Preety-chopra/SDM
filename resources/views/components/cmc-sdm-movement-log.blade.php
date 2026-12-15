@@ -9,7 +9,7 @@
 <section aria-labelledby="cmc-sdm-movement-log-heading" class="flex min-w-0 flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5">
     <div class="flex flex-col gap-2">
         <h2 id="cmc-sdm-movement-log-heading" class="text-lg font-black text-gray-950 dark:text-white">My SDM movement log</h2>
-        <p class="text-sm text-gray-500 dark:text-gray-400">Your receipts and onward handoffs, including repeat workflow visits. Uses the dashboard From/To dates for the date received. Dates and times are in {{ config('app.timezone') }}.</p>
+        {{-- <p class="text-sm text-gray-500 dark:text-gray-400">Receipts and onward handoffs for SDMs you have acted on, including repeat workflow visits. Uses the dashboard From/To dates for the date received. Dates and times are in {{ config('app.timezone') }}.</p> --}}
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ $rows->count() }} entries · {{ $filters['date_from'] }} to {{ $filters['date_to'] }}</p>
     </div>
 
@@ -57,7 +57,7 @@
                         <td class="whitespace-nowrap px-4 py-3">{{ $row['sent_at']?->format('d M Y H:i') ?? '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="4" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">No SDMs received by you match the dashboard filters.</td></tr>
+                    <tr><td colspan="4" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">No SDMs you have acted on match the dashboard filters.</td></tr>
                 @endforelse
             </tbody>
         </table>

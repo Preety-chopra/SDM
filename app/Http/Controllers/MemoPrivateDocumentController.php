@@ -21,7 +21,7 @@ class MemoPrivateDocumentController extends Controller
 
     public function letter(ServiceDeficiencyMemo $sdmMemo, MemoPenaltyLetter $letter): StreamedResponse
     {
-        Gate::authorize('view', $sdmMemo);
+        Gate::authorize('viewPenaltyDocuments', $sdmMemo);
         abort_unless($letter->memo_id === $sdmMemo->id, 404);
 
         return Storage::disk('local')->download($letter->storage_path, $letter->original_name);
@@ -29,7 +29,7 @@ class MemoPrivateDocumentController extends Controller
 
     public function objection(ServiceDeficiencyMemo $sdmMemo, MemoObjection $objection): StreamedResponse
     {
-        Gate::authorize('view', $sdmMemo);
+        Gate::authorize('viewPenaltyDocuments', $sdmMemo);
         abort_unless($objection->memo_id === $sdmMemo->id && filled($objection->storage_path), 404);
 
         return Storage::disk('local')->download($objection->storage_path, $objection->original_name);

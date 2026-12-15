@@ -6,6 +6,7 @@ use App\Enums\DeficiencyType;
 use App\Enums\MemoStatus;
 use App\Enums\SdmType;
 use App\Enums\UserRole;
+use App\Enums\WorkflowStepType;
 use App\Models\Line;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
@@ -30,7 +31,6 @@ class CmcMemoDeficiencyFilterTest extends TestCase
     #[TestWith([UserRole::StationManager])]
     #[TestWith([UserRole::AssistantManager])]
     #[TestWith([UserRole::Aft])]
-    #[TestWith([UserRole::DgmAft])]
     public function test_non_cmc_users_can_filter_and_clear_deficiencies(UserRole $role): void
     {
         $user = $this->user($role);
@@ -55,6 +55,24 @@ class CmcMemoDeficiencyFilterTest extends TestCase
         $this->get(route('sdm-memos.index', ['deficiency_type' => '']))
             ->assertOk()
             ->assertViewHas('memos', fn ($memos): bool => $memos->total() === 2);
+    }
+
+    public function test_dgm_aft_cannot_list_assigned_memos_with_or_without_a_deficiency_filter(): void
+    {
+        $user = $this->user(UserRole::DgmAft);
+        $memo = $this->memo('DGM-AFT-ASSIGNED', [DeficiencyType::LateReporting]);
+        $memo->update(['workflow_version' => 2]);
+        $memo->workflowSteps()->create([
+            'stage' => WorkflowStepType::DgmAftReview, 'round' => 1, 'sequence' => 1,
+            'role' => UserRole::DgmAft->value,
+            'assigned_to' => $user->id, 'assigned_name' => $user->name, 'decision' => 'pending',
+        ]);
+
+        $this->actingAs($user)->get(route('sdm-memos.index', ['deficiency_type' => 'late_reporting']))
+            ->assertForbidden();
+
+        $this->get(route('sdm-memos.index', ['deficiency_type' => '']))
+            ->assertForbidden();
     }
 
     #[TestWith([[]])]
@@ -193,7 +211,7 @@ class CmcMemoDeficiencyFilterTest extends TestCase
 
         $memos = $response->viewData('memos');
         $this->assertSame(16, $memos->total());
-        $this->assertCount(1, $memos->items());
+        $this->assertCount(6, $memos->items());
         $this->assertStringContainsString('deficiency_type=late_reporting', $memos->url(1));
     }
 

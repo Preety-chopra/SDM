@@ -65,7 +65,8 @@
                 $sdmSubmenus = match (true) {
                     Auth::user()->hasRole(\App\Enums\UserRole::ManagerOperations) => [
                         '' => 'All Memos',
-                        \App\Enums\AmCmcMemoCategory::ReceivedFromLines->value => 'SDMs Received From Lines',
+                        \App\Enums\AmCmcMemoCategory::ReceivedFromLines->value => 'SDMs Received From Line Managers',
+                        \App\Enums\AmCmcMemoCategory::ForwardedToSmCmc->value => \App\Enums\AmCmcMemoCategory::ForwardedToSmCmc->label(),
                         \App\Enums\AmCmcMemoCategory::ProcessedByCmc->value => 'SDMs Processed By CMC',
                         \App\Enums\AmCmcMemoCategory::ApprovedByDgmCmc->value => 'SDMs Approved By DGM/CMC',
                     ],

@@ -21,6 +21,18 @@ class DashboardRequest extends FormRequest
     /** @return array<string, list<mixed>> */
     public function rules(): array
     {
+        $statusRule = match (true) {
+            $this->user()?->hasRole(UserRole::AssistantManager->value) => Rule::in(array_column(MemoStatus::lineManagerFilterCases(), 'value')),
+            $this->isStationController() => Rule::in([
+                MemoStatus::Draft->value,
+                MemoStatus::AwaitingStationManager->value,
+                MemoStatus::LineReview->value,
+            ]),
+            default => Rule::enum($this->user()?->hasRole(UserRole::StationManager->value)
+                ? StationManagerDashboardStatus::class
+                : MemoStatus::class),
+        };
+
         return [
             ...self::summaryFilterRules(),
             'serial_number' => ['nullable', 'string', 'max:100'],
@@ -29,15 +41,7 @@ class DashboardRequest extends FormRequest
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
             'service_type' => ['nullable', Rule::enum(SdmType::class)],
-            'status' => ['nullable', $this->isStationController()
-                ? Rule::in([
-                    MemoStatus::Draft->value,
-                    MemoStatus::AwaitingStationManager->value,
-                    MemoStatus::LineReview->value,
-                ])
-                : Rule::enum($this->user()?->hasRole(UserRole::StationManager->value)
-                    ? StationManagerDashboardStatus::class
-                    : MemoStatus::class)],
+            'status' => ['nullable', $statusRule],
             'aging' => ['nullable', Rule::in(['0_2', '3_7', '8_15', 'over_15'])],
         ];
     }

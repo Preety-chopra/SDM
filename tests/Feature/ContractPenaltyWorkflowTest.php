@@ -646,7 +646,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertSee('Incident date')
             ->assertSee('Submitted on')
             ->assertSee('Current status')
-            ->assertSee('Last updated on')
+            ->assertSee('Last Updated On')
             ->assertSee('Pending (at SM level)')
             ->assertSeeText('Poor dress code')
             ->assertSee('01-08-2026 10:00');
@@ -666,10 +666,10 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertDontSee('Memo CMC Staff')
             ->assertSee('Station Manager(Line) review')
             ->assertDontSee('Assistant Manager/Manager(Line) review')
-            ->assertDontSee('Manager CMC forwarding for scrutiny')
-            ->assertDontSee('CMC SM- staff assignment')
+            ->assertDontSee('AM/Manager CMC Review')
+            ->assertDontSee('SM CMC Review')
             ->assertDontSee('CMC Staff scrutiny and assessment')
-            ->assertDontSee('Manager CMC forwarding to DGM/CMC')
+            ->assertDontSee('AM/Manager CMC forwarding to DGM/CMC')
             ->assertDontSee('DGM/CMC approval');
         $this->actingAs($stationManager)->get(route('sdm-memos.show', $memo))
             ->assertOk()
@@ -677,10 +677,10 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertDontSee('Memo CMC Staff')
             ->assertSee('Station Manager(Line) review')
             ->assertDontSee('Assistant Manager/Manager(Line) review')
-            ->assertDontSee('Manager CMC forwarding for scrutiny')
-            ->assertDontSee('CMC SM- staff assignment')
+            ->assertDontSee('AM/Manager CMC Review')
+            ->assertDontSee('SM CMC Review')
             ->assertDontSee('CMC Staff scrutiny and assessment')
-            ->assertDontSee('Manager CMC forwarding to DGM/CMC')
+            ->assertDontSee('AM/Manager CMC forwarding to DGM/CMC')
             ->assertDontSee('DGM/CMC approval')
             ->assertSee('Remarks (optional)')
             ->assertDontSee('value="cancel"', false)
@@ -721,7 +721,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertSee('Incident date')
             ->assertSee('Submitted on')
             ->assertSee('Current status')
-            ->assertSee('Last updated on')
+            ->assertSee('Last Updated On')
             ->assertSee('01-08-2026')
             ->assertSee('01-08-2026 10:00')
             ->assertDontSee('name="action" value="cancel"', false)
@@ -742,7 +742,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertSee('name="items[0][proposed_amount]" type="number" min="0" step="1" value="200"', false)
             ->assertSee('data-timeline-state="forwarded"', false)
             ->assertSee('data-timeline-state="current"', false)
-            ->assertDontSee('Manager CMC forwarding for scrutiny')
+            ->assertDontSee('AM/Manager CMC Review')
             ->assertDontSee('DGM/CMC approval')
             ->assertDontSee('value="cancel"', false)
             ->assertDontSee('Cancel SDM')
@@ -761,13 +761,13 @@ class ContractPenaltyWorkflowTest extends TestCase
         $this->actingAs($stationManager)->get(route('sdm-memos.index'))
             ->assertOk()
             ->assertSee('>Processed by AM</span>', false)
-            ->assertDontSee('With Manager CMC forwarding for scrutiny');
+            ->assertDontSee('AM/Manager CMC Review');
         $this->actingAs($stationManager)->get(route('sdm-memos.index', ['status' => 'processed_by_am']))
             ->assertOk()
             ->assertSee($memo->serial_number);
         $this->actingAs($lineManager)->get(route('sdm-memos.index'))
             ->assertOk()
-            ->assertSee('With Manager CMC forwarding for scrutiny')
+            ->assertSee('Forwarded to AM/AM/Manager CMC')
             ->assertDontSee('>Forwarded By AM/Manager (Line)</span>', false);
         $lineAssessmentItem = $memo->assessments()->latest('version')->firstOrFail()->items()->sole();
         $this->assertSame($addedClause->id, $lineAssessmentItem->contract_penalty_clause_id);

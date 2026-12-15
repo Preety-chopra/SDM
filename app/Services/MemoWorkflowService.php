@@ -55,7 +55,7 @@ final class MemoWorkflowService
 
             if ($memos->isEmpty() || (! $selectAll && $memos->count() !== count($memoIds))) {
                 throw ValidationException::withMessages([
-                    'memo_ids' => 'Select only SDMs currently assigned to you at the chosen Manager CMC stage.',
+                    'memo_ids' => 'Select only SDMs currently assigned to you at the chosen AM/Manager CMC stage.',
                 ]);
             }
 
@@ -260,7 +260,7 @@ final class MemoWorkflowService
         if ($recipient === null) {
             throw ValidationException::withMessages(['action' => $toStaff
                 ? 'The CMC Staff who handled this SDM must be enabled before it can be reverted.'
-                : 'The AM/Manager CMC who forwarded this SDM must be enabled before it can be reverted.']);
+                : 'The AM/AM/Manager CMC who forwarded this SDM must be enabled before it can be reverted.']);
         }
 
         $step = $memo->currentWorkflowStep;
@@ -581,7 +581,7 @@ final class MemoWorkflowService
 
             if ($memo->status !== MemoStatus::CmcAssignment || ! $step || ! $wasForwardedByActor) {
                 throw ValidationException::withMessages([
-                    'cmc_team_lead_id' => 'This SDM can no longer be re-sent by this Manager CMC.',
+                    'cmc_team_lead_id' => 'This SDM can no longer be re-sent by this AM/Manager CMC.',
                 ]);
             }
 

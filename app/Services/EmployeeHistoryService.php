@@ -11,6 +11,7 @@ use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
 use App\Support\AssessmentColumnFilters;
 use App\Support\EmployeeHistoryReport;
+use App\Support\LineCode;
 use App\Support\OutsourcedStaffIdentifier;
 use App\Support\TableDateSorting;
 use App\Support\WholeRupees;
@@ -154,7 +155,7 @@ final class EmployeeHistoryService
         return [
             'date' => $record->incident_date ?? $record->source_date,
             'memo' => $record->memo_number,
-            'line' => $record->source_line,
+            'line' => LineCode::display($record->source_line),
             'station' => $record->source_station,
             'name' => $record->employee_name,
             'aadhaar' => OutsourcedStaffIdentifier::aadhaar($record->aadhaar_number ?? ''),
@@ -184,7 +185,7 @@ final class EmployeeHistoryService
             'date' => $memo->incident_date,
             'incident_time' => $memo->incident_time,
             'memo' => $memo->serial_number ?: 'SDM #'.$memo->id,
-            'line' => $memo->line_code ?: $memo->line_name,
+            'line' => LineCode::display($memo->line_code) ?: $memo->line_name,
             'station' => $memo->station?->code ?: $memo->station_name,
             'name' => $memo->staff_name,
             'discrepancies' => $description ?: null,

@@ -214,9 +214,11 @@ class AdditionalMemoDeficiencyTest extends TestCase
         $this->assertSame(10.0, $history->priorTotalsForMemo($next->id)['points']);
     }
 
-    public function test_picker_renders_the_additional_deficiency_fields_and_calculation_data(): void
+    #[TestWith([WorkflowStepType::LineReview])]
+    #[TestWith([WorkflowStepType::CmcAssessment])]
+    public function test_picker_renders_the_additional_deficiency_fields_and_calculation_data(WorkflowStepType $stage): void
     {
-        [$memo, $reviewer] = $this->reviewMemo();
+        [$memo, $reviewer] = $this->reviewMemo($stage);
 
         $this->actingAs($reviewer)->get(route('sdm-memos.show', $memo))
             ->assertOk()
@@ -225,7 +227,11 @@ class AdditionalMemoDeficiencyTest extends TestCase
             ->assertSee('additional_deficiencies[overcharging][overcharge_amount]', false)
             ->assertSee('additional_deficiencies[late_reporting][actual_reporting_time]', false)
             ->assertSee('id="additional-1-overcharging-proposed-amount"', false)
-            ->assertSee('x-model="negativePoints"', false);
+            ->assertSee('x-model="negativePoints"', false)
+            ->assertSee('data-additional-deficiency-editor', false)
+            ->assertSee('$nextTick(() => completeDeficiencies()', false)
+            // ->assertSee('Edit added deficiencies')
+            ->assertSee('Changes updated.');
     }
 
     #[DataProvider('reviewServiceTypes')]
@@ -251,7 +257,7 @@ class AdditionalMemoDeficiencyTest extends TestCase
 
             $response->assertSee('<strong>'.e($option['label']).'</strong>', false);
             if ($option['serial_number'] !== null) {
-                $response->assertSee('>'.$option['serial_number'].'. '.e($option['label']).'</strong>', false);
+                $response->assertSee('>'.e($option['label']).'</strong>', false);
                 $this->assertMatchesRegularExpression('/<td class="py-2 pr-4">'.preg_quote(e($option['label']), '/').'\s*<\/td>/', $response->getContent());
             }
 

@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\Line;
 use App\Models\Station;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 
 final class StationOptions
 {
@@ -35,7 +34,7 @@ final class StationOptions
 
                 return [
                     'id' => $station->id,
-                    'label' => $lineCode === null ? $station->name : Str::start($lineCode, 'L-').' '.$station->name,
+                    'label' => $lineCode === null ? $station->name : LineCode::display($lineCode).' '.$station->name,
                 ];
             });
     }

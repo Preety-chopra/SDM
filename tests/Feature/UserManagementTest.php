@@ -349,7 +349,7 @@ class UserManagementTest extends TestCase
             ->assertSee('Create user')
             ->assertSee('Station Manager')
             ->assertSee('Assistant Manager')
-            ->assertSee('Manager CMC')
+            ->assertSee('AM/Manager CMC')
             ->assertDontSee('Manager (Operations)');
 
         $document = new \DOMDocument;
@@ -862,12 +862,12 @@ class UserManagementTest extends TestCase
         @$document->loadHTML($response->getContent());
         $xpath = new \DOMXPath($document);
 
-        $this->assertSame('Line', $xpath->evaluate('normalize-space(//table/thead/tr/th[3])'));
-        $this->assertSame('Station', $xpath->evaluate('normalize-space(//table/thead/tr/th[4])'));
-        $this->assertSame('RED · Red Line', $xpath->evaluate('normalize-space(//table/tbody/tr[td[1]/p = "Assigned User"]/td[3])'));
-        $this->assertSame('RED-01 · Red Station', $xpath->evaluate('normalize-space(//table/tbody/tr[td[1]/p = "Assigned User"]/td[4])'));
-        $this->assertSame('—', $xpath->evaluate('normalize-space(//table/tbody/tr[td[1]/p = "Unassigned User"]/td[3])'));
-        $this->assertSame('—', $xpath->evaluate('normalize-space(//table/tbody/tr[td[1]/p = "Unassigned User"]/td[4])'));
+        $this->assertSame('Line', $xpath->evaluate('normalize-space(//table/thead/tr/th[4])'));
+        $this->assertSame('Station', $xpath->evaluate('normalize-space(//table/thead/tr/th[5])'));
+        $this->assertSame('RED · Red Line', $xpath->evaluate('normalize-space(//table/tbody/tr[td[2]/p = "Assigned User"]/td[4])'));
+        $this->assertSame('RED-01 · Red Station', $xpath->evaluate('normalize-space(//table/tbody/tr[td[2]/p = "Assigned User"]/td[5])'));
+        $this->assertSame('—', $xpath->evaluate('normalize-space(//table/tbody/tr[td[2]/p = "Unassigned User"]/td[4])'));
+        $this->assertSame('—', $xpath->evaluate('normalize-space(//table/tbody/tr[td[2]/p = "Unassigned User"]/td[5])'));
     }
 
     public function test_administrator_can_filter_role_directory_and_change_status(): void

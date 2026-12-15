@@ -21,7 +21,6 @@ class LineStationFilterTest extends TestCase
     #[TestWith(['station_manager'])]
     #[TestWith(['assistant_manager'])]
     #[TestWith(['aft'])]
-    #[TestWith(['dgm_aft'])]
     #[TestWith(['manager_operations'])]
     #[TestWith(['cmc_team_lead'])]
     #[TestWith(['cmc_staff'])]
@@ -37,6 +36,15 @@ class LineStationFilterTest extends TestCase
         $response = $this->actingAs($user)->get(route('sdm-memos.index', ['line_code' => '1']))->assertOk();
 
         $this->assertSame(['', (string) $matching->id], $this->stationOptions($response->getContent()));
+    }
+
+    public function test_dgm_aft_cannot_access_memos_with_a_line_filter(): void
+    {
+        Line::query()->create(['code' => '1', 'name' => 'First line', 'is_active' => true]);
+
+        $this->actingAs($this->user('dgm_aft'))
+            ->get(route('sdm-memos.index', ['line_code' => '1']))
+            ->assertForbidden();
     }
 
     #[TestWith(['administrator', '', true])]

@@ -290,10 +290,14 @@ class ServiceDeficiencyMemo extends Model
             || str_starts_with($remarks, self::STATION_MANAGER_CANCELLATION_REQUEST_REMARK."\n\n");
     }
 
-    public function revertRemarks(): ?string
+    public function revertRemarks(?User $viewer = null): ?string
     {
         if ($this->workflow_version >= 2) {
             $returned = $this->latestRevertedWorkflowStep;
+            if ($viewer?->hasRole(UserRole::AssistantManager->value)
+                && ! in_array($returned?->stage, [WorkflowStepType::StationManager, WorkflowStepType::LineReview], true)) {
+                return null;
+            }
 
             return $returned !== null && ($this->latestWorkflowHandoffStep?->sequence ?? 0) < $returned->sequence
                 ? $returned->remarks
@@ -301,6 +305,10 @@ class ServiceDeficiencyMemo extends Model
         }
 
         $return = $this->latestLineReturnAudit;
+        if ($viewer?->hasRole(UserRole::AssistantManager->value)
+            && ($return?->after_values['stage'] ?? null) !== WorkflowStage::LineManager->value) {
+            return null;
+        }
         $returnedStage = match ($return?->after_values['stage'] ?? null) {
             WorkflowStage::LineManager->value => WorkflowStage::StationManager,
             WorkflowStage::OperationsManager->value => WorkflowStage::LineManager,
@@ -354,6 +362,60 @@ class ServiceDeficiencyMemo extends Model
             WorkflowStage::LineManager, WorkflowStepType::LineReview => $this->lineCancellationLabel(),
             default => $stage ? 'Cancelled by '.$stage->label() : 'Cancelled',
         };
+    }
+
+    public function lineManagerStatusLabel(): string
+    {
+        if ($this->workflow_version >= 2) {
+            if (in_array($this->status, [MemoStatus::LineReview, MemoStatus::AwaitingStationManager], true)) {
+                return $this->status->lineManagerFilterLabel();
+            }
+        } elseif (in_array($this->status, [MemoStatus::Submitted, MemoStatus::UnderReview], true)) {
+            if ($this->current_stage === WorkflowStage::LineManager) {
+                return MemoStatus::LineReview->lineManagerFilterLabel();
+            }
+            if ($this->current_stage === WorkflowStage::StationManager) {
+                return MemoStatus::AwaitingStationManager->lineManagerFilterLabel();
+            }
+        }
+
+        if ($this->status === MemoStatus::Cancelled) {
+            $stage = $this->workflow_version >= 2
+                ? $this->cancellationWorkflowStep?->stage
+                : $this->cancellationApproval?->role;
+            if (in_array($stage, [WorkflowStepType::LineReview, WorkflowStage::LineManager], true)) {
+                return MemoStatus::Cancelled->lineManagerFilterLabel();
+            }
+        }
+
+        return MemoStatus::AmCmcReview->lineManagerFilterLabel();
+    }
+
+    public function scopeWithLineManagerStatus(Builder $query, MemoStatus $status): Builder
+    {
+        if ($status === MemoStatus::AmCmcReview) {
+            return $query->whereNot(fn (Builder $query) => $query
+                ->where(fn (Builder $query) => $query->withLineManagerStatus(MemoStatus::LineReview))
+                ->orWhere(fn (Builder $query) => $query->withLineManagerStatus(MemoStatus::AwaitingStationManager))
+                ->orWhere(fn (Builder $query) => $query->withLineManagerStatus(MemoStatus::Cancelled)));
+        }
+
+        if ($status === MemoStatus::Cancelled) {
+            return $query->where('status', MemoStatus::Cancelled->value)
+                ->where(fn (Builder $query) => $query
+                    ->where(fn (Builder $query) => $query->where('workflow_version', '>=', 2)
+                        ->whereHas('cancellationWorkflowStep', fn (Builder $query) => $query->where('stage', WorkflowStepType::LineReview->value)))
+                    ->orWhere(fn (Builder $query) => $query->where('workflow_version', '<', 2)
+                        ->whereHas('cancellationApproval', fn (Builder $query) => $query->where('role', WorkflowStage::LineManager->value))));
+        }
+
+        $legacyStage = $status === MemoStatus::LineReview ? WorkflowStage::LineManager : WorkflowStage::StationManager;
+
+        return $query->where(fn (Builder $query) => $query
+            ->where(fn (Builder $query) => $query->where('workflow_version', '>=', 2)->where('status', $status->value))
+            ->orWhere(fn (Builder $query) => $query->where('workflow_version', '<', 2)
+                ->whereIn('status', [MemoStatus::Submitted->value, MemoStatus::UnderReview->value])
+                ->where('current_stage', $legacyStage->value)));
     }
 
     public function stationManagerStatusLabel(): string

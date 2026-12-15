@@ -13,8 +13,8 @@
                     <table data-server-paginated class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50 dark:bg-gray-900">
                             <tr>
-                                @foreach (['S. No.', 'SDM type', 'Deficiency', 'Line', 'Station', 'Last saved', 'Actions'] as $heading)
-                                    <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $heading }}@if($heading === 'Last saved')<x-table-date-sort column="updated_at" :label="$heading" />@endif</th>
+                                @foreach (['S. No.', 'SDM type', 'Deficiency', 'Line', 'Station', 'Last Updated On', 'Actions'] as $heading)
+                                    <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $heading }}@if($heading === 'Last Updated On')<x-table-date-sort column="updated_at" :label="$heading" />@endif</th>
                                 @endforeach
                             </tr>
                         </thead>
@@ -24,7 +24,7 @@
                                     <td class="px-5 py-4 text-sm font-semibold text-gray-900 dark:text-white">{{ $memos->firstItem() + $loop->index }}</td>
                                     <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->service_type === \App\Enums\SdmType::Marshal ? $memo->service_type->label() : $memo->service_type->code() }}</td>
                                     <td class="min-w-64 px-5 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->deficiencyLabels()->join(', ') ?: '—' }}</td>
-                                    <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->line_code ?: ($memo->line_name ?: '—') }}</td>
+                                    <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-700 dark:text-gray-200">{{ \App\Support\LineCode::display($memo->line_code) ?: ($memo->line_name ?: '—') }}</td>
                                     <td class="px-5 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->station_name ?: '—' }}</td>
                                     <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->updated_at?->format('d-m-Y H:i') ?? '—' }}</td>
                                     <td class="px-5 py-4">

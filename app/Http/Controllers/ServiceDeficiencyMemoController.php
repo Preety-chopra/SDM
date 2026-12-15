@@ -14,6 +14,7 @@ use App\Enums\UserPermission;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
+use App\Http\Requests\BulkLineManagerHandoverRequest;
 use App\Http\Requests\BulkVerifyMemosRequest;
 use App\Http\Requests\ListMemosRequest;
 use App\Http\Requests\StoreAndSubmitMemoRequest;
@@ -34,6 +35,7 @@ use App\Services\ServiceContractService;
 use App\Services\ServiceDeficiencyMemoService;
 use App\Services\UserService;
 use App\Support\DeficiencyCatalog;
+use App\Support\LineCode;
 use App\Support\StationOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -147,6 +149,23 @@ class ServiceDeficiencyMemoController extends Controller
         $verificationTab = $request->verificationTab();
         $receivedTab = $request->receivedTab();
         $memos = $this->memos->paginateFor($request->user(), $filters, $pendingStage, $category, $receivedTab, $verificationTab);
+        $lineManagerHandoverRecipients = $isLineManager && $category === 'transferred'
+            ? $memos->getCollection()->mapWithKeys(function (ServiceDeficiencyMemo $memo): array {
+                $handover = $memo->handovers->last();
+                $assignment = $memo->workflow_version >= 2 ? $memo->currentWorkflowStep : $memo->lineManagerApproval;
+
+                return [$memo->id => [
+                    'name' => $handover?->after_values['line_manager_name'] ?? $assignment?->assigned_name,
+                    'employee_number' => $handover?->after_values['line_manager_employee_number'] ?? $assignment?->assigned_employee_number,
+                ]];
+            })
+            : collect();
+        $lineManagerHandoverActions = $request->user()->can('bulkHandoverLineManager', ServiceDeficiencyMemo::class)
+            ? $memos->getCollection()->mapWithKeys(fn (ServiceDeficiencyMemo $memo): array => [
+                (string) $memo->id => $request->user()->can('handoverLineManager', $memo) ? ['handover'] : [],
+            ])
+            : collect();
+        $bulkLineManagerHandover = $lineManagerHandoverActions->contains(['handover']);
         $canBulkAmCmcAction = $isAmCmc && $request->user()->can('bulkAmCmcAction', ServiceDeficiencyMemo::class);
         $bulkForwardLineReceipts = $receivedTab === AmCmcReceivedSdmTab::Pending && $canBulkAmCmcAction;
         $bulkAmCmcReview = $category === AmCmcMemoCategory::ProcessedByCmc->value && $canBulkAmCmcAction;
@@ -196,6 +215,7 @@ class ServiceDeficiencyMemoController extends Controller
             'filters' => $filters,
             'stationManagerStatusView' => $isStationManager,
             'lineManagerStatusView' => $isLineManager,
+            'lineManagerHandoverRecipients' => $lineManagerHandoverRecipients,
             'cmcTeamLeadTable' => $isCmcTeamLead,
             'cmcSdmTable' => $request->user()->hasAnyRole(UserRole::cmcRoles()),
             'assessmentFilterOptions' => $request->user()->hasAnyRole(UserRole::cmcRoles())
@@ -211,6 +231,13 @@ class ServiceDeficiencyMemoController extends Controller
             'stations' => $this->masterData->stations(),
             'lines' => $this->lineTopology->filterOptions($this->masterData->lines(true)),
             'bulkCmcActionsEnabled' => $bulkCmcActionsEnabled,
+            'bulkLineManagerHandover' => $bulkLineManagerHandover,
+            'lineManagerHandoverActions' => $lineManagerHandoverActions,
+            'lineManagerHandoverCandidates' => $bulkLineManagerHandover
+                ? $this->users->enabledForRole(UserRole::AssistantManager)
+                    ->filter(fn (User $user): bool => filled($user->employee_number) && $user->id !== $request->user()->id)
+                    ->values()
+                : collect(),
             'bulkCmcActions' => $bulkCmcActions,
             'bulkCmcStaffVerification' => $bulkCmcStaffVerification,
             'showActionColumn' => $showActionColumn,
@@ -298,7 +325,12 @@ class ServiceDeficiencyMemoController extends Controller
             ...($sdmMemo->workflow_version < 2 ? ['legacyWorkflowReturns.actor:id,name'] : []),
         ]);
 
+        $sdmMemo->setRelation('attachments', $this->timeline->visibleAttachments($sdmMemo, $request->user()));
         $timelineSteps = $this->timeline->visibleSteps($sdmMemo, $request->user());
+        $isLineManagerViewer = $request->user()->hasRole(UserRole::AssistantManager->value);
+        if ($isLineManagerViewer) {
+            $sdmMemo->setRelation('assessments', $sdmMemo->assessments->where('source_stage', WorkflowStepType::LineReview->value));
+        }
 
         $timelineApprovals = $this->timeline->visibleApprovals($sdmMemo, $request->user());
         $legacyTimelineHistory = $sdmMemo->workflow_version < 2
@@ -307,7 +339,7 @@ class ServiceDeficiencyMemoController extends Controller
         $deficiencyLabels = $sdmMemo->deficiencyLabels();
 
         $stationManagerConfirmationPreview = [
-            ['label' => 'Line', 'value' => $sdmMemo->line_name ?: '—'],
+            ['label' => 'Line', 'value' => collect([LineCode::display($sdmMemo->line_code), $sdmMemo->line_name])->filter()->join(' · ') ?: '—'],
             ['label' => 'Station', 'value' => $sdmMemo->station_name ?: '—'],
             ['label' => 'SDM type', 'value' => $sdmMemo->service_type->label()],
             ['label' => 'Staff name', 'value' => $sdmMemo->staff_name ?: '—', 'highlight' => true],
@@ -324,6 +356,13 @@ class ServiceDeficiencyMemoController extends Controller
             'memo' => $sdmMemo,
             'deficiencyLabels' => $deficiencyLabels,
             'timelineSteps' => $timelineSteps,
+            'isLineManagerViewer' => $isLineManagerViewer,
+            'memoStatusLabel' => $isLineManagerViewer
+                ? $sdmMemo->lineManagerStatusLabel()
+                : ($sdmMemo->cancellationLabel() ?? str($sdmMemo->status->value)->headline()),
+            'visibleAssessments' => $isLineManagerViewer
+                ? $sdmMemo->assessments->where('source_stage', WorkflowStepType::LineReview->value)
+                : $sdmMemo->assessments,
             'caseTimelineEntries' => $this->timeline->withHandovers($sdmMemo, $timelineSteps),
             'timelineApprovals' => $timelineApprovals,
             'legacyTimelineHistory' => $legacyTimelineHistory,
@@ -432,6 +471,18 @@ class ServiceDeficiencyMemoController extends Controller
         }
 
         return redirect()->route('sdm-memos.show', $sdmMemo)->with('status', 'Forwarded Station Manager changed.');
+    }
+
+    public function bulkHandoverLineManager(BulkLineManagerHandoverRequest $request): RedirectResponse
+    {
+        $count = $this->memos->bulkHandoverLineManager(
+            $request->user(),
+            $request->memoIds(),
+            $request->string('line_manager_employee_number')->toString(),
+        );
+
+        return redirect()->route('sdm-memos.index', ['category' => 'pending'])
+            ->with('status', $count.' '.($count === 1 ? 'SDM' : 'SDMs').' handed over successfully.');
     }
 
     public function updateLineManager(UpdateMemoLineManagerRequest $request, ServiceDeficiencyMemo $sdmMemo): RedirectResponse

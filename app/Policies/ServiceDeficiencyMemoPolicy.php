@@ -83,8 +83,21 @@ class ServiceDeficiencyMemoPolicy
         return true;
     }
 
+    public function viewPenaltyDocuments(User $user, ServiceDeficiencyMemo $memo): bool
+    {
+        return $this->view($user, $memo)
+            && ! $user->hasRole(UserRole::AssistantManager->value);
+    }
+
     public function act(User $user, ServiceDeficiencyMemo $memo): bool
     {
+        if ($user->hasRole(UserRole::AssistantManager->value)
+            && ($memo->workflow_version >= 2
+                ? $memo->currentWorkflowStep?->stage !== WorkflowStepType::LineReview
+                : $memo->current_stage !== WorkflowStage::LineManager)) {
+            return false;
+        }
+
         if ($memo->workflow_version === 2) {
             $currentStep = $memo->currentWorkflowStep;
 
@@ -224,10 +237,21 @@ class ServiceDeficiencyMemoPolicy
 
     public function handoverLineManager(User $user, ServiceDeficiencyMemo $memo): bool
     {
+        return $this->bulkHandoverLineManager($user)
+            && $this->isPendingWithLineManager($memo, $user);
+    }
+
+    public function uploadAttachments(User $user, ServiceDeficiencyMemo $memo): bool
+    {
+        return $this->bulkHandoverLineManager($user)
+            && $this->isPendingWithLineManager($memo, $user);
+    }
+
+    public function bulkHandoverLineManager(User $user): bool
+    {
         return $user->is_enabled
             && $user->hasRole(UserRole::AssistantManager->value)
-            && $user->can(UserPermission::ActOnRoutedMemos->value)
-            && $this->isPendingWithLineManager($memo, $user);
+            && $user->can(UserPermission::ActOnRoutedMemos->value);
     }
 
     public function manageCmcLifecycle(User $user, ServiceDeficiencyMemo $memo): bool

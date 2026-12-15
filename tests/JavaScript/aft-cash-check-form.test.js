@@ -28,7 +28,7 @@ test('removing a cash-check row keeps the other values and gives new rows stable
     assert.notEqual(component.entries[1]._key, secondKey);
     assert.equal(component.entries[1].check_type, 'SURP');
     assert.equal(component.entries[1].check_date, '2026-11-10');
-    assert.equal(component.lineFor({ station_id: '1' }), '7');
+    assert.equal(component.lineFor({ station_id: '1' }), 'L-7');
     assert.equal(component.lineFor({ station_id: '' }), '—');
 });
 

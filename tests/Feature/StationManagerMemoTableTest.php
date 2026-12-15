@@ -32,7 +32,7 @@ class StationManagerMemoTableTest extends TestCase
             ->assertDontSeeText('New memo');
     }
 
-    public function test_administrator_memo_list_keeps_the_new_memo_button(): void
+    public function test_administrator_memo_list_keeps_the_sdm_creation_link(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $administrator = User::factory()->create();
@@ -40,7 +40,8 @@ class StationManagerMemoTableTest extends TestCase
 
         $this->actingAs($administrator)->get(route('sdm-memos.index'))
             ->assertOk()
-            ->assertSeeText('New memo');
+            ->assertSeeText('Create New SDM')
+            ->assertSee('href="'.route('sdm-memos.create').'"', false);
     }
 
     public function test_station_manager_notification_list_uses_header_filters_line_codes_and_no_action_column(): void

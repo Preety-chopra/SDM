@@ -15,7 +15,9 @@ use App\Enums\StationManagerMemoStatus;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
+use App\Models\MemoApproval;
 use App\Models\MemoAssessment;
+use App\Models\MemoAttachment;
 use App\Models\MemoWorkflowStep;
 use App\Models\SdmSerialSequence;
 use App\Models\ServiceDeficiencyMemo;
@@ -32,6 +34,16 @@ use Illuminate\Support\Collection;
 final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepositoryInterface
 {
     public function __construct(private TablePagination $pagination, private TableDateSorting $sorting) {}
+
+    public function countAttachments(ServiceDeficiencyMemo $memo): int
+    {
+        return $memo->attachments()->count();
+    }
+
+    public function createAttachment(ServiceDeficiencyMemo $memo, array $attributes): MemoAttachment
+    {
+        return $memo->attachments()->create($attributes);
+    }
 
     public function appendDeficiency(ServiceDeficiencyMemo $memo, array $details): void
     {
@@ -86,11 +98,11 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
     {
         $isStationManager = $user->hasRole(UserRole::StationManager->value);
         $relations = [
-            'currentWorkflowStep:id,stage,role,assigned_to,assigned_name,decision',
+            'currentWorkflowStep:id,stage,role,assigned_to,assigned_name,assigned_employee_number,decision',
             'deficiencies:id,memo_id,type',
             'latestActedApproval',
             'latestActedWorkflowStep',
-            'latestRevertedWorkflowStep' => fn ($query) => $query->select(['memo_workflow_steps.id', 'memo_workflow_steps.memo_id', 'memo_workflow_steps.sequence', 'memo_workflow_steps.remarks', 'memo_workflow_steps.acted_at']),
+            'latestRevertedWorkflowStep' => fn ($query) => $query->select(['memo_workflow_steps.id', 'memo_workflow_steps.memo_id', 'memo_workflow_steps.stage', 'memo_workflow_steps.sequence', 'memo_workflow_steps.remarks', 'memo_workflow_steps.acted_at']),
             'latestWorkflowHandoffStep:id,memo_id,sequence',
             'latestLineReturnAudit',
             'cmcStaff:id,name',
@@ -108,7 +120,13 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         }
 
         if ($user->hasRole(UserRole::AssistantManager->value)) {
-            $relations[] = 'lineManagerApproval:id,memo_id,assigned_to,decision';
+            $relations[] = 'lineManagerApproval:id,memo_id,assigned_to,assigned_name,assigned_employee_number,decision';
+            if ($category === 'transferred') {
+                $relations['handovers'] = fn ($query) => $query
+                    ->where('event', 'memo.line_manager.handed_over')
+                    ->where('actor_id', $user->id)
+                    ->select(['id', 'auditable_type', 'auditable_id', 'actor_id', 'after_values']);
+            }
         }
 
         if ($isStationManager) {
@@ -175,6 +193,18 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             })
             ->when($isStationManager && $statusFilter !== StationManagerMemoStatus::DraftsOwn->value,
                 fn (Builder $query) => $query->assignedToStationManager($user))
+            ->when($isStationManager && ! in_array($category, ['transferred', 'pending_action', 'urgent_pending_action'], true),
+                fn (Builder $query) => $query->whereNotIn('id', $this->scopeToPendingAssignmentSource(
+                    ServiceDeficiencyMemo::query(), 'handover',
+                )->select('id')))
+            ->when($category !== 'transferred' && $user->hasRole(UserRole::AssistantManager->value),
+                fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                    ->whereDoesntHave('handovers', fn (Builder $handover) => $handover
+                        ->where('event', 'memo.line_manager.handed_over')
+                        ->where('actor_id', $user->id))
+                    ->orWhereIn('id', $this->scopeToPendingAssignmentSource(
+                        ServiceDeficiencyMemo::query(), 'handover', $user,
+                    )->select('id'))))
             ->when(isset($filters['serial_number']), fn (Builder $query) => $query->where('serial_number', $filters['serial_number']))
             ->when($filters['service_type'] ?? null, fn ($query, $serviceType) => $query->where('service_type', $serviceType))
             ->when($filters['deficiency_type'] ?? null, fn (Builder $query, string $type) => $query
@@ -186,7 +216,9 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->when($filters['incident_date_to'] ?? null, fn ($query, $incidentDateTo) => $query->whereDate('incident_date', '<=', $incidentDateTo))
             ->when($filters['submitted_date_from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '>=', $date))
             ->when($filters['submitted_date_to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '<=', $date))
-            ->when(! $isStationManager && $statusFilter, fn (Builder $query) => $query->where('status', $statusFilter))
+            ->when(! $isStationManager && $statusFilter, fn (Builder $query) => $user->hasRole(UserRole::AssistantManager->value)
+                ? $query->withLineManagerStatus(MemoStatus::from($statusFilter))
+                : $query->where('status', $statusFilter))
             ->when($isStationManager && $statusFilter, fn (Builder $query) => $this->scopeToStationManagerStatus($query, $user, StationManagerMemoStatus::from($statusFilter)))
             ->when($pendingStage, fn ($query) => $query
                 ->whereIn('status', [MemoStatus::Submitted->value, MemoStatus::UnderReview->value])
@@ -241,6 +273,29 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         return $this->selectedAtWorkflowStage($user, $stage, $memoIds)->lockForUpdate()->get();
     }
 
+    public function bulkLineManagerHandoverMemos(array $memoIds): Collection
+    {
+        return ServiceDeficiencyMemo::query()
+            ->whereKey($memoIds)
+            ->orderBy('id')
+            ->with([
+                'currentWorkflowStep' => fn ($query) => $query->lockForUpdate(),
+                'lineManagerApproval' => fn ($query) => $query->lockForUpdate(),
+            ])
+            ->lockForUpdate()
+            ->get();
+    }
+
+    public function handoverLineManagerAssignment(MemoApproval|MemoWorkflowStep $assignment, User $recipient): void
+    {
+        $assignment->update([
+            'assigned_to' => $recipient->id,
+            'assigned_name' => $recipient->name,
+            'assigned_employee_number' => $recipient->employee_number,
+            'assignment_source' => 'handover',
+        ]);
+    }
+
     public function bulkCmcAssessmentMemos(User $user, array $memoIds): Collection
     {
         return $this->selectedAtWorkflowStage($user, WorkflowStepType::CmcAssessment, $memoIds)
@@ -274,8 +329,10 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         }
 
         return match ($status) {
+            StationManagerMemoStatus::GeneratedByMe => $query->where('created_by', $user->id),
             StationManagerMemoStatus::SubmittedToMe => $query,
-            StationManagerMemoStatus::PendingAtStationManager => $query->where(function (Builder $query) use ($user): void {
+            StationManagerMemoStatus::PendingAtStationManager,
+            StationManagerMemoStatus::RevertedByAssistantManager => $query->where(function (Builder $query) use ($user): void {
                 $query->where(function (Builder $query) use ($user): void {
                     $query->where('workflow_version', '<', 2)
                         ->where('current_stage', WorkflowStage::StationManager->value)
@@ -290,7 +347,15 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                             ->where('assigned_to', $user->id)
                             ->where('decision', 'pending'));
                 });
-            }),
+            })->when($status === StationManagerMemoStatus::RevertedByAssistantManager, fn (Builder $query) => $query
+                ->where(fn (Builder $query) => $query
+                    ->where(fn (Builder $query) => $query->where('workflow_version', '<', 2)
+                        ->whereHas('latestLineReturnAudit', fn (Builder $audit) => $audit
+                            ->where('after_values->stage', WorkflowStage::LineManager->value)
+                            ->where('after_values->returned_to', $user->id)))
+                    ->orWhere(fn (Builder $query) => $query->where('workflow_version', '>=', 2)
+                        ->whereHas('latestRevertedWorkflowStep', fn (Builder $step) => $step
+                            ->where('stage', WorkflowStepType::LineReview->value))))),
             StationManagerMemoStatus::SubmittedToAssistantManager => $query->where(function (Builder $query): void {
                 $query->where(function (Builder $query): void {
                     $query->where('workflow_version', '<', 2)
@@ -343,7 +408,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
     public function paginateSubmittedBy(User $user, array $filters = []): LengthAwarePaginator
     {
         return ServiceDeficiencyMemo::query()
-            ->select(['id', 'service_type', 'serial_number', 'is_urgent', 'line_code', 'line_name', 'station_name', 'status', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'created_by', 'submitted_at', 'station_manager_opened_at'])
+            ->select(['id', 'service_type', 'serial_number', 'is_urgent', 'line_code', 'line_name', 'station_name', 'status', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'created_by', 'submitted_at', 'station_manager_opened_at', 'updated_at'])
             ->whereBelongsTo($user, 'creator')
             ->whereNotNull('submitted_at')
             ->when(isset($filters['serial_number']), fn (Builder $query) => $query->where('serial_number', $filters['serial_number']))
@@ -382,7 +447,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ])
             ->latest('submitted_at')
             ->latest('id')
-            ->tap(fn (Builder $query) => $this->sorting->apply($query, ['submitted_at']))
+            ->tap(fn (Builder $query) => $this->sorting->apply($query, ['submitted_at', 'updated_at']))
             ->paginate($this->pagination->perPage)->withQueryString();
     }
 
@@ -414,6 +479,14 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
 
     private function scopeToInboxCategory(Builder $query, User $user, string $category, ?AmCmcReceivedSdmTab $receivedTab, ?CmcVerificationSdmTab $verificationTab): Builder
     {
+        if ($category === 'transferred' && $user->hasRole(UserRole::AssistantManager->value)) {
+            return $query->where(fn (Builder $query) => $query
+                ->where(fn (Builder $query) => $this->scopeToPendingAssignmentSource($query, 'handover', $user))
+                ->orWhereHas('handovers', fn (Builder $handover) => $handover
+                    ->where('event', 'memo.line_manager.handed_over')
+                    ->where('actor_id', $user->id)));
+        }
+
         if ($category === 'processed') {
             return $query->where('workflow_version', '>=', 2)
                 ->whereHas('workflowSteps', fn (Builder $step) => $step
@@ -463,23 +536,28 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                 ->when($category === 'urgent_pending_action', fn (Builder $query) => $query->where('is_urgent', true));
         }
 
-        $assignmentSource = $category === 'transferred' ? 'handover' : 'workflow';
+        $assignmentSource = $category === 'transferred' ? 'handover' : ($user->hasRole(UserRole::AssistantManager->value) ? null : 'workflow');
 
+        return $this->scopeToPendingAssignmentSource($query, $assignmentSource, $user);
+    }
+
+    private function scopeToPendingAssignmentSource(Builder $query, ?string $assignmentSource, ?User $user = null): Builder
+    {
         return $query->where(function (Builder $query) use ($user, $assignmentSource): void {
             $query->where(function (Builder $query) use ($user, $assignmentSource): void {
                 $query->where('workflow_version', '<', 2)
                     ->whereIn('status', [MemoStatus::Submitted->value, MemoStatus::UnderReview->value])
                     ->whereHas('approvals', fn (Builder $query) => $query
-                        ->where('assigned_to', $user->id)
+                        ->when($user, fn (Builder $query) => $query->where('assigned_to', $user->id))
                         ->where('decision', 'pending')
-                        ->where('assignment_source', $assignmentSource)
+                        ->when($assignmentSource, fn (Builder $query) => $query->where('assignment_source', $assignmentSource))
                         ->whereColumn('memo_approvals.role', 'service_deficiency_memos.current_stage'));
             })->orWhere(function (Builder $query) use ($user, $assignmentSource): void {
                 $query->where('workflow_version', '>=', 2)
                     ->whereHas('currentWorkflowStep', fn (Builder $query) => $query
-                        ->where('assigned_to', $user->id)
+                        ->when($user, fn (Builder $query) => $query->where('assigned_to', $user->id))
                         ->where('decision', 'pending')
-                        ->where('assignment_source', $assignmentSource));
+                        ->when($assignmentSource, fn (Builder $query) => $query->where('assignment_source', $assignmentSource)));
             });
         });
     }
@@ -508,6 +586,13 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
 
     private function scopeToAmCmcCategory(Builder $query, AmCmcMemoCategory $category): Builder
     {
+        if ($category === AmCmcMemoCategory::ForwardedToSmCmc) {
+            return $query->where('workflow_version', '>=', 2)
+                ->whereHas('workflowSteps', fn (Builder $step) => $step
+                    ->where('stage', WorkflowStepType::AmCmcToScrutiny->value)
+                    ->where('decision', 'forwarded'));
+        }
+
         if ($category === AmCmcMemoCategory::ProcessedByCmc) {
             return $query->where('workflow_version', '>=', 2)
                 ->whereHas('currentWorkflowStep', fn (Builder $step) => $step

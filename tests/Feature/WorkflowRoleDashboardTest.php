@@ -44,16 +44,17 @@ class WorkflowRoleDashboardTest extends TestCase
     #[TestWith([UserRole::CmcTeamLead])]
     #[TestWith([UserRole::CmcStaff])]
     #[TestWith([UserRole::DeputyGeneralManager])]
-    public function test_dashboards_hide_recent_assigned_sdms_and_keep_workflow_charts(UserRole $role): void
+    public function test_dashboards_hide_recent_assigned_sdms_and_keep_the_line_and_station_chart(UserRole $role): void
     {
         $this->actingAs($this->user($role))->get(route('dashboard'))
             ->assertOk()
             ->assertDontSee('Recent assigned SDMs')
             ->assertDontSee('recent-workflow-sdms', false)
-            ->assertSee('Current workflow status')
+            ->assertSee('SDMs by line and station')
+            ->assertSee('data-assigned-sdm-chart', false)
             ->assertDontSeeText('SDMs by service')
             ->assertDontSee('x-ref="workflowRoleServices"', false)
-            ->assertSee('x-ref="workflowRoleStatuses"', false)
+            ->assertSee('x-ref="stacked"', false)
             ->assertSee('Select an SDM below to open its full details.');
     }
 
@@ -75,7 +76,7 @@ class WorkflowRoleDashboardTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertViewHas('workflowRoleDashboard', function (array $dashboard): bool {
-                return $dashboard['title'] === 'Manager CMC Dashboard'
+                return $dashboard['title'] === 'AM/Manager CMC Dashboard'
                     && $dashboard['total_received'] === 2
                     && $dashboard['pending_count'] === 1
                     && $dashboard['completed_count'] === 1
@@ -83,8 +84,8 @@ class WorkflowRoleDashboardTest extends TestCase
                     && $dashboard['service_distribution']['counts'] === [1, 1, 0, 0, 0]
                     && count($dashboard['recent_sdms']) === 2;
             })
-            ->assertSee('Manager CMC Dashboard')
-            ->assertSee('Select a bar to view its SDMs.')
+            ->assertSee('AM/Manager CMC Dashboard')
+            ->assertSee('Select a line bar to see its stations in sequence order.')
             ->assertSee('chartMemosUrl', false)
             ->assertSee('Select an SDM below to open its full details.')
             ->assertSeeInOrder(['SDM Serial Number', '>Line</th>', '>Station</th>', 'aria-label="Open Proposed Action filter"', '>Status</th>'], false)
@@ -160,7 +161,7 @@ class WorkflowRoleDashboardTest extends TestCase
                 && $dashboard['completed_count'] === 1
                 && $dashboard['service_distribution']['counts'] === [1, 0, 1, 0, 0])
             ->assertSee('CMC SM Dashboard')
-            ->assertSee('Select a bar to view its SDMs.')
+            ->assertSee('Select a line bar to see its stations in sequence order.')
             ->assertSee('chartMemosUrl', false)
             ->assertDontSee('OTHER-CMC-SM')
             ->assertViewHas('workflowRoleDashboard', fn (array $dashboard): bool => $dashboard['recent_sdms']->modelKeys() === [$assigned->id, $pending->id]);

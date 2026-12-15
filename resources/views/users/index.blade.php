@@ -53,7 +53,7 @@
                                     <td class="px-5 py-4"><p class="font-semibold text-gray-900 dark:text-gray-100">{{ $managedUser->name }}</p><p class="text-sm text-gray-500 dark:text-gray-400">{{ $managedUser->email }}</p></td>
                                     <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300"><p>{{ $managedUser->employee_number ?: '—' }}</p><p class="text-gray-400">{{ $managedUser->phone ?: 'No phone' }}</p></td>
                                     <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
-                                        {{ $line ? $line->code.' · '.$line->name : '—' }}
+                                        {{ $line ? \App\Support\LineCode::display($line->code).' · '.$line->name : '—' }}
                                     </td>
                                     <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
                                         {{ $managedUser->station ? $managedUser->station->code.' · '.$managedUser->station->name : '—' }}

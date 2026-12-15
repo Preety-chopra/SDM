@@ -13,6 +13,7 @@ use App\Models\Line;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\LineCode;
 use Carbon\CarbonInterface;
 
 final class DashboardSdmChartService
@@ -50,7 +51,7 @@ final class DashboardSdmChartService
                 ])->all();
 
                 return [
-                    'id' => $line->id, 'label' => $line->code,
+                    'id' => $line->id, 'label' => LineCode::display($line->code),
                     'counts' => array_map(fn (int $index): int => array_sum(array_column(array_column($stations, 'counts'), $index)), array_keys($services)),
                     'stations' => $stations,
                 ];

@@ -14,6 +14,8 @@
     $isDraft = ! $memo || $memo->status === \App\Enums\MemoStatus::Draft;
     $useDeficiencyRemarks = request()->user()->hasRole(\App\Enums\UserRole::StationManager->value)
         && (! $memo || $memo->created_by === request()->user()->id);
+    $stationControllerRemarksReadOnly = request()->user()->hasRole(\App\Enums\UserRole::StationManager->value)
+        && $memo?->wasCreatedByStationController();
     $showUrgentOption = ! request()->user()->isStationController();
     $requiresForwarding = $forwardingRole !== null && $isDraft;
     $forwardingField = $forwardingRole === \App\Enums\UserRole::StationManager
@@ -23,7 +25,7 @@
         ? 'SM employee number'
         : 'Manager/Assistant Manager (O)-Line employee number';
     $confirmationPreview = [];
-    $displayLineCode = $memo?->line_code ?? $station?->operationalLineCode();
+    $displayLineCode = \App\Support\LineCode::display($memo?->line_code ?? $station?->operationalLineCode());
     $displayLineName = $memo?->line_name ?? $station?->operationalLineName();
     $confirmationFields = [
         ...($issuanceStations->isEmpty() ? [['label' => 'Line', 'value' => collect([$displayLineCode, $displayLineName])->filter()->join(' · ')]] : []),
@@ -41,7 +43,8 @@
         ...($requiresForwarding ? [['label' => 'Forward to', 'name' => $forwardingField]] : []),
     ];
     $pageTitle = $memo ? ($isDraft ? 'Edit SDM draft' : 'Edit submitted SDM') : 'Create Service Deficiency Memo';
-    $memoLocation = collect([$displayLineCode, $station?->name])->filter()->join(' · ');
+    $memoLocationLineCode = \App\Support\LineCode::display($displayLineCode);
+    $memoLocation = collect([$memoLocationLineCode, $station?->name])->filter()->join(' . ');
     $checkingOfficialDefaults = [
         'checking_official_name' => request()->user()->name,
         'checking_official_designation' => request()->user()->designation,
@@ -52,7 +55,7 @@
     <x-slot name="header">
         <div>
             <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ $pageTitle }}</h2>
-            <p class="text-sm text-gray-500 dark:text-gray-400"><span aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span> Mandatory when the memo is submitted. Ticketing Clause No. 6 and Clause No. 12 requirements also apply when saving drafts.</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400"><span aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span> Mandatory when the memo is submitted.</p>
         </div>
     </x-slot>
     <div class="py-10">
@@ -271,7 +274,21 @@
                             class="{{ $inputClass }}">
                         <x-input-error id="shortfall_count_error" :messages="$errors->get('shortfall_count')"/>
                     </div>
-                    @if($useDeficiencyRemarks)
+                    @if($stationControllerRemarksReadOnly)
+                        <x-read-only-remarks label="Station Controller remarks" :value="$memo->station_record_brief_remarks" class="mt-5" />
+                        @foreach($memo->deficiencies->whereNotNull('remarks') as $deficiency)
+                            <x-read-only-remarks :label="$memo->deficiencyLabels()->get($deficiency->type->value).' remarks'" :value="$deficiency->remarks" class="mt-5" />
+                        @endforeach
+                        @can('updateRemarks', $memo)
+                            <div class="mt-5">
+                                <x-input-label for="sm_remarks" value="SM remarks (optional)" />
+                                <x-remarks-input id="sm_remarks" name="sm_remarks" rows="4" :value="old('sm_remarks', $memo->sm_remarks)"
+                                    :aria-invalid="$errors->has('sm_remarks') ? 'true' : null" :aria-describedby="$errors->has('sm_remarks') ? 'sm_remarks_error' : null"
+                                    class="{{ $inputClass }}" />
+                                <x-input-error id="sm_remarks_error" :messages="$errors->get('sm_remarks')" />
+                            </div>
+                        @endcan
+                    @elseif($useDeficiencyRemarks)
                         @foreach(collect($deficiencyOptionsByType)->collapse()->pluck('value')->unique() as $type)
                             @php
                                 $field = 'deficiency_remarks.'.$type;
@@ -355,8 +372,12 @@
                             </div>
                         @endforeach
                         <div class="md:col-span-2">
-                            <x-input-label value="Cash-check remarks (if any)"/>
-                            <x-remarks-input name="cash_check[remarks]" rows="3" class="{{ $inputClass }}" :value="old('cash_check.remarks', $memo?->cashCheck?->remarks)" />
+                            @if($stationControllerRemarksReadOnly)
+                                <x-read-only-remarks label="Cash-check remarks" :value="$memo->cashCheck?->remarks" />
+                            @else
+                                <x-input-label value="Cash-check remarks (if any)"/>
+                                <x-remarks-input name="cash_check[remarks]" rows="3" class="{{ $inputClass }}" :value="old('cash_check.remarks', $memo?->cashCheck?->remarks)" />
+                            @endif
                         </div>
                     </div>
                 </section>

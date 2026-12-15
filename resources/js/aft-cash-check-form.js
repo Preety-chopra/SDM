@@ -1,3 +1,5 @@
+import { formatLineCode } from './line-code.js';
+
 export function createAftCashCheckForm() {
     return {
         entries: [],
@@ -39,7 +41,7 @@ export function createAftCashCheckForm() {
             if (this.entries.length > 1) this.entries.splice(index, 1);
         },
         lineFor(row) {
-            return this.stations.find((station) => String(station.id) === String(row.station_id))?.line_code || '—';
+            return formatLineCode(this.stations.find((station) => String(station.id) === String(row.station_id))?.line_code) || '—';
         },
         stationsFor(row) {
             return this.stations.filter((station) => String(station.line_id) === String(row.line_id));

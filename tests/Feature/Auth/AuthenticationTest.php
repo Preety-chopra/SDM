@@ -416,7 +416,7 @@ class AuthenticationTest extends TestCase
                 '>L-8 Kashmere Gate</option>',
                 '>L-9 Kashmere Gate</option>',
                 '>L-10 Kashmere Gate</option>',
-                '>L-AEL Kashmere Gate</option>',
+                '>AEL Kashmere Gate</option>',
                 '>L-1W Kashmere Gate</option>',
                 '<option value="'.$unassignedStation->id.'"',
                 '>Legacy Station</option>',
@@ -553,6 +553,28 @@ class AuthenticationTest extends TestCase
             ->assertDontSee('Pending SDMs awaiting your action');
     }
 
+    public function test_station_manager_login_popup_shows_total_pending_count_without_urgent_details(): void
+    {
+        $manager = User::factory()->create()->assignRole(UserRole::StationManager->value);
+        $station = Station::query()->create(['code' => 'SM-POPUP', 'name' => 'SM Popup Station', 'is_active' => true]);
+        $this->workflowMemo($manager, $station, WorkflowStepType::StationManager, 'SM-NORMAL');
+        $this->workflowMemo($manager, $station, WorkflowStepType::StationManager, 'SM-URGENT', true);
+
+        $this->post(route('login'), [
+            'username' => $manager->name,
+            'password' => 'password',
+            'station_id' => $station->id,
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $dashboard = $this->get(route('dashboard'))->assertOk();
+        preg_match('/<section[^>]*aria-labelledby="pending-sdm-title".*?<\/section>/s', $dashboard->getContent(), $modal);
+        $this->assertNotEmpty($modal);
+        $this->assertMatchesRegularExpression('/Pending SDMs<\/dt>\s*<dd[^>]*>2<\/dd>/', $modal[0]);
+        $this->assertStringContainsString(route('sdm-memos.index', ['category' => 'pending_action']), $modal[0]);
+        $this->assertStringNotContainsString('Urgent SDMs', $modal[0]);
+        $this->assertStringNotContainsString('urgent_pending_action', $modal[0]);
+    }
+
     #[TestWith([UserRole::ManagerOperations, WorkflowStepType::AmCmcToScrutiny, ['category' => 'received_from_lines', 'received_tab' => 'pending']])]
     #[TestWith([UserRole::CmcTeamLead, WorkflowStepType::CmcAssignment, ['category' => 'pending_cmc_staff_assignment']])]
     public function test_cmc_pending_sdm_popup_opens_the_roles_assignment_queue(UserRole $role, WorkflowStepType $stage, array $queue): void
@@ -663,9 +685,9 @@ class AuthenticationTest extends TestCase
             ->assertDontSee('Pending SDMs awaiting your action');
     }
 
-    #[TestWith(['station_manager'])]
-    #[TestWith(['assistant_manager'])]
-    public function test_login_displays_zero_counts_when_the_user_has_no_pending_sdms(string $role): void
+    #[TestWith(['station_manager', false])]
+    #[TestWith(['assistant_manager', true])]
+    public function test_login_displays_zero_counts_when_the_user_has_no_pending_sdms(string $role, bool $showsUrgent): void
     {
         $user = User::factory()->create();
         $user->assignRole($role);
@@ -679,11 +701,12 @@ class AuthenticationTest extends TestCase
             ->assertRedirect()
             ->assertSessionHas('pending_sdm_summary', ['total' => 0, 'urgent' => 0]);
 
-        $this->get($response->headers->get('Location'))
+        $dashboard = $this->get($response->headers->get('Location'))
             ->assertOk()
             ->assertSee('Pending SDMs awaiting your action')
-            ->assertSee('Pending SDMs')
-            ->assertSee('Urgent SDMs');
+            ->assertSee('Pending SDMs');
+
+        $this->assertSame($showsUrgent, str_contains($dashboard->getContent(), 'Urgent SDMs'));
     }
 
     public function test_login_counts_all_urgent_sdms_without_the_old_ten_memo_limit(): void
