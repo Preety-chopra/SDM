@@ -542,6 +542,9 @@
                                             @can('returnToLineManager', $memo)
                                                 <x-memo-revert-menu :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" />
                                             @endcan
+                                            @can('returnToCmcManager', $memo)
+                                                <x-memo-revert-menu :memo="$memo" action="return_to_cmc_manager" label="Revert to AM/Manager CMC" />
+                                            @endcan
                                             @can('returnFromCmc', $memo)
                                                 <x-memo-revert-menu :memo="$memo" action="return" label="Revert to CMC Staff" />
                                             @endcan

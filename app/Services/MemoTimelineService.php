@@ -88,7 +88,10 @@ final class MemoTimelineService
     /** @return Collection<int, MemoWorkflowStep> */
     public function visibleSteps(ServiceDeficiencyMemo $memo, User $viewer): Collection
     {
-        return $this->visibleStepsBySequence($memo, $viewer)->sortBy(
+        return $this->visibleStepsBySequence($memo, $viewer)->filter(
+            fn (MemoWorkflowStep $step): bool => $step->decision !== 'pending'
+                || $step->id === $memo->current_workflow_step_id,
+        )->sortBy(
             fn (MemoWorkflowStep $step): array => [
                 $step->acted_at === null,
                 $step->acted_at?->getTimestamp() ?? 0,

@@ -113,6 +113,8 @@ interface ServiceDeficiencyMemoRepositoryInterface
 
     public function findVerifyingCmcStaff(ServiceDeficiencyMemo $memo): ?User;
 
+    public function findForwardingCmcManager(ServiceDeficiencyMemo $memo): ?User;
+
     public function returnFromCmc(ServiceDeficiencyMemo $memo, User $actor, User $recipient, WorkflowStepType $destination, string $remarks): void;
 
     public function markOpenedByStationManager(ServiceDeficiencyMemo $memo): ServiceDeficiencyMemo;

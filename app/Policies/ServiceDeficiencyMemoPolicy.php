@@ -115,10 +115,6 @@ class ServiceDeficiencyMemoPolicy
 
     public function returnToLineManager(User $user, ServiceDeficiencyMemo $memo): bool
     {
-        if ($this->isPendingWithCmcTeamLead($memo, $user)) {
-            return ! $memo->isAftInspection();
-        }
-
         if (! $user->hasRole(UserRole::ManagerOperations->value) || ! $this->act($user, $memo)) {
             return false;
         }
@@ -127,6 +123,11 @@ class ServiceDeficiencyMemoPolicy
             ? $memo->current_stage === WorkflowStage::OperationsManager
             : in_array($memo->currentWorkflowStep?->stage, [WorkflowStepType::AmCmcToScrutiny, WorkflowStepType::AmCmcToDgm], true)
                 && ! $memo->isAftInspection();
+    }
+
+    public function returnToCmcManager(User $user, ServiceDeficiencyMemo $memo): bool
+    {
+        return $this->isPendingWithCmcTeamLead($memo, $user);
     }
 
     public function returnFromCmc(User $user, ServiceDeficiencyMemo $memo): bool

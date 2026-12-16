@@ -146,6 +146,9 @@ final class MemoWorkflowService
                 if ($data['action'] === 'return_to_line') {
                     return $this->returnToLineManager($memo, $actor, $data['remarks'] ?? null);
                 }
+                if ($data['action'] === 'return_to_cmc_manager') {
+                    return $this->returnToCmcManager($memo, $actor, $data['remarks'] ?? null);
+                }
                 if ($data['action'] === 'return_to_cmc_sm') {
                     return $this->returnToCmcTeamLead($memo, $actor, $data['remarks'] ?? null);
                 }
@@ -246,6 +249,31 @@ final class MemoWorkflowService
             Storage::disk('local')->delete($storedPaths);
             throw $exception;
         }
+    }
+
+    private function returnToCmcManager(ServiceDeficiencyMemo $memo, User $actor, ?string $remarks): ServiceDeficiencyMemo
+    {
+        abort_unless($actor->can('returnToCmcManager', $memo), 403);
+        if (blank($remarks)) {
+            throw ValidationException::withMessages(['remarks' => 'The remarks field is required.']);
+        }
+
+        $recipient = $this->memos->findForwardingCmcManager($memo);
+        if ($recipient === null) {
+            throw ValidationException::withMessages(['action' => 'The AM/Manager CMC who forwarded this SDM must be enabled before it can be reverted.']);
+        }
+
+        $step = $memo->currentWorkflowStep;
+        $before = ['status' => $memo->status->value, 'cmc_staff_id' => $memo->cmc_staff_id];
+        $destination = WorkflowStepType::AmCmcToScrutiny;
+        $this->memos->returnFromCmc($memo, $actor, $recipient, $destination, $remarks);
+        $this->audit->record($memo, $actor, 'memo.workflow.return', $before, [
+            'step_id' => $step->id, 'stage' => $step->stage->value, 'round' => $step->round,
+            'returned_to' => $recipient->id, 'returned_to_stage' => $destination->value,
+            'remarks' => $remarks, 'status' => $memo->status->value,
+        ]);
+
+        return $memo->refresh();
     }
 
     private function returnFromCmc(ServiceDeficiencyMemo $memo, User $actor, ?string $remarks): ServiceDeficiencyMemo

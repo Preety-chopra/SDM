@@ -436,6 +436,9 @@
                 @can('returnToLineManager', $memo)
                     <x-memo-revert-button :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" />
                 @endcan
+                @can('returnToCmcManager', $memo)
+                    <x-memo-revert-button :memo="$memo" action="return_to_cmc_manager" label="Revert to AM/Manager CMC" />
+                @endcan
                 @can('returnToCmcTeamLead', $memo)
                     <x-memo-revert-button :memo="$memo" action="return_to_cmc_sm" label="Revert to SM CMC" />
                 @endcan
@@ -490,6 +493,9 @@
         @endif
         @can('returnToLineManager', $memo)
             <x-memo-line-revert-form :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" description="Return this SDM to the AM/Manager (Line) who forwarded it." />
+        @endcan
+        @can('returnToCmcManager', $memo)
+            <x-memo-line-revert-form :memo="$memo" action="return_to_cmc_manager" label="Revert to AM/Manager CMC" description="Return this SDM to the AM/Manager CMC who forwarded it for review." />
         @endcan
         @can('returnToCmcTeamLead', $memo)
             <x-memo-line-revert-form :memo="$memo" action="return_to_cmc_sm" label="Revert to SM CMC" description="Return this SDM to the CMC SM who sent it for verification." />

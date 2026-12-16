@@ -658,15 +658,11 @@ class LineManagerMemoRevertTest extends TestCase
                 'event' => 'memo.assessment.created', 'actor_id' => $reviewer->id]);
             $this->actingAs($memo->fresh()->currentWorkflowStep->assignee)
                 ->post($url, [
-                    'action' => $role === UserRole::CmcTeamLead ? 'return_to_line' : 'return',
+                    'action' => $role === UserRole::CmcTeamLead ? 'return_to_cmc_manager' : 'return',
                     'remarks' => 'Recheck the proposal.',
                 ])
                 ->assertRedirect()->assertSessionHasNoErrors();
             if ($role === UserRole::CmcTeamLead) {
-                $this->assertSame(WorkflowStepType::LineReview, $memo->fresh()->currentWorkflowStep->stage);
-                $this->actingAs($am)->post($url, ['action' => 'forward', 'items' => [
-                    ['contract_penalty_clause_id' => $clauses[$serial]->id, 'proposed_amount' => 125, 'justification' => 'Rechecked selection.'],
-                ]])->assertRedirect()->assertSessionHasNoErrors();
                 $this->assertSame(WorkflowStepType::AmCmcToScrutiny, $memo->fresh()->currentWorkflowStep->stage);
                 $this->actingAs($memo->fresh()->currentWorkflowStep->assignee)
                     ->post($url, ['action' => 'forward'])->assertRedirect()->assertSessionHasNoErrors();
@@ -684,7 +680,7 @@ class LineManagerMemoRevertTest extends TestCase
             $this->assertSame('125', $xpath->evaluate('string(//input[@name="proposed_total"]/@value)'));
             $this->assertSame('Rechecked selection.', $xpath->evaluate('string(//textarea[@name="items['.($serial - 1).'][justification]"])'));
         }
-        $this->assertSame($role === UserRole::CmcTeamLead ? 5 : 3, $memo->assessments()->count());
+        $this->assertSame(3, $memo->assessments()->count());
         $this->assertSame([$clauses[1]->id], $memo->assessments()->first()->items->pluck('contract_penalty_clause_id')->all());
     }
 

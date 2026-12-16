@@ -28,6 +28,7 @@ class StoreMemoWorkflowActionRequest extends FormRequest
 
         $ability = match ($this->input('action')) {
             'return_to_line' => 'returnToLineManager',
+            'return_to_cmc_manager' => 'returnToCmcManager',
             'return_to_cmc_sm' => 'returnToCmcTeamLead',
             default => 'act',
         };
@@ -73,9 +74,10 @@ class StoreMemoWorkflowActionRequest extends FormRequest
         $action = $this->string('action')->toString();
         $stage = $memo->currentWorkflowStep?->stage;
         if (($action === 'return' && $this->user()->can('returnFromCmc', $memo))
+            || ($action === 'return_to_cmc_manager' && $this->user()->can('returnToCmcManager', $memo))
             || ($action === 'return_to_line' && $this->user()->can('returnToLineManager', $memo))) {
             return [
-                'action' => ['required', Rule::in(['return', 'return_to_line'])],
+                'action' => ['required', Rule::in(['return', 'return_to_line', 'return_to_cmc_manager'])],
                 'remarks' => ['required', 'string', 'max:5000'],
             ];
         }

@@ -1031,6 +1031,16 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         ]);
     }
 
+    public function findForwardingCmcManager(ServiceDeficiencyMemo $memo): ?User
+    {
+        $prior = $memo->workflowSteps()->where('stage', WorkflowStepType::AmCmcToScrutiny->value)
+            ->where('sequence', '<', $memo->currentWorkflowStep->sequence)
+            ->where('decision', 'forwarded')->reorder('sequence', 'desc')->first();
+
+        return User::query()->role(UserRole::ManagerOperations->value)
+            ->whereKey($prior?->acted_by ?? $prior?->assigned_to)->where('is_enabled', true)->first();
+    }
+
     public function findVerifyingCmcStaff(ServiceDeficiencyMemo $memo): ?User
     {
         $prior = $memo->latestCompletedCmcStaffStep;

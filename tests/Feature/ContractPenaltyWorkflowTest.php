@@ -1416,7 +1416,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertSee('x-on:open-modal.window="$event.detail == \'case-timeline-modal-'.$memo->id.'\' ? show = true : null"', false)
             ->assertDontSee('data-case-timeline', false)
             ->assertSeeTextInOrder(['Case timeline', 'SDM created', $stationUser->name, WorkflowStepType::StationManager->label()])
-            ->assertSee(WorkflowStepType::DgmApproval->label());
+            ->assertDontSee(WorkflowStepType::DgmApproval->label());
 
         $cases = [
             [$lineManager, WorkflowStepType::LineReview, WorkflowStepType::AmCmcToScrutiny],

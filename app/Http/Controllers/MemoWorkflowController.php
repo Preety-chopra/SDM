@@ -56,6 +56,10 @@ class MemoWorkflowController extends Controller
             return redirect()->route('sdm-memos.show', $sdmMemo)->with('status', 'SDM reverted to AM/Manager (Line).');
         }
 
+        if ($data['action'] === 'return_to_cmc_manager') {
+            return redirect()->route('sdm-memos.show', $sdmMemo)->with('status', 'SDM reverted to AM/Manager CMC.');
+        }
+
         if ($data['action'] === 'return_to_cmc_sm') {
             return redirect()->route('sdm-memos.index', ['category' => 'pending'])->with('status', 'SDM reverted to CMC SM.');
         }

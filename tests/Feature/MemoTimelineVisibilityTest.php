@@ -342,6 +342,57 @@ class MemoTimelineVisibilityTest extends TestCase
     }
 
     #[TestWith([UserRole::Administrator])]
+    #[TestWith([UserRole::CmcStaff])]
+    public function test_reassessment_timeline_hides_waiting_stages_and_keeps_current_staff_review_after_assignment(UserRole $viewerRole): void
+    {
+        [$memo, $sm] = $this->pendingMemo(2);
+        $viewer = $this->user($viewerRole);
+        $assignee = $this->user(UserRole::CmcStaff);
+        $events = [];
+        foreach (WorkflowStepType::generalRoute() as $index => $stage) {
+            $events[] = [$index + 1, 1, $stage, $index < 5 ? 'forwarded' : ($index === 5 ? 'returned' : 'pending')];
+        }
+        $events = [...$events,
+            [9, 2, WorkflowStepType::CmcAssessment, 'returned'],
+            [13, 3, WorkflowStepType::CmcAssignment, 'forwarded'],
+            [14, 3, WorkflowStepType::CmcAssessment, 'pending'],
+            [15, 3, WorkflowStepType::CmcVerification, 'pending'],
+            [16, 3, WorkflowStepType::AmCmcToDgm, 'pending'],
+            [17, 3, WorkflowStepType::DgmApproval, 'pending'],
+        ];
+        foreach ($events as [$sequence, $round, $stage, $decision]) {
+            $step = $memo->workflowSteps()->updateOrCreate(['sequence' => $sequence], [
+                'round' => $round, 'stage' => $stage->value, 'role' => $stage->role()->value,
+                'assigned_to' => $assignee->id, 'assigned_name' => $assignee->name,
+                'decision' => $decision,
+                'acted_at' => $decision === 'pending' ? null : Carbon::parse('2026-12-14 09:00:00')->addMinutes($sequence),
+                'acted_by' => $decision === 'pending' ? null : $sm->id,
+            ]);
+            if ($sequence === 14) {
+                $memo->update(['current_workflow_step_id' => $step->id, 'status' => MemoStatus::CmcScrutiny->value]);
+            }
+        }
+
+        $response = $this->actingAs($viewer)->get(route('sdm-memos.show', $memo));
+
+        $response->assertOk()
+            ->assertDontSee('data-timeline-state="waiting"', false)
+            ->assertDontSee(WorkflowStepType::AmCmcToDgm->label())
+            ->assertDontSee(WorkflowStepType::DgmApproval->label());
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $cycleHeadings = $xpath->query('//h4[normalize-space(.) = "Reassessment cycle 2"]');
+        $this->assertCount(1, $cycleHeadings);
+        $stageHeadings = $xpath->query('../following-sibling::ol/li//h5', $cycleHeadings->item(0));
+        $this->assertSame([
+            WorkflowStepType::CmcAssignment->label(),
+            WorkflowStepType::CmcAssessment->label(),
+        ], array_map(fn ($heading): string => trim($heading->textContent), iterator_to_array($stageHeadings)));
+        $this->assertCount(1, $xpath->query('../following-sibling::ol/li[@data-timeline-state="current"]', $cycleHeadings->item(0)));
+    }
+
+    #[TestWith([UserRole::Administrator])]
     #[TestWith([UserRole::AssistantManager])]
     public function test_case_timeline_orders_reassessment_actions_by_date_and_time_across_rounds(UserRole $viewerRole): void
     {
@@ -376,7 +427,8 @@ class MemoTimelineVisibilityTest extends TestCase
             'SM reassessment action', 'AM Line reassessment action',
         ]);
         if ($viewerRole === UserRole::Administrator) {
-            $response->assertSeeInOrder(['CMC return action', 'CMC forwarding after reassessment', 'Later CMC staff scrutiny', 'Current pending review', 'Future pending scrutiny']);
+            $response->assertSeeInOrder(['CMC return action', 'CMC forwarding after reassessment', 'Later CMC staff scrutiny', 'Current pending review'])
+                ->assertDontSee('Future pending scrutiny');
         } else {
             $response->assertSee('Current pending review')
                 ->assertDontSee('CMC return action')
