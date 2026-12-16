@@ -239,9 +239,14 @@ final class ServiceDeficiencyMemoService
         return $this->persist($memo, $user, $data, true);
     }
 
-    public function deleteAttachment(MemoAttachment $attachment): void
+    public function deleteAttachment(MemoAttachment $attachment, User $actor): void
     {
-        DB::transaction(fn () => $attachment->delete());
+        DB::transaction(function () use ($attachment, $actor): void {
+            $memo = $this->memos->findForUpdate($attachment->memo_id);
+            Gate::forUser($actor)->authorize('update', $memo);
+
+            $attachment->delete();
+        });
         Storage::disk('local')->delete($attachment->storage_path);
     }
 
@@ -276,6 +281,7 @@ final class ServiceDeficiencyMemoService
                         'mime_type' => $file->getMimeType(),
                         'size_bytes' => $file->getSize(),
                         'uploaded_by' => $actor->id,
+                        'origin_role' => UserRole::AssistantManager->value,
                     ]);
                     $attachmentIds[] = $attachment->id;
                 }
@@ -333,7 +339,7 @@ final class ServiceDeficiencyMemoService
                 abort_unless($station->metroLine?->is_active, 422, 'Your station must be assigned to an active line.');
                 $contractor = filled($data['contractor_id'] ?? null) ? Contractor::query()->whereKey($data['contractor_id'])->firstOrFail() : null;
                 $isAft = $user->hasRole(UserRole::Aft->value);
-                $contract = $submit ? $this->resolveContract($data, true, $station->id, $isAft) : $memo?->serviceContract;
+                $contract = $submit ? $this->resolveContract($data, true, $station->id, $isAft || $user->hasRole(UserRole::CmcStaff->value)) : $memo?->serviceContract;
                 $issuedAt = CarbonImmutable::now();
                 $preserveLocation = $memo !== null && $memo->station_id === $station->id;
                 $lineCode = $preserveLocation ? $memo->line_code : $station->operationalLineCode();
@@ -399,6 +405,7 @@ final class ServiceDeficiencyMemoService
                             'mime_type' => $file->getMimeType(),
                             'size_bytes' => $file->getSize(),
                             'uploaded_by' => $user->id,
+                            'origin_role' => $user->roles->first()?->name,
                         ]);
                     }
                 }
@@ -693,6 +700,7 @@ final class ServiceDeficiencyMemoService
 
     private function createWorkflowRoute(ServiceDeficiencyMemo $memo, User $creator, ServiceContract $contract, array $data): void
     {
+        $isCmcStaff = $creator->hasRole(UserRole::CmcStaff->value);
         $legacyAssignments = $this->resolveSubmissionAssignments($creator, $data);
         $cmcTeamLeads = $this->users->enabledForRole(UserRole::CmcTeamLead->value);
         if ($cmcTeamLeads->count() !== 1) {
@@ -707,7 +715,7 @@ final class ServiceDeficiencyMemoService
             WorkflowStepType::LineReview->value => $legacyAssignments[WorkflowStage::LineManager->value],
             WorkflowStepType::AmCmcToScrutiny->value => $legacyAssignments[WorkflowStage::OperationsManager->value],
             WorkflowStepType::CmcAssignment->value => $cmcTeamLead,
-            WorkflowStepType::CmcAssessment->value => null,
+            WorkflowStepType::CmcAssessment->value => $isCmcStaff ? $creator : null,
             WorkflowStepType::CmcVerification->value => $cmcTeamLead,
             WorkflowStepType::AmCmcToDgm->value => $legacyAssignments[WorkflowStage::OperationsManager->value],
             WorkflowStepType::DgmApproval->value => $legacyAssignments[WorkflowStage::DeputyGeneralManager->value],
@@ -718,8 +726,12 @@ final class ServiceDeficiencyMemoService
             $assignments[WorkflowStepType::DgmAftReview->value] = $this->resolveDefaultAssignee(UserRole::DgmAft, 'DGM AFT');
             $assignments[WorkflowStepType::DgmCmcToReview->value] = $legacyAssignments[WorkflowStage::DeputyGeneralManager->value];
         }
-        $stages = $isAft ? WorkflowStepType::aftRoute() : WorkflowStepType::generalRoute();
-        $steps = collect($stages)->map(function (WorkflowStepType $stage, int $index) use ($memo, $assignments) {
+        $stages = match (true) {
+            $isCmcStaff => WorkflowStepType::cmcStaffRoute(),
+            $isAft => WorkflowStepType::aftRoute(),
+            default => WorkflowStepType::generalRoute(),
+        };
+        $steps = collect($stages)->map(function (WorkflowStepType $stage, int $index) use ($memo, $assignments, $isCmcStaff) {
             $assignee = $assignments[$stage->value];
 
             return $memo->workflowSteps()->create([
@@ -735,6 +747,7 @@ final class ServiceDeficiencyMemoService
                 },
                 'assigned_employee_number' => $assignee?->employee_number,
                 'decision' => 'pending',
+                'metadata' => $isCmcStaff && $stage === WorkflowStepType::CmcAssessment ? ['initiated_by_cmc_staff' => true] : null,
             ]);
         });
 
@@ -742,17 +755,20 @@ final class ServiceDeficiencyMemoService
         if ($isAft) {
             $memo->status = MemoStatus::DgmAftReview;
         }
-        if ($creator->hasRole(UserRole::StationManager->value) && $current->assigned_to === $creator->id) {
+        if ($isCmcStaff || ($creator->hasRole(UserRole::StationManager->value) && $current->assigned_to === $creator->id)) {
             $current->update([
                 'decision' => 'forwarded',
                 'acted_by' => $creator->id,
                 'actor_name' => $creator->name,
                 'actor_employee_number' => $creator->employee_number,
                 'acted_at' => now(),
-                'remarks' => 'Station Manager issued and signed the SDM.',
+                'remarks' => $isCmcStaff ? 'CMC Staff submitted the SDM.' : 'Station Manager issued and signed the SDM.',
             ]);
             $current = $steps->get(1);
-            $memo->status = MemoStatus::LineReview;
+            $memo->status = $isCmcStaff ? MemoStatus::CmcScrutiny : MemoStatus::LineReview;
+            if ($isCmcStaff) {
+                $memo->cmc_staff_id = $creator->id;
+            }
         }
 
         $memo->current_workflow_step_id = $current->id;
@@ -873,7 +889,10 @@ final class ServiceDeficiencyMemoService
     /** @return array<string, User|null> */
     private function resolveSubmissionAssignments(User $user, array $data): array
     {
-        if ($user->hasRole(UserRole::Aft->value)) {
+        if ($user->hasRole(UserRole::CmcStaff->value)) {
+            $this->resolveDefaultAssignee(UserRole::CmcTeamLead, 'SM CMC');
+        }
+        if ($user->hasAnyRole([UserRole::Aft->value, UserRole::CmcStaff->value])) {
             return [
                 WorkflowStage::StationManager->value => null,
                 WorkflowStage::LineManager->value => null,

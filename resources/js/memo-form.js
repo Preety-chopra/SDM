@@ -16,6 +16,8 @@ export function createMemoForm() {
         contractorIdsByServiceType: null,
         contractorContracts: [],
         stationId: '',
+        lineCode: '',
+        issuanceStations: [],
         stationName: '',
         incidentDate: '',
         restoredContractorId: '',
@@ -36,6 +38,8 @@ export function createMemoForm() {
             this.contractorIdsByServiceType = JSON.parse(this.$el.dataset.contractorIdsByServiceType || 'null');
             this.contractorContracts = JSON.parse(this.$el.dataset.contractorContracts || '[]');
             this.stationId = this.$el.dataset.stationId || '';
+            this.lineCode = this.$el.dataset.lineCode || '';
+            this.issuanceStations = JSON.parse(this.$el.dataset.issuanceStations || '[]');
             this.stationName = this.$el.dataset.stationName || '';
             this.incidentDate = this.$el.dataset.incidentDate || '';
             if (!this.contractorId) {
@@ -48,6 +52,16 @@ export function createMemoForm() {
         },
         has(type) {
             return this.selected.includes(type);
+        },
+        get availableIssuanceStations() {
+            return this.lineCode ? this.issuanceStations.filter((station) => station.line_code === this.lineCode
+                || station.section_code === this.lineCode) : [];
+        },
+        syncIssuanceStation() {
+            if (!this.availableIssuanceStations.some((station) => String(station.id) === String(this.stationId))) {
+                this.stationId = '';
+            }
+            this.syncContractor();
         },
         submitMemo(event) {
             const input = event.currentTarget.elements.namedItem('attachments[]');

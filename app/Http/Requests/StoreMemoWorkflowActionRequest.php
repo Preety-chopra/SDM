@@ -9,6 +9,7 @@ use App\Http\Requests\Concerns\ValidatesAdditionalMemoDeficiencies;
 use App\Http\Requests\Concerns\ValidatesMemoAssessment;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
+use App\Services\MemoTimelineService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -64,6 +65,7 @@ class StoreMemoWorkflowActionRequest extends FormRequest
                 'max:100',
             ],
             'remarks' => [Rule::requiredIf($requiresRemarks), 'nullable', 'string', 'max:5000'],
+            ...$this->attachmentSharingRules($memo),
             'evidence' => ['nullable', 'array', 'max:10'],
             'evidence.*' => ['file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'],
         ];
@@ -79,6 +81,7 @@ class StoreMemoWorkflowActionRequest extends FormRequest
             return [
                 'action' => ['required', Rule::in(['return', 'return_to_line', 'return_to_cmc_manager'])],
                 'remarks' => ['required', 'string', 'max:5000'],
+                ...$this->attachmentSharingRules($memo),
             ];
         }
         if ($stage === WorkflowStepType::CmcAssignment) {
@@ -93,9 +96,10 @@ class StoreMemoWorkflowActionRequest extends FormRequest
             ];
         }
 
-        $requiresAssessment = in_array($stage, [WorkflowStepType::LineReview, WorkflowStepType::CmcAssessment], true)
+        $isCmcInitiationReview = $stage === WorkflowStepType::CmcVerification && $memo->isCmcStaffInitiated();
+        $requiresAssessment = (in_array($stage, [WorkflowStepType::LineReview, WorkflowStepType::CmcAssessment], true) || $isCmcInitiationReview)
             && $action === 'forward';
-        $requiresCmcAssessment = $stage === WorkflowStepType::CmcAssessment && $action === 'forward';
+        $requiresCmcAssessment = ($stage === WorkflowStepType::CmcAssessment || $isCmcInitiationReview) && $action === 'forward';
         $requiresRemarks = in_array($action, ['return', 'return_to_line', 'return_to_cmc_sm', 'cancel', 'cancel_after_counselling'], true)
             || ($stage === WorkflowStepType::StationManager && $action === 'request_cancellation');
         $allowedActions = match ($stage) {
@@ -126,6 +130,18 @@ class StoreMemoWorkflowActionRequest extends FormRequest
     public function messages(): array
     {
         return $this->assessmentMessages();
+    }
+
+    private function attachmentSharingRules(ServiceDeficiencyMemo $memo): array
+    {
+        if ($this->input('action') !== 'return_to_line') {
+            return ['include_cmc_attachments' => ['prohibited']];
+        }
+
+        return ['include_cmc_attachments' => [
+            Rule::requiredIf(app(MemoTimelineService::class)->hasCmcAttachments($memo)),
+            'nullable', 'boolean',
+        ]];
     }
 
     public function after(): array

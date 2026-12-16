@@ -23,6 +23,12 @@ interface ServiceDeficiencyMemoRepositoryInterface
     /** @param array<string, mixed> $attributes */
     public function createAttachment(ServiceDeficiencyMemo $memo, array $attributes): MemoAttachment;
 
+    /**
+     * @param  list<int>  $attachmentIds
+     * @param  list<int>  $approvalAttachmentIds
+     */
+    public function shareAttachmentsWithLine(ServiceDeficiencyMemo $memo, array $attachmentIds, array $approvalAttachmentIds): void;
+
     /** @param array<string, int|string> $filters */
     public function paginateFor(User $user, array $filters = [], ?WorkflowStage $pendingStage = null, ?string $category = null, ?AmCmcReceivedSdmTab $receivedTab = null, ?CmcVerificationSdmTab $verificationTab = null): LengthAwarePaginator;
 

@@ -16,6 +16,7 @@ use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
 use App\Models\MemoApproval;
+use App\Models\MemoApprovalAttachment;
 use App\Models\MemoAssessment;
 use App\Models\MemoAttachment;
 use App\Models\MemoWorkflowStep;
@@ -43,6 +44,14 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
     public function createAttachment(ServiceDeficiencyMemo $memo, array $attributes): MemoAttachment
     {
         return $memo->attachments()->create($attributes);
+    }
+
+    public function shareAttachmentsWithLine(ServiceDeficiencyMemo $memo, array $attachmentIds, array $approvalAttachmentIds): void
+    {
+        $memo->attachments()->whereKey($attachmentIds)->whereNull('shared_with_line_at')->update(['shared_with_line_at' => now()]);
+        MemoApprovalAttachment::query()->whereKey($approvalAttachmentIds)
+            ->whereHas('approval', fn (Builder $query) => $query->where('memo_id', $memo->id))
+            ->whereNull('shared_with_line_at')->update(['shared_with_line_at' => now()]);
     }
 
     public function appendDeficiency(ServiceDeficiencyMemo $memo, array $details): void
@@ -109,6 +118,11 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             'cancellationApproval' => fn ($query) => $query->select(['memo_approvals.id', 'memo_approvals.memo_id', 'memo_approvals.role', 'memo_approvals.decision', 'memo_approvals.acted_at']),
             'cancellationWorkflowStep' => fn ($query) => $query->select(['memo_workflow_steps.id', 'memo_workflow_steps.memo_id', 'memo_workflow_steps.stage', 'memo_workflow_steps.decision', 'memo_workflow_steps.acted_at']),
         ];
+
+        if ($user->hasRole(UserRole::ManagerOperations)) {
+            $relations[] = 'attachments.uploader.roles';
+            $relations[] = 'approvals.attachments';
+        }
 
         if ($isStationManager || $user->hasRole(UserRole::AssistantManager->value)) {
             $relations['stationManagerApproval'] = fn ($query) => $query->select(['memo_approvals.id', 'memo_approvals.memo_id', 'memo_approvals.decision', 'memo_approvals.remarks']);

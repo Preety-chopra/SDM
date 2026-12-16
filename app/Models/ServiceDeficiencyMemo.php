@@ -74,6 +74,17 @@ class ServiceDeficiencyMemo extends Model
             : $this->workflowSteps()->where('stage', WorkflowStepType::DgmAftReview->value)->exists();
     }
 
+    public function isCmcStaffInitiated(): bool
+    {
+        if (array_key_exists('cmc_staff_initiated', $this->getAttributes())) {
+            return (bool) $this->getAttribute('cmc_staff_initiated');
+        }
+
+        return $this->relationLoaded('workflowSteps')
+            ? $this->workflowSteps->contains(fn (MemoWorkflowStep $step): bool => ($step->metadata['initiated_by_cmc_staff'] ?? false) === true)
+            : $this->workflowSteps()->where('metadata->initiated_by_cmc_staff', true)->exists();
+    }
+
     public function stationManagerWorkflowStep(): HasOne
     {
         return $this->hasOne(MemoWorkflowStep::class, 'memo_id')
@@ -290,15 +301,15 @@ class ServiceDeficiencyMemo extends Model
             || str_starts_with($remarks, self::STATION_MANAGER_CANCELLATION_REQUEST_REMARK."\n\n");
     }
 
-    public function currentWorkflowStageLabel(): ?string
+    public function currentWorkflowStageLabel(?User $viewer = null): ?string
     {
-        return $this->revertedStageLabel()
+        return $this->revertedStageLabel($viewer)
             ?? ($this->workflow_version >= 2 ? $this->currentWorkflowStep?->stage : $this->current_stage)?->label();
     }
 
     public function revertedStageLabel(?User $viewer = null): ?string
     {
-        if ($this->activeWorkflowReversion() === null) {
+        if ($this->visibleWorkflowReversion($viewer) === null) {
             return null;
         }
 
@@ -341,10 +352,24 @@ class ServiceDeficiencyMemo extends Model
     private function visibleWorkflowReversion(?User $viewer): MemoWorkflowStep|AuditLog|null
     {
         $return = $this->activeWorkflowReversion();
+        if ($viewer?->isStationController()) {
+            return null;
+        }
+        if ($viewer?->hasRole(UserRole::StationManager->value)) {
+            $visible = $return instanceof MemoWorkflowStep
+                ? $return->stage === WorkflowStepType::LineReview
+                    && $this->currentWorkflowStep?->stage === WorkflowStepType::StationManager
+                : ($return?->after_values['stage'] ?? null) === WorkflowStage::LineManager->value;
+
+            return $visible ? $return : null;
+        }
         if ($viewer?->hasRole(UserRole::AssistantManager->value)) {
             $visible = $return instanceof MemoWorkflowStep
-                ? in_array($return->stage, [WorkflowStepType::StationManager, WorkflowStepType::LineReview], true)
-                : ($return?->after_values['stage'] ?? null) === WorkflowStage::LineManager->value;
+                ? (in_array($return->stage, [WorkflowStepType::StationManager, WorkflowStepType::LineReview], true)
+                    || ($this->currentWorkflowStep?->stage === WorkflowStepType::LineReview
+                        && in_array($return->stage, [WorkflowStepType::AmCmcToScrutiny, WorkflowStepType::AmCmcToDgm], true)))
+                : (($return?->after_values['stage'] ?? null) === WorkflowStage::LineManager->value
+                    || ($return?->after_values['returned_to'] ?? null) === $viewer->id);
 
             return $visible ? $return : null;
         }

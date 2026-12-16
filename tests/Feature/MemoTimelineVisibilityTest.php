@@ -430,12 +430,36 @@ class MemoTimelineVisibilityTest extends TestCase
             $response->assertSeeInOrder(['CMC return action', 'CMC forwarding after reassessment', 'Later CMC staff scrutiny', 'Current pending review'])
                 ->assertDontSee('Future pending scrutiny');
         } else {
-            $response->assertSee('Current pending review')
-                ->assertDontSee('CMC return action')
+            $response->assertSeeInOrder(['CMC return action', 'Current pending review'])
                 ->assertDontSee('CMC forwarding after reassessment')
                 ->assertDontSee('Later CMC staff scrutiny')
                 ->assertDontSee('Future pending scrutiny');
         }
+    }
+
+    public function test_am_line_cannot_see_cmc_returns_to_cmc_staff_or_their_remarks(): void
+    {
+        [$memo, , $am] = $this->pendingMemo(2);
+        $memo->workflowSteps()->where('sequence', 2)->update([
+            'decision' => 'forwarded', 'acted_by' => $am->id, 'acted_at' => now(),
+        ]);
+        $memo->workflowSteps()->where('sequence', 3)->update([
+            'stage' => WorkflowStepType::AmCmcToDgm->value,
+            'role' => UserRole::ManagerOperations->value,
+            'decision' => 'returned', 'acted_at' => now(),
+            'remarks' => 'Internal CMC return to staff.',
+        ]);
+        $staffReview = $memo->workflowSteps()->create([
+            'sequence' => 4, 'round' => 2, 'stage' => WorkflowStepType::CmcAssessment->value,
+            'role' => UserRole::CmcStaff->value, 'assigned_name' => 'CMC Staff', 'decision' => 'pending',
+        ]);
+        $memo->update(['current_workflow_step_id' => $staffReview->id]);
+
+        $this->actingAs($am)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertDontSee('Internal CMC return to staff.')
+            ->assertDontSee('data-timeline-state="returned"', false)
+            ->assertDontSee('Reason for reversion:');
     }
 
     #[TestWith([1])]

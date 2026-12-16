@@ -18,6 +18,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -30,6 +31,7 @@ final class MemoWorkflowService
         private ServiceDeficiencyMemoRepositoryInterface $memos,
         private UserRepositoryInterface $users,
         private MemoDeficiencyService $deficiencies,
+        private MemoTimelineService $timeline,
     ) {}
 
     /**
@@ -92,6 +94,9 @@ final class MemoWorkflowService
 
             foreach ($memos as $memo) {
                 $data = ['action' => $action];
+                if ($action === 'forward' && $stage === WorkflowStepType::CmcVerification && $memo->isCmcStaffInitiated()) {
+                    $data += $this->assessments->bulkVerificationData($memo);
+                }
                 if ($action === 'assign') {
                     $data['cmc_staff_id'] = $cmcStaffId;
                 }
@@ -139,12 +144,13 @@ final class MemoWorkflowService
         try {
             return DB::transaction(function () use ($memo, $actor, $data, &$storedPaths): ServiceDeficiencyMemo {
                 $memo = $this->memos->findForUpdate($memo->id);
+                Gate::forUser($actor)->authorize('act', $memo);
                 if ($data['action'] === 'return' && $memo->workflow_version >= 2
                     && $memo->currentWorkflowStep?->role === UserRole::CmcTeamLead->value) {
                     return $this->returnFromCmc($memo, $actor, $data['remarks'] ?? null);
                 }
                 if ($data['action'] === 'return_to_line') {
-                    return $this->returnToLineManager($memo, $actor, $data['remarks'] ?? null);
+                    return $this->returnToLineManager($memo, $actor, $data['remarks'] ?? null, $data['include_cmc_attachments'] ?? null);
                 }
                 if ($data['action'] === 'return_to_cmc_manager') {
                     return $this->returnToCmcManager($memo, $actor, $data['remarks'] ?? null);
@@ -329,12 +335,21 @@ final class MemoWorkflowService
         return $memo->refresh();
     }
 
-    private function returnToLineManager(ServiceDeficiencyMemo $memo, User $actor, ?string $remarks): ServiceDeficiencyMemo
+    private function returnToLineManager(ServiceDeficiencyMemo $memo, User $actor, ?string $remarks, mixed $includeCmcAttachments): ServiceDeficiencyMemo
     {
         abort_unless($actor->can('returnToLineManager', $memo), 403);
         if (blank($remarks)) {
             throw ValidationException::withMessages(['remarks' => 'The remarks field is required.']);
         }
+
+        $attachments = $this->timeline->cmcAttachments($memo);
+        $approvalAttachments = $this->timeline->cmcApprovalAttachments($memo);
+        if (($attachments->isNotEmpty() || $approvalAttachments->isNotEmpty())
+            && ! in_array($includeCmcAttachments, [true, false, 0, 1, '0', '1'], true)) {
+            throw ValidationException::withMessages(['include_cmc_attachments' => 'Choose whether to include CMC attachments in this revert.']);
+        }
+        $sharedAttachmentIds = $includeCmcAttachments ? $attachments->modelKeys() : [];
+        $sharedApprovalAttachmentIds = $includeCmcAttachments ? $approvalAttachments->pluck('id')->all() : [];
 
         $sender = $this->memos->findForwardingLineManager($memo);
         if ($sender === null) {
@@ -350,11 +365,15 @@ final class MemoWorkflowService
         ];
 
         $this->memos->returnToLineManager($memo, $actor, $sender, $remarks);
+        $this->memos->shareAttachmentsWithLine($memo, $sharedAttachmentIds, $sharedApprovalAttachmentIds);
         $this->audit->record($memo, $actor, 'memo.workflow.return', $before, [
             'step_id' => $step?->id,
             'stage' => $step?->stage->value ?? WorkflowStage::OperationsManager->value,
             'returned_to' => $sender->id,
             'remarks' => $remarks,
+            'include_cmc_attachments' => (bool) $includeCmcAttachments,
+            'shared_attachment_ids' => $sharedAttachmentIds,
+            'shared_approval_attachment_ids' => $sharedApprovalAttachmentIds,
             'status' => $memo->status->value,
         ]);
 
@@ -390,6 +409,8 @@ final class MemoWorkflowService
 
     private function actVersionTwo(ServiceDeficiencyMemo $memo, MemoWorkflowStep $step, User $actor, array $data, array &$storedPaths): void
     {
+        Gate::forUser($actor)->authorize('act', $memo);
+
         $action = $data['action'];
         $isCancellationRequest = $action === 'request_cancellation';
         $isCancellation = in_array($action, ['cancel', 'cancel_after_counselling'], true);
@@ -440,15 +461,17 @@ final class MemoWorkflowService
 
         $assessment = null;
         $assessmentAttachment = null;
-        if ($action === 'forward' && in_array($step->stage, [WorkflowStepType::LineReview, WorkflowStepType::CmcAssessment], true)) {
+        $isCmcInitiationReview = $isCmcVerification && $memo->isCmcStaffInitiated();
+        if ($action === 'forward' && (in_array($step->stage, [WorkflowStepType::LineReview, WorkflowStepType::CmcAssessment], true) || $isCmcInitiationReview)) {
             $this->deficiencies->addFromAssessment($memo, $actor, $data, $storedPaths);
             if (filled($data['additional_deficiencies'] ?? [])) {
                 $data['negative_points'] = max((int) ($data['negative_points'] ?? 0), (int) $this->assessments->negativePointsPrefill($memo));
                 $data['proposed_total'] = collect($data['items'])->sum('proposed_amount');
             }
-            $assessment = $this->assessments->create($memo, $actor, $step->stage, $step->round, $data);
+            $assessmentStage = $isCmcInitiationReview ? WorkflowStepType::CmcAssessment : $step->stage;
+            $assessment = $this->assessments->create($memo, $actor, $assessmentStage, $step->round, $data);
 
-            if ($step->stage === WorkflowStepType::CmcAssessment
+            if ($assessmentStage === WorkflowStepType::CmcAssessment
                 && ($data['assessment_pdf'] ?? null) instanceof UploadedFile) {
                 $file = $data['assessment_pdf'];
                 $path = $file->store("sdm-memos/{$memo->id}/assessments/{$assessment->id}", 'local');
@@ -459,6 +482,7 @@ final class MemoWorkflowService
                     'mime_type' => $file->getMimeType(),
                     'size_bytes' => $file->getSize(),
                     'uploaded_by' => $actor->id,
+                    'origin_role' => $step->role,
                 ]);
             }
 
@@ -572,10 +596,8 @@ final class MemoWorkflowService
     public function reassignCmcStaff(ServiceDeficiencyMemo $memo, User $actor, int $cmcStaffId): ServiceDeficiencyMemo
     {
         return DB::transaction(function () use ($memo, $actor, $cmcStaffId): ServiceDeficiencyMemo {
-            $memo = ServiceDeficiencyMemo::query()->lockForUpdate()->findOrFail($memo->id);
-            if ($memo->cmc_staff_id === null || in_array($memo->status, [MemoStatus::Closed, MemoStatus::Cancelled], true)) {
-                abort(403);
-            }
+            $memo = $this->memos->findForUpdate($memo->id);
+            Gate::forUser($actor)->authorize('assignCmcStaff', $memo);
 
             $cmcStaff = $this->resolveCmcStaff($cmcStaffId);
             if ($memo->cmc_staff_id === $cmcStaff->id) {

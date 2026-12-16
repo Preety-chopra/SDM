@@ -12,6 +12,22 @@ use App\Models\User;
 
 class ServiceDeficiencyMemoPolicy
 {
+    public function before(User $user, string $ability, ServiceDeficiencyMemo|string|null $memo = null): ?bool
+    {
+        if ($memo instanceof ServiceDeficiencyMemo
+            && in_array($memo->status, [
+                MemoStatus::PendingPenaltyLetter,
+                MemoStatus::ObjectionWindow,
+                MemoStatus::PendingDeduction,
+                MemoStatus::Closed,
+            ], true)
+            && ! in_array($ability, ['view', 'viewEmployeeHistory', 'viewPenaltyDocuments', 'manageCmcLifecycle'], true)) {
+            return false;
+        }
+
+        return null;
+    }
+
     public function viewEmployeeHistory(User $user): bool
     {
         return $user->is_enabled && $user->hasAnyRole([
@@ -86,7 +102,8 @@ class ServiceDeficiencyMemoPolicy
     public function viewPenaltyDocuments(User $user, ServiceDeficiencyMemo $memo): bool
     {
         return $this->view($user, $memo)
-            && ! $user->hasRole(UserRole::AssistantManager->value);
+            && ! $user->isStationController()
+            && ! $user->hasAnyRole([UserRole::StationManager, UserRole::AssistantManager]);
     }
 
     public function act(User $user, ServiceDeficiencyMemo $memo): bool
@@ -122,12 +139,14 @@ class ServiceDeficiencyMemoPolicy
         return $memo->workflow_version < 2
             ? $memo->current_stage === WorkflowStage::OperationsManager
             : in_array($memo->currentWorkflowStep?->stage, [WorkflowStepType::AmCmcToScrutiny, WorkflowStepType::AmCmcToDgm], true)
-                && ! $memo->isAftInspection();
+                && ! $memo->isAftInspection()
+                && ! $memo->isCmcStaffInitiated();
     }
 
     public function returnToCmcManager(User $user, ServiceDeficiencyMemo $memo): bool
     {
-        return $this->isPendingWithCmcTeamLead($memo, $user);
+        return $this->isPendingWithCmcTeamLead($memo, $user)
+            && ! $memo->isCmcStaffInitiated();
     }
 
     public function returnFromCmc(User $user, ServiceDeficiencyMemo $memo): bool
@@ -157,7 +176,8 @@ class ServiceDeficiencyMemoPolicy
             && $step->role === UserRole::CmcStaff->value
             && $step->assigned_to === $user->id
             && $user->hasRole(UserRole::CmcStaff->value)
-            && $this->act($user, $memo);
+            && $this->act($user, $memo)
+            && ! $memo->isCmcStaffInitiated();
     }
 
     public function update(User $user, ServiceDeficiencyMemo $memo): bool
@@ -173,6 +193,10 @@ class ServiceDeficiencyMemoPolicy
         return $user->can(UserPermission::UpdateOwnDraftMemos->value)
             && $memo->created_by === $user->id
             && ($memo->status === MemoStatus::Draft
+                || ($user->hasRole(UserRole::CmcStaff->value)
+                    && $memo->currentWorkflowStep?->stage === WorkflowStepType::CmcAssessment
+                    && $this->act($user, $memo)
+                    && $memo->isCmcStaffInitiated())
                 || (($user->isStationController() || $user->station_id !== null)
                     && $this->isEditableSubmittedMemo($memo)));
     }
@@ -206,6 +230,7 @@ class ServiceDeficiencyMemoPolicy
             && $user->can(UserPermission::AssignCmcStaff->value)
             && $memo->workflow_version >= 2
             && $memo->cmc_staff_id !== null
+            && ! $memo->isCmcStaffInitiated()
             && ! in_array($memo->status, [MemoStatus::Closed, MemoStatus::Cancelled], true);
     }
 

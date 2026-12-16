@@ -161,7 +161,7 @@ class LineManagerStatusVisibilityTest extends TestCase
 
     #[TestWith([1])]
     #[TestWith([2])]
-    public function test_line_manager_cannot_see_cmc_return_actions_even_when_returned_to_them(int $version): void
+    public function test_line_manager_sees_cmc_return_actions_and_remarks_when_returned_to_them(int $version): void
     {
         $manager = User::factory()->create();
         $manager->assignRole(UserRole::AssistantManager->value);
@@ -193,8 +193,8 @@ class LineManagerStatusVisibilityTest extends TestCase
 
         $response = $this->actingAs($manager)->get(route('sdm-memos.show', $memo));
 
-        $response->assertOk()->assertDontSee('PRIVATE-CMC-RETURN');
-        $this->get(route('sdm-memos.index'))->assertOk()->assertSee('LM-RETURN-TEST')->assertDontSee('PRIVATE-CMC-RETURN');
+        $response->assertOk()->assertSee('PRIVATE-CMC-RETURN');
+        $this->get(route('sdm-memos.index'))->assertOk()->assertSee('LM-RETURN-TEST')->assertSee('PRIVATE-CMC-RETURN');
         if ($version === 1) {
             $response->assertSee('Own previous forwarding');
         }

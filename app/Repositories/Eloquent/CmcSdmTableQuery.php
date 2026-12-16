@@ -36,6 +36,8 @@ final class CmcSdmTableQuery
     public static function forLiveMemos(Builder $query): Builder
     {
         return self::withLiveMemoHistory($query)
+            ->withExists(['workflowSteps as cmc_staff_initiated' => fn (Builder $steps) => $steps
+                ->where('metadata->initiated_by_cmc_staff', true)])
             ->with(['deficiencies:id,memo_id,type', 'cashCheck:id,memo_id,difference_amount,hidden_cash_amount', 'latestAssessment']);
     }
 

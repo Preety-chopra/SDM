@@ -135,7 +135,7 @@
                 </div>
             @endif
 
-            @if(! $isLineManagerViewer && $memo->cancellationLabel())
+            @if(! $isLineManagerViewer && ! $isStationViewer && $memo->cancellationLabel())
                 <div class="rounded-lg border border-rose-200 bg-rose-50 p-4 font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{{ $memo->cancellationLabel() }}</div>
             @endif
             @can('update', $memo)
@@ -288,12 +288,15 @@
                     </dl>
                 </section>
             @endif
-            @if($memo->attachments->isNotEmpty() || auth()->user()->can('uploadAttachments', $memo))
+            @if($memo->attachments->isNotEmpty() || $sharedCmcApprovalAttachments->isNotEmpty() || auth()->user()->can('uploadAttachments', $memo))
                 <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                     <h3 class="font-semibold">Attachments</h3>
                     <div class="mt-3 flex flex-col gap-2">
                         @foreach($memo->attachments as $attachment)
                             <a class="text-emerald-700 hover:underline" href="{{ route('sdm-memos.attachments.download',[$memo,$attachment]) }}">{{ $attachment->original_name }}</a>
+                        @endforeach
+                        @foreach($sharedCmcApprovalAttachments as $attachment)
+                            <a class="text-emerald-700 hover:underline" href="{{ route('sdm-memos.workflow-evidence.download', [$memo, $attachment]) }}">{{ $attachment->original_name }}</a>
                         @endforeach
                     </div>
                     @can('uploadAttachments', $memo)
@@ -371,7 +374,7 @@
                                 ['label' => 'Staff', 'value' => collect([$memo->staff_name, $memo->employee_number])->filter()->join(' · ')],
                                 ['label' => 'Station', 'value' => $memo->station_name],
                                 ['label' => 'Incident date', 'value' => $memo->incident_date?->format('d-m-Y')],
-                                ['label' => 'Current stage', 'value' => $memo->currentWorkflowStageLabel()],
+                                ['label' => 'Current stage', 'value' => $memo->currentWorkflowStageLabel(auth()->user())],
                             ];
                         $legacyConfirmationFields = $isLegacyStationManagerConfirmation
                             ? []
@@ -380,7 +383,7 @@
                                 ['label' => 'Remarks', 'name' => 'remarks'],
                             ];
                     @endphp
-                    <h3 class="font-semibold text-emerald-950 dark:text-emerald-100">Action required: {{ $memo->currentWorkflowStageLabel() }}</h3>
+                    <h3 class="font-semibold text-emerald-950 dark:text-emerald-100">Action required: {{ $memo->currentWorkflowStageLabel(auth()->user()) }}</h3>
                     <form
                         method="POST"
                         enctype="multipart/form-data"
@@ -453,7 +456,7 @@
                         <x-memo-line-revert-form :memo="$memo" />
                     @endif
                     @can('returnToLineManager', $memo)
-                        <x-memo-line-revert-form :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" description="Return this SDM to the AM/Manager (Line) who forwarded it." />
+                        <x-memo-line-revert-form :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" description="Return this SDM to the AM/Manager (Line) who forwarded it." :has-cmc-attachments="$hasCmcReturnAttachments" />
                     @endcan
                     @if($isLegacyStationManagerConfirmation)
                         @can('reassignStationManager', $memo)

@@ -40,6 +40,7 @@ final class MemoDeficiencyService
             $this->memos->attachDeficiencyEvidence($memo, [
                 'original_name' => $file->getClientOriginalName(), 'storage_path' => $path,
                 'mime_type' => $file->getMimeType(), 'size_bytes' => $file->getSize(), 'uploaded_by' => $actor->id,
+                'origin_role' => $memo->currentWorkflowStep?->role ?? $actor->roles->first()?->name,
             ]);
         }
         $memo->load(['deficiencies.lateReporting', 'cashCheck', 'publicComplaint']);

@@ -68,4 +68,10 @@ enum WorkflowStepType: string
         return [self::DgmAftReview, self::DgmCmcToReview, self::AmCmcToScrutiny, self::CmcAssignment,
             self::CmcAssessment, self::CmcVerification, self::AmCmcToDgm, self::DgmApproval];
     }
+
+    /** @return list<self> */
+    public static function cmcStaffRoute(): array
+    {
+        return [self::CmcAssessment, self::CmcVerification, self::AmCmcToDgm, self::DgmApproval];
+    }
 }

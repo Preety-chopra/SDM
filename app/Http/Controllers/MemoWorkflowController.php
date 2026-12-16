@@ -25,6 +25,7 @@ class MemoWorkflowController extends Controller
     public function store(StoreMemoWorkflowActionRequest $request, ServiceDeficiencyMemo $sdmMemo): RedirectResponse
     {
         $data = $request->validated();
+        $stage = $sdmMemo->currentWorkflowStep?->stage;
         $forwardingToCmcTeamLead = $data['action'] === 'forward'
             && $sdmMemo->workflow_version >= 2
             && $sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::AmCmcToScrutiny;
@@ -52,12 +53,25 @@ class MemoWorkflowController extends Controller
             ])->with('status', 'SDM workflow updated.');
         }
 
-        if ($data['action'] === 'return_to_line') {
-            return redirect()->route('sdm-memos.show', $sdmMemo)->with('status', 'SDM reverted to AM/Manager (Line).');
-        }
+        $category = match (true) {
+            $request->user()->hasRole(UserRole::ManagerOperations->value) => $stage === WorkflowStepType::AmCmcToDgm
+                ? AmCmcMemoCategory::ProcessedByCmc->value
+                : AmCmcMemoCategory::ReceivedFromLines->value,
+            $request->user()->hasRole(UserRole::CmcTeamLead->value) && $data['action'] !== 'verify' => $stage === WorkflowStepType::CmcAssignment
+                ? CmcTeamLeadMemoCategory::PendingStaffAssignment->value
+                : CmcTeamLeadMemoCategory::ProcessedByStaff->value,
+            $request->user()->hasRole(UserRole::DeputyGeneralManager->value) => 'pending',
+            default => null,
+        };
 
-        if ($data['action'] === 'return_to_cmc_manager') {
-            return redirect()->route('sdm-memos.show', $sdmMemo)->with('status', 'SDM reverted to AM/Manager CMC.');
+        if ($category !== null) {
+            $message = match ($data['action']) {
+                'return_to_line' => 'SDM reverted to AM/Manager (Line).',
+                'return_to_cmc_manager' => 'SDM reverted to AM/Manager CMC.',
+                default => 'SDM workflow updated.',
+            };
+
+            return redirect()->route('sdm-memos.index', ['category' => $category])->with('status', $message);
         }
 
         if ($data['action'] === 'return_to_cmc_sm') {

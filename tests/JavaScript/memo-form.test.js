@@ -4,6 +4,39 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createMemoForm } from '../../resources/js/memo-form.js';
 
+test('CMC station choices follow the selected line and include its sections', () => {
+    const form = createMemoForm();
+    form.issuanceStations = [
+        { id: 1, line_code: 'RED', section_code: 'RED-A' },
+        { id: 2, line_code: 'RED', section_code: 'RED-B' },
+        { id: 3, line_code: 'BLUE', section_code: null },
+    ];
+
+    form.lineCode = '';
+    assert.deepEqual(form.availableIssuanceStations, []);
+    form.lineCode = 'RED';
+    assert.deepEqual(form.availableIssuanceStations.map((station) => station.id), [1, 2]);
+    form.lineCode = 'RED-A';
+    assert.deepEqual(form.availableIssuanceStations.map((station) => station.id), [1]);
+});
+
+test('changing the CMC line clears an incompatible station and recalculates its contractor', () => {
+    const form = createMemoForm();
+    form.issuanceStations = [{ id: 1, line_code: 'RED' }, { id: 2, line_code: 'BLUE' }];
+    form.stationId = '1';
+    form.lineCode = 'BLUE';
+    let synced = false;
+    form.syncContractor = () => { synced = true; };
+
+    form.syncIssuanceStation();
+
+    assert.equal(form.stationId, '');
+    assert.equal(synced, true);
+    form.stationId = '2';
+    form.syncIssuanceStation();
+    assert.equal(form.stationId, '2');
+});
+
 test('deficiency dropdown numbers increase by one even when deficiencies share a penalty clause', () => {
     const template = readFileSync(new URL('../../resources/views/sdm-memos/form.blade.php', import.meta.url), 'utf8');
     const dropdown = template.match(/<template x-for="[^"]*availableDeficiencies"[^>]*>([\s\S]*?)<\/template>/)[0];

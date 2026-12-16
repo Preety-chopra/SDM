@@ -33,11 +33,12 @@ class MemoAttachmentController extends Controller
         return Storage::disk('local')->download($attachment->storage_path, $attachment->original_name);
     }
 
-    public function destroy(ServiceDeficiencyMemo $sdmMemo, MemoAttachment $attachment): RedirectResponse
+    public function destroy(Request $request, ServiceDeficiencyMemo $sdmMemo, MemoAttachment $attachment, MemoTimelineService $timeline): RedirectResponse
     {
         Gate::authorize('update', $sdmMemo);
         abort_unless($attachment->memo_id === $sdmMemo->id, 404);
-        $this->memos->deleteAttachment($attachment);
+        abort_unless($timeline->visibleAttachments($sdmMemo, $request->user())->contains('id', $attachment->id), 404);
+        $this->memos->deleteAttachment($attachment, $request->user());
 
         return back()->with('status', 'Attachment removed.');
     }

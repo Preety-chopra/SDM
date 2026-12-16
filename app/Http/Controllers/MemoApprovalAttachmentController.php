@@ -16,7 +16,7 @@ class MemoApprovalAttachmentController extends Controller
     {
         Gate::authorize('view', $sdmMemo);
         abort_unless($attachment->approval()->where('memo_id', $sdmMemo->id)->exists(), 404);
-        abort_unless($timeline->visibleApprovals($sdmMemo, $request->user())->contains('id', $attachment->memo_approval_id), 404);
+        abort_unless($timeline->canViewApprovalAttachment($sdmMemo, $request->user(), $attachment), 404);
 
         return Storage::disk('local')->download($attachment->storage_path, $attachment->original_name);
     }

@@ -58,6 +58,7 @@ class RolesAndPermissionsSeeder extends Seeder
                         UserPermission::AssignCmcStaff->value,
                     ],
                     UserRole::CmcStaff => [
+                        ...$stationControllerPermissions,
                         UserPermission::ViewRoutedMemos->value,
                         UserPermission::ActOnRoutedMemos->value,
                         UserPermission::AssessMemos->value,

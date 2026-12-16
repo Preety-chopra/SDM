@@ -149,6 +149,11 @@ class ServiceDeficiencyMemoController extends Controller
         $verificationTab = $request->verificationTab();
         $receivedTab = $request->receivedTab();
         $memos = $this->memos->paginateFor($request->user(), $filters, $pendingStage, $category, $receivedTab, $verificationTab);
+        $cmcReturnAttachments = $isAmCmc
+            ? $memos->getCollection()->mapWithKeys(fn (ServiceDeficiencyMemo $memo): array => [
+                $memo->id => $this->timeline->hasCmcAttachments($memo),
+            ])
+            : collect();
         $lineManagerHandoverRecipients = $isLineManager && $category === 'transferred'
             ? $memos->getCollection()->mapWithKeys(function (ServiceDeficiencyMemo $memo): array {
                 $handover = $memo->handovers->last();
@@ -210,6 +215,7 @@ class ServiceDeficiencyMemoController extends Controller
 
         return view('sdm-memos.index', [
             'memos' => $memos,
+            'cmcReturnAttachments' => $cmcReturnAttachments,
             'pendingStage' => $pendingStage,
             'category' => $category,
             'filters' => $filters,
@@ -268,7 +274,7 @@ class ServiceDeficiencyMemoController extends Controller
             return true;
         }
 
-        if ($user->can('delete', $memo)) {
+        if ($user->can('delete', $memo) || $user->can('returnToLineManager', $memo)) {
             return true;
         }
 
@@ -316,7 +322,7 @@ class ServiceDeficiencyMemoController extends Controller
         $sdmMemo = $this->memos->recordStationManagerOpen($sdmMemo, $request->user());
         $sdmMemo = $this->memos->recordLineManagerOpen($sdmMemo, $request->user());
         $sdmMemo->load([
-            'creator:id,name,employee_number', 'deficiencies.lateReporting', 'publicComplaint.station', 'cashCheck', 'attachments',
+            'creator:id,name,employee_number', 'deficiencies.lateReporting', 'publicComplaint.station', 'cashCheck', 'attachments.uploader.roles',
             'approvals.assignee', 'approvals.actor', 'approvals.attachments', 'serviceContract.penaltyClauses',
             'staffAcknowledgement', 'workflowSteps.assignee', 'currentWorkflowStep', 'cmcStaff', 'assessments.items',
             'assessments.proposer:id,name,employee_number',
@@ -329,8 +335,11 @@ class ServiceDeficiencyMemoController extends Controller
         $sdmMemo->setRelation('attachments', $this->timeline->visibleAttachments($sdmMemo, $request->user()));
         $timelineSteps = $this->timeline->visibleSteps($sdmMemo, $request->user());
         $isLineManagerViewer = $request->user()->hasRole(UserRole::AssistantManager->value);
+        $isStationViewer = $request->user()->isStationController() || $request->user()->hasRole(UserRole::StationManager);
         if ($isLineManagerViewer) {
             $sdmMemo->setRelation('assessments', $sdmMemo->assessments->where('source_stage', WorkflowStepType::LineReview->value));
+        } elseif ($isStationViewer) {
+            $sdmMemo->setRelation('assessments', collect());
         }
 
         $timelineApprovals = $this->timeline->visibleApprovals($sdmMemo, $request->user());
@@ -355,12 +364,21 @@ class ServiceDeficiencyMemoController extends Controller
 
         return view('sdm-memos.show', [
             'memo' => $sdmMemo,
+            'hasCmcReturnAttachments' => ! $isStationViewer && ! $isLineManagerViewer
+                && $this->timeline->hasCmcAttachments($sdmMemo),
+            'sharedCmcApprovalAttachments' => $isLineManagerViewer
+                ? $this->timeline->cmcApprovalAttachments($sdmMemo)->whereNotNull('shared_with_line_at')
+                : collect(),
+            'isStationViewer' => $isStationViewer,
             'deficiencyLabels' => $deficiencyLabels,
             'timelineSteps' => $timelineSteps,
             'isLineManagerViewer' => $isLineManagerViewer,
-            'memoStatusLabel' => $sdmMemo->revertedStageLabel($request->user()) ?? ($isLineManagerViewer
-                ? $sdmMemo->lineManagerStatusLabel()
-                : ($sdmMemo->cancellationLabel() ?? str($sdmMemo->status->value)->headline())),
+            'memoStatusLabel' => $sdmMemo->revertedStageLabel($request->user()) ?? match (true) {
+                $request->user()->isStationController() => $sdmMemo->stationControllerStatusLabel(),
+                $isStationViewer => $sdmMemo->stationManagerStatusLabel(),
+                $isLineManagerViewer => $sdmMemo->lineManagerStatusLabel(),
+                default => $sdmMemo->cancellationLabel() ?? str($sdmMemo->status->value)->headline(),
+            },
             'visibleAssessments' => $isLineManagerViewer
                 ? $sdmMemo->assessments->where('source_stage', WorkflowStepType::LineReview->value)
                 : $sdmMemo->assessments,
@@ -381,7 +399,8 @@ class ServiceDeficiencyMemoController extends Controller
             'assessmentClauseOptions' => $this->assessments->clauseInputOptions($sdmMemo),
             'assessmentNegativePoints' => $this->assessments->negativePointsPrefill($sdmMemo),
             'showStaffRecallWarning' => $this->memos->showStaffRecallWarning($sdmMemo, $request->user()),
-            'proposedStaffAction' => $sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::CmcAssessment
+            'proposedStaffAction' => ($sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::CmcAssessment
+                || ($sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::CmcVerification && $sdmMemo->isCmcStaffInitiated()))
                 ? $this->assessments->proposedStaffAction($sdmMemo)
                 : null,
             'showContractAssessment' => ! $request->user()->isStationController()
@@ -392,10 +411,12 @@ class ServiceDeficiencyMemoController extends Controller
                 UserRole::CmcStaff->value,
                 UserRole::DeputyGeneralManager->value,
             ]),
-            'lineReviewPenaltyPrefillItems' => $sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::LineReview
+            'lineReviewPenaltyPrefillItems' => ($sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::LineReview
+                || ($sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::CmcVerification && $sdmMemo->isCmcStaffInitiated()))
                 ? $this->assessments->lineReviewPrefill($sdmMemo)
                 : collect(),
-            'cmcNegativePointsPrefill' => $sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::CmcAssessment
+            'cmcNegativePointsPrefill' => ($sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::CmcAssessment
+                || ($sdmMemo->currentWorkflowStep?->stage === WorkflowStepType::CmcVerification && $sdmMemo->isCmcStaffInitiated()))
                 ? $this->assessments->negativePointsPrefill($sdmMemo)
                 : null,
             'stationManagerCandidates' => $request->user()->can('reassignStationManager', $sdmMemo)
@@ -432,7 +453,8 @@ class ServiceDeficiencyMemoController extends Controller
         Gate::authorize('view', $sdmMemo);
         Gate::authorize('update', $sdmMemo);
         $sdmMemo = $this->memos->recordStationManagerOpen($sdmMemo, $request->user());
-        $sdmMemo->load(['deficiencies.lateReporting', 'publicComplaint', 'cashCheck', 'attachments']);
+        $sdmMemo->load(['deficiencies.lateReporting', 'publicComplaint', 'cashCheck', 'attachments.uploader.roles']);
+        $sdmMemo->setRelation('attachments', $this->timeline->visibleAttachments($sdmMemo, $request->user()));
 
         return $this->formView($request, $sdmMemo);
     }
@@ -520,14 +542,18 @@ class ServiceDeficiencyMemoController extends Controller
     {
         $stations = $this->masterData->stations(true);
         $isAft = $request->user()->hasRole(UserRole::Aft->value);
+        $isCmcStaff = $request->user()->hasRole(UserRole::CmcStaff->value);
+        if ($isCmcStaff) {
+            $stations = $stations->filter(fn ($station): bool => (bool) $station->metroLine?->is_active)->values();
+        }
         abort_if($isAft && $stations->isEmpty(), 422, 'No active stations are available for inspection.');
-        $loginStationId = $request->session()->get('auth.station_id', $request->user()->station_id);
-        $selectedStationId = $memo?->station_id ?? $loginStationId;
+        $loginStationId = $isCmcStaff ? null : $request->session()->get('auth.station_id', $request->user()->station_id);
+        $selectedStationId = $memo?->station_id ?? ($isCmcStaff ? $request->old('station_id') : $loginStationId);
         $station = $stations->firstWhere('id', (int) $selectedStationId);
-        abort_unless($isAft || $station, 422, 'Select an active station when signing in.');
+        abort_unless($isAft || $isCmcStaff || $station, 422, 'Select an active station when signing in.');
 
         $forwardingRole = match (true) {
-            $isAft => null,
+            $isAft || $isCmcStaff => null,
             $request->user()->hasRole(UserRole::StationManager->value) => UserRole::AssistantManager,
             ! $request->user()->hasRole(UserRole::Administrator->value)
                 && $request->user()->can(UserPermission::SubmitOwnDraftMemos->value) => UserRole::StationManager,
@@ -539,10 +565,19 @@ class ServiceDeficiencyMemoController extends Controller
             'station' => $station,
             'contractors' => $this->masterData->contractors(true),
             'contractorIdsByServiceType' => $this->contracts->memoContractorIdsByServiceType(),
-            'contractorContracts' => $this->contracts->memoContractorOptions($isAft ? null : $station->id),
+            'contractorContracts' => $this->contracts->memoContractorOptions($isAft || $isCmcStaff ? null : $station->id),
             'complaintStationOptions' => StationOptions::from($stations),
             'defaultComplaintStationId' => $loginStationId,
-            'issuanceStations' => $isAft ? $stations : collect(),
+            'issuanceStations' => $isAft || $isCmcStaff ? $stations : collect(),
+            'selectIssuanceLine' => $isCmcStaff,
+            'issuanceLines' => $isCmcStaff ? $this->lineTopology->filterOptions($this->masterData->lines(true)) : collect(),
+            'issuanceStationOptions' => $isCmcStaff ? $stations->map(fn ($station): array => [
+                'id' => $station->id,
+                'name' => $station->name,
+                'label' => $station->code.' · '.$station->name,
+                'line_code' => $station->metroLine->code,
+                'section_code' => $station->lineSection?->code,
+            ])->values() : collect(),
             'sdmTypes' => SdmType::cases(),
             'deficiencyOptionsByType' => DeficiencyCatalog::grouped($memo?->hasLegacyTomDeficiency() ?? false),
             'forwardingRole' => $forwardingRole,

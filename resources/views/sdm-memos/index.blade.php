@@ -445,6 +445,8 @@
                                             @endif
                                             <x-memo-revert-remarks :memo="$memo" />
                                         </div>
+                                    @elseif(auth()->user()->hasRole(\App\Enums\UserRole::CmcStaff) && $memo->status === \App\Enums\MemoStatus::Draft && auth()->user()->can('update', $memo))
+                                        <a href="{{ route('sdm-memos.edit', $memo) }}" class="font-semibold text-emerald-700 hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-400">Edit draft</a>
                                     @else
                                         <div class="flex items-center gap-2">
                                             <span>—</span>
@@ -540,7 +542,7 @@
                                                 @endif
                                             @endif
                                             @can('returnToLineManager', $memo)
-                                                <x-memo-revert-menu :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" />
+                                                <x-memo-revert-menu :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" :has-cmc-attachments="$cmcReturnAttachments[$memo->id] ?? false" />
                                             @endcan
                                             @can('returnToCmcManager', $memo)
                                                 <x-memo-revert-menu :memo="$memo" action="return_to_cmc_manager" label="Revert to AM/Manager CMC" />

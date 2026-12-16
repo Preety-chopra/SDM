@@ -28,9 +28,9 @@
     $displayLineCode = \App\Support\LineCode::display($memo?->line_code ?? $station?->operationalLineCode());
     $displayLineName = $memo?->line_name ?? $station?->operationalLineName();
     $confirmationFields = [
-        ...($issuanceStations->isEmpty() ? [['label' => 'Line', 'value' => collect([$displayLineCode, $displayLineName])->filter()->join(' · ')]] : []),
+        ...($selectIssuanceLine ? [['label' => 'Line', 'name' => 'line_code']] : ($issuanceStations->isEmpty() ? [['label' => 'Line', 'value' => collect([$displayLineCode, $displayLineName])->filter()->join(' · ')]] : [])),
         $issuanceStations->isNotEmpty()
-            ? ['label' => 'Inspected station', 'name' => 'station_id']
+            ? ['label' => $selectIssuanceLine ? 'Station' : 'Inspected station', 'name' => 'station_id']
             : ['label' => 'Station', 'value' => collect([$station?->code, $station?->name])->filter()->join(' · ')],
         ['label' => 'SDM type', 'name' => 'service_type'],
         ['label' => 'Staff name', 'name' => 'staff_name', 'highlight' => true],
@@ -67,6 +67,8 @@
                 data-staff-identifier="{{ old('employee_number', $memo?->employee_number) }}"
                 data-staff-name="{{ old('staff_name', $memo?->staff_name) }}"
                 data-station-id="{{ old('station_id', $memo?->station_id ?? $station?->id) }}"
+                data-line-code="{{ old('line_code', $station?->operationalLineCode()) }}"
+                data-issuance-stations="{{ $issuanceStationOptions->toJson() }}"
                 data-station-name="{{ $station?->name }}"
                 data-contractors="{{ $contractors->map->only(['id', 'name'])->values()->toJson() }}"
                 data-contractor-contracts="{{ $contractorContracts->toJson() }}"
@@ -76,7 +78,7 @@
                     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div class="flex items-baseline gap-2">
                             <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Memo details</h3>
-                            @if(! $memo && $issuanceStations->isEmpty())
+                            @if(! $memo && ! $selectIssuanceLine && $issuanceStations->isEmpty())
                                 <p data-memo-location class="text-lg font-semibold text-gray-900 dark:text-white">[{{ $memoLocation }}]</p>
                             @endif
                         </div>
@@ -91,7 +93,28 @@
                         @endif
                     </div>
                     <div class="mt-5 grid gap-5 md:grid-cols-2">
-                        @if($issuanceStations->isNotEmpty())
+                        @if($selectIssuanceLine)
+                            <div>
+                                <x-input-label for="line_code" value="Line" required/>
+                                <select id="line_code" name="line_code" x-model="lineCode" @change="syncIssuanceStation()" class="{{ $inputClass }}" required>
+                                    <option value="">Select line</option>
+                                    @foreach($issuanceLines as $issuanceLine)
+                                        <option value="{{ $issuanceLine->code }}">{{ \App\Support\LineCode::display($issuanceLine->code) }} · {{ $issuanceLine->name }}</option>
+                                    @endforeach
+                                </select>
+                                <x-input-error :messages="$errors->get('line_code')" class="mt-2"/>
+                            </div>
+                            <div>
+                                <x-input-label for="station_id" value="Station" required/>
+                                <select id="station_id" name="station_id" x-model="stationId" @change="syncContractor()" :disabled="!lineCode" class="{{ $inputClass }}" required>
+                                    <option value="">Select station</option>
+                                    <template x-for="issuanceStation in availableIssuanceStations" :key="issuanceStation.id">
+                                        <option :value="String(issuanceStation.id)" :selected="stationId === String(issuanceStation.id)" :data-station-name="issuanceStation.name" x-text="issuanceStation.label"></option>
+                                    </template>
+                                </select>
+                                <x-input-error :messages="$errors->get('station_id')" class="mt-2"/>
+                            </div>
+                        @elseif($issuanceStations->isNotEmpty())
                             <div>
                                 <x-input-label for="station_id" value="Inspected station" required/>
                                 <select id="station_id" name="station_id" x-model="stationId" @change="syncContractor()" class="{{ $inputClass }}" required>
@@ -171,7 +194,7 @@
                                 </template>
                             </select>
                         </div>
-                        @if($issuanceStations->isEmpty())
+                        @if(! $selectIssuanceLine && $issuanceStations->isEmpty())
                         <div>
                             <x-input-label value="Line" required/>
                             <p class="mt-1 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">{{ collect([$displayLineCode, $displayLineName])->filter()->join(' · ') ?: 'Not assigned' }}</p>
@@ -429,24 +452,26 @@
                     @endif
                 </section>
 
-                <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
-                    <label for="outsourced_staff_acknowledged" class="flex cursor-pointer items-start gap-3">
-                        <input
-                            id="outsourced_staff_acknowledged"
-                            name="outsourced_staff_acknowledged"
-                            type="checkbox"
-                            value="1"
-                            required
-                            aria-required="true"
-                            @checked(old('outsourced_staff_acknowledged'))
-                            class="mt-0.5 rounded border-gray-300 text-emerald-700 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-800"
-                        >
-                        <span class="text-sm font-medium text-gray-800 dark:text-gray-100">
-                            I have received acknowledgement from outsourced staff/supervisor.
-                            <span class="text-red-600" aria-hidden="true">*</span>
-                        </span>
-                    </label>
-                </div>
+                @unless(request()->user()->hasRole(\App\Enums\UserRole::CmcStaff))
+                    <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
+                        <label for="outsourced_staff_acknowledged" class="flex cursor-pointer items-start gap-3">
+                            <input
+                                id="outsourced_staff_acknowledged"
+                                name="outsourced_staff_acknowledged"
+                                type="checkbox"
+                                value="1"
+                                required
+                                aria-required="true"
+                                @checked(old('outsourced_staff_acknowledged'))
+                                class="mt-0.5 rounded border-gray-300 text-emerald-700 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-800"
+                            >
+                            <span class="text-sm font-medium text-gray-800 dark:text-gray-100">
+                                I have received acknowledgement from outsourced staff/supervisor.
+                                <span class="text-red-600" aria-hidden="true">*</span>
+                            </span>
+                        </label>
+                    </div>
+                @endunless
 
                 @if($requiresForwarding)
                     <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm dark:border-emerald-900 dark:bg-emerald-950/40">

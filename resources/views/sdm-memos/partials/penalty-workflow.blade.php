@@ -5,8 +5,9 @@
         : null;
     $assignmentStage = $currentStep?->stage === \App\Enums\WorkflowStepType::CmcAssignment;
     $lineReviewStage = $currentStep?->stage === \App\Enums\WorkflowStepType::LineReview;
-    $assessmentStage = in_array($currentStep?->stage, [\App\Enums\WorkflowStepType::LineReview, \App\Enums\WorkflowStepType::CmcAssessment], true);
-    $cmcStage = $currentStep?->stage === \App\Enums\WorkflowStepType::CmcAssessment;
+    $isCmcInitiationReview = $currentStep?->stage === \App\Enums\WorkflowStepType::CmcVerification && $memo->isCmcStaffInitiated();
+    $assessmentStage = in_array($currentStep?->stage, [\App\Enums\WorkflowStepType::LineReview, \App\Enums\WorkflowStepType::CmcAssessment], true) || $isCmcInitiationReview;
+    $cmcStage = $currentStep?->stage === \App\Enums\WorkflowStepType::CmcAssessment || $isCmcInitiationReview;
     $cmcVerificationStage = $currentStep?->stage === \App\Enums\WorkflowStepType::CmcVerification;
     $amCmcToDgmStage = $currentStep?->stage === \App\Enums\WorkflowStepType::AmCmcToDgm;
     $dgmStage = $currentStep?->stage === \App\Enums\WorkflowStepType::DgmApproval;
@@ -17,6 +18,7 @@
     $oldAssessmentItems = old('items', old('action') === 'forward' ? [] : null);
     $prefillAssessmentItems = match (true) {
         is_array($oldAssessmentItems) => collect(),
+        $isCmcInitiationReview => $lineReviewPenaltyPrefillItems,
         $cmcStage => $latestAssessment?->items->keyBy('contract_penalty_clause_id') ?? collect(),
         $currentStep?->stage === \App\Enums\WorkflowStepType::LineReview => $lineReviewPenaltyPrefillItems,
         default => collect(),
@@ -51,7 +53,7 @@
             ['label' => 'Staff', 'value' => collect([$memo->staff_name, $memo->employee_number])->filter()->join(' · ')],
             ['label' => 'Station', 'value' => $memo->station_name],
             ['label' => 'Incident date', 'value' => $memo->incident_date?->format('d-m-Y')],
-            ['label' => 'Current stage', 'value' => $memo->currentWorkflowStageLabel()],
+            ['label' => 'Current stage', 'value' => $memo->currentWorkflowStageLabel(auth()->user())],
         ];
     $confirmationFields = $isStationManagerConfirmation
         ? []
@@ -70,7 +72,7 @@
 <section data-table-output-ignore data-table-pagination-ignore class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div><h3 class="font-semibold text-gray-900 dark:text-white">Contract assessment</h3><p class="mt-1 text-sm text-gray-500">{{ $memo->serviceContract?->contract_number }} · {{ $memo->service_type->label() }}</p></div>
-        @if($currentStep)<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Current: {{ $isLineManagerViewer ? $memoStatusLabel : $memo->currentWorkflowStageLabel() }}</span>@endif
+        @if($currentStep)<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Current: {{ $isLineManagerViewer ? $memoStatusLabel : $memo->currentWorkflowStageLabel(auth()->user()) }}</span>@endif
     </div>
     @if($visibleAssessments->isNotEmpty())
         @php
@@ -274,7 +276,7 @@
                                     <div class="min-w-0 flex-1">
                                         <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                                             <div class="min-w-0">
-                                                <h5 class="text-sm font-semibold leading-5 text-gray-950 dark:text-white">{{ $isCurrent ? $memo->currentWorkflowStageLabel() : $step->stage->label() }}</h5>
+                                                <h5 class="text-sm font-semibold leading-5 text-gray-950 dark:text-white">{{ $isCurrent ? $memo->currentWorkflowStageLabel(auth()->user()) : $step->stage->label() }}</h5>
                                                 <p class="text-xs leading-5 text-gray-600 dark:text-gray-300">Assigned to <strong>{{ $step->assigned_name }}</strong>@if($step->assigned_employee_number) · {{ $step->assigned_employee_number }}@endif</p>
                                             </div>
                                             <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide {{ $statusClasses }}">{{ $statusLabel }}</span>
@@ -313,7 +315,7 @@
         data-negative-points="{{ max($negativePointsPrefill ?? 0, $assessmentNegativePoints ?? 0) }}"
         data-current-negative-points="{{ old('negative_points', $negativePointsPrefill ?? $assessmentNegativePoints ?? 0) }}"
     @endif>
-        <h3 class="font-semibold text-emerald-950 dark:text-emerald-100">Action required: {{ $memo->currentWorkflowStageLabel() }}</h3>
+        <h3 class="font-semibold text-emerald-950 dark:text-emerald-100">Action required: {{ $memo->currentWorkflowStageLabel(auth()->user()) }}</h3>
         <form
             method="POST"
             enctype="multipart/form-data"
@@ -471,7 +473,7 @@
                 @elseif($currentStep->stage === \App\Enums\WorkflowStepType::DgmCmcToReview)
                     <button name="action" value="forward" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to AM CMC for review</button>
                 @else
-                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">{{ auth()->user()->hasRole(\App\Enums\UserRole::ManagerOperations->value) ? 'Forward to SM CMC' : 'Verify and forward' }}</button>
+                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">{{ auth()->user()->hasRole(\App\Enums\UserRole::ManagerOperations->value) ? 'Forward to SM CMC' : ($memo->isCmcStaffInitiated() ? 'Submit to SM CMC' : 'Verify and forward') }}</button>
                     @if($currentStep->stage === \App\Enums\WorkflowStepType::StationManager)
                         <button name="action" value="request_cancellation" data-sdm-confirm data-confirmation-action="Request cancellation" class="rounded-lg border border-rose-600 px-5 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-500 dark:text-rose-300 dark:hover:bg-rose-950/40">Request for cancellation</button>
                         <x-memo-station-manager-actions :memo="$memo" />
@@ -492,7 +494,7 @@
             <x-memo-line-revert-form :memo="$memo" />
         @endif
         @can('returnToLineManager', $memo)
-            <x-memo-line-revert-form :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" description="Return this SDM to the AM/Manager (Line) who forwarded it." />
+            <x-memo-line-revert-form :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" description="Return this SDM to the AM/Manager (Line) who forwarded it." :has-cmc-attachments="$hasCmcReturnAttachments" />
         @endcan
         @can('returnToCmcManager', $memo)
             <x-memo-line-revert-form :memo="$memo" action="return_to_cmc_manager" label="Revert to AM/Manager CMC" description="Return this SDM to the AM/Manager CMC who forwarded it for review." />

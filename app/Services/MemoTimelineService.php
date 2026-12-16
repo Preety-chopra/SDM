@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
 use App\Models\MemoApproval;
+use App\Models\MemoApprovalAttachment;
 use App\Models\MemoAttachment;
 use App\Models\MemoWorkflowStep;
 use App\Models\ServiceDeficiencyMemo;
@@ -18,14 +19,61 @@ final class MemoTimelineService
     /** @return Collection<int, MemoAttachment> */
     public function visibleAttachments(ServiceDeficiencyMemo $memo, User $viewer): Collection
     {
-        if (! $viewer->hasRole(UserRole::AssistantManager->value)) {
+        if (! $viewer->isStationController() && ! $viewer->hasAnyRole([UserRole::StationManager, UserRole::AssistantManager])) {
             return $memo->attachments;
         }
 
-        // CMC assessment PDFs use a dedicated directory rather than workflow evidence rows.
-        return $memo->attachments->reject(fn (MemoAttachment $attachment): bool => str_starts_with(
-            $attachment->storage_path, "sdm-memos/{$memo->id}/assessments/",
-        ))->values();
+        $memo->loadMissing('attachments.uploader.roles');
+
+        return $memo->attachments->filter(function (MemoAttachment $attachment) use ($viewer): bool {
+            $role = $attachment->originRole();
+            if (in_array($role, [UserRole::Station->value, 'station_controller', UserRole::StationManager->value], true)) {
+                return true;
+            }
+            if ($viewer->isStationController()) {
+                return false;
+            }
+            if ($role === UserRole::AssistantManager->value) {
+                return true;
+            }
+
+            return $viewer->hasRole(UserRole::AssistantManager)
+                && $attachment->shared_with_line_at !== null;
+        })->values();
+    }
+
+    /** @return Collection<int, MemoAttachment> */
+    public function cmcAttachments(ServiceDeficiencyMemo $memo): Collection
+    {
+        $memo->loadMissing('attachments.uploader.roles');
+
+        return $memo->attachments->filter(fn (MemoAttachment $attachment): bool => $attachment->isFromCmc())->values();
+    }
+
+    /** @return Collection<int, MemoApprovalAttachment> */
+    public function cmcApprovalAttachments(ServiceDeficiencyMemo $memo): Collection
+    {
+        if ($memo->workflow_version >= 2) {
+            return collect();
+        }
+        $memo->loadMissing('approvals.attachments');
+
+        return $memo->approvals->filter(fn (MemoApproval $approval): bool => in_array($approval->role, [
+            WorkflowStage::OperationsManager, WorkflowStage::DeputyGeneralManager,
+        ], true))->flatMap(fn (MemoApproval $approval): Collection => $approval->attachments)->values();
+    }
+
+    public function hasCmcAttachments(ServiceDeficiencyMemo $memo): bool
+    {
+        return $this->cmcAttachments($memo)->isNotEmpty() || $this->cmcApprovalAttachments($memo)->isNotEmpty();
+    }
+
+    public function canViewApprovalAttachment(ServiceDeficiencyMemo $memo, User $viewer, MemoApprovalAttachment $attachment): bool
+    {
+        return $this->visibleApprovals($memo, $viewer)->contains('id', $attachment->memo_approval_id)
+            || ($viewer->hasRole(UserRole::AssistantManager)
+                && $attachment->shared_with_line_at !== null
+                && $this->cmcApprovalAttachments($memo)->contains('id', $attachment->id));
     }
 
     /**
@@ -88,7 +136,7 @@ final class MemoTimelineService
     /** @return Collection<int, MemoWorkflowStep> */
     public function visibleSteps(ServiceDeficiencyMemo $memo, User $viewer): Collection
     {
-        return $this->visibleStepsBySequence($memo, $viewer)->filter(
+        $steps = $this->visibleStepsBySequence($memo, $viewer)->filter(
             fn (MemoWorkflowStep $step): bool => $step->decision !== 'pending'
                 || $step->id === $memo->current_workflow_step_id,
         )->sortBy(
@@ -98,6 +146,8 @@ final class MemoTimelineService
                 $step->sequence,
             ],
         )->values();
+
+        return $this->hideOnwardLineRemarks($steps, $viewer);
     }
 
     /** @return Collection<int, MemoWorkflowStep> */
@@ -129,13 +179,14 @@ final class MemoTimelineService
         }
 
         if ($viewer->hasRole(UserRole::AssistantManager->value)) {
-            return $steps->filter(fn (MemoWorkflowStep $step): bool => in_array($step->stage, [
+            return $steps->filter(fn (MemoWorkflowStep $step, int $index): bool => in_array($step->stage, [
                 WorkflowStepType::StationManager, WorkflowStepType::LineReview,
-            ], true))->values();
-        }
-
-        if ($cancelledStep !== null) {
-            return $steps;
+            ], true) || (
+                // A CMC return to Line belongs to the recipient's history, including after resending.
+                $step->decision === 'returned'
+                && in_array($step->stage, [WorkflowStepType::AmCmcToScrutiny, WorkflowStepType::AmCmcToDgm], true)
+                && $steps->get($index + 1)?->stage === WorkflowStepType::LineReview
+            ))->values();
         }
 
         if ($viewer->hasRole(UserRole::StationManager->value)) {
@@ -143,6 +194,10 @@ final class MemoTimelineService
                 WorkflowStepType::StationManager,
                 WorkflowStepType::LineReview,
             ], true))->values();
+        }
+
+        if ($cancelledStep !== null) {
+            return $steps;
         }
 
         if ($viewer->hasAnyRole([
@@ -169,10 +224,12 @@ final class MemoTimelineService
         }
 
         if ($viewer->hasAnyRole([UserRole::StationManager->value, UserRole::AssistantManager->value])) {
-            return $this->throughNextPendingStep($approvals)->filter(fn (MemoApproval $approval): bool => in_array($approval->role, [
+            $visible = $this->throughNextPendingStep($approvals)->filter(fn (MemoApproval $approval): bool => in_array($approval->role, [
                 WorkflowStage::StationManager,
                 WorkflowStage::LineManager,
             ], true))->values();
+
+            return $this->hideOnwardLineRemarks($visible, $viewer);
         }
 
         return $approvals;
@@ -211,7 +268,7 @@ final class MemoTimelineService
                 ]))->setRelation('attachments', collect()));
             }
             if ($visibleStages->containsStrict($stage)
-                || (! $viewer->hasRole(UserRole::AssistantManager->value) && ($return->after_values['returned_to'] ?? null) === $viewer->id)) {
+                || ($return->after_values['returned_to'] ?? null) === $viewer->id) {
                 $history->push((new MemoApproval([
                     'role' => $stage,
                     'decision' => 'returned',
@@ -231,7 +288,7 @@ final class MemoTimelineService
             }
         }
 
-        return $history->values();
+        return $this->hideOnwardLineRemarks($history->values(), $viewer);
     }
 
     /** @param Collection<int, MemoApproval> $history */
@@ -277,7 +334,8 @@ final class MemoTimelineService
             }
 
             $previousRemarks = $this->explicitRemarks($previousStage, $return->before_values[$snapshot]['remarks'] ?? null);
-            if (filled($previousRemarks) && $visibleStages->containsStrict($previousStage)) {
+            if (filled($previousRemarks) && $visibleStages->containsStrict($previousStage)
+                && ! ($viewer->hasRole(UserRole::StationManager) && $previousStage === WorkflowStage::LineManager)) {
                 $remarks[] = [
                     'label' => $previousStage->label(),
                     'author' => $return->before_values[$snapshot]['signer_name'] ?? 'Unknown user',
@@ -290,7 +348,7 @@ final class MemoTimelineService
 
             $returnRemarks = $return->after_values['remarks'] ?? null;
             if (filled($returnRemarks) && ($visibleStages->containsStrict($stage)
-                || (! $viewer->hasRole(UserRole::AssistantManager->value) && ($return->after_values['returned_to'] ?? null) === $viewer->id))) {
+                || ($return->after_values['returned_to'] ?? null) === $viewer->id)) {
                 $remarks[] = [
                     'label' => $returnLabel,
                     'author' => $return->actor?->name ?? 'Unknown user',
@@ -330,6 +388,28 @@ final class MemoTimelineService
         }
 
         return $remarks;
+    }
+
+    /**
+     * @param  Collection<int, MemoWorkflowStep|MemoApproval>  $steps
+     * @return Collection<int, MemoWorkflowStep|MemoApproval>
+     */
+    private function hideOnwardLineRemarks(Collection $steps, User $viewer): Collection
+    {
+        if (! $viewer->hasRole(UserRole::StationManager)) {
+            return $steps;
+        }
+
+        return $steps->map(function (MemoWorkflowStep|MemoApproval $step): MemoWorkflowStep|MemoApproval {
+            $stage = $step instanceof MemoWorkflowStep ? $step->stage : $step->role;
+            if (in_array($stage, [WorkflowStepType::LineReview, WorkflowStage::LineManager], true)
+                && $step->decision !== 'returned') {
+                $step = clone $step;
+                $step->remarks = null;
+            }
+
+            return $step;
+        });
     }
 
     private function explicitRemarks(WorkflowStage|WorkflowStepType $stage, ?string $remarks): ?string

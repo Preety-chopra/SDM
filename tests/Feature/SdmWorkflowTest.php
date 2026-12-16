@@ -219,7 +219,8 @@ class SdmWorkflowTest extends TestCase
             $destination = match ($actor) {
                 $stationManager => route('sdm-memos.index', ['category' => 'pending']),
                 $lineManager => route('sdm-memos.index', ['category' => 'pending']),
-                default => route('sdm-memos.show', $memo),
+                $operationsManager => route('sdm-memos.index', ['category' => 'received_from_lines']),
+                $dgm => route('sdm-memos.index', ['category' => 'pending']),
             };
 
             $this->actingAs($actor)
@@ -1041,7 +1042,8 @@ class SdmWorkflowTest extends TestCase
             ->assertDontSee('Cancellation requested by SM');
         $this->actingAs($stationUser)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee('Cancelled after counselling by AM/Line');
+            ->assertSee('Processed by SM')
+            ->assertDontSee('Cancelled after counselling by AM/Line');
     }
 
     public function test_station_manager_reporting_line_can_be_changed_without_station_mapping(): void
@@ -1098,7 +1100,7 @@ class SdmWorkflowTest extends TestCase
                 'action' => 'cancel',
                 'remarks' => 'The supporting record disproves the memo.',
                 'evidence' => [UploadedFile::fake()->create('proof.pdf', 50, 'application/pdf')],
-            ])->assertRedirect(route('sdm-memos.show', $memo));
+            ])->assertRedirectToRoute('sdm-memos.index', ['category' => 'received_from_lines']);
 
         $this->assertSame(MemoStatus::Cancelled, $memo->fresh()->status);
         $attachment = $memo->approvals()->where('role', WorkflowStage::OperationsManager->value)->sole()->attachments()->sole();

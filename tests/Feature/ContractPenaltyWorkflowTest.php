@@ -881,7 +881,9 @@ class ContractPenaltyWorkflowTest extends TestCase
         $this->assertSame('2026-08-16', $memo->currentPenaltyLetter->objection_due_at->toDateString());
 
         $firstLetter = $memo->currentPenaltyLetter;
-        $this->actingAs($stationUser)->get(route('sdm-memos.penalty-letter.download', [$memo, $firstLetter]))->assertOk();
+        $this->actingAs($stationUser)->get(route('sdm-memos.penalty-letter.download', [$memo, $firstLetter]))->assertForbidden();
+        $this->actingAs($cmcStaff)->get(route('sdm-memos.penalty-letter.download', [$memo, $firstLetter]))
+            ->assertOk()->assertDownload('signed-letter.pdf');
         $this->actingAs($cmcStaff)->post(route('sdm-memos.objection.store', $memo), [
             'received_at' => '2026-08-10',
             'remarks' => 'Contractor disputed the first assessment.',
@@ -1283,7 +1285,8 @@ class ContractPenaltyWorkflowTest extends TestCase
         ]);
         $this->actingAs($stationUser)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee('Cancelled after counselling by AM/Line');
+            ->assertSee('Processed by SM')
+            ->assertDontSee('Cancelled after counselling by AM/Line');
         $this->actingAs($stationManager)->get(route('sdm-memos.index'))
             ->assertOk()
             ->assertSee('>Cancelled after counselling by AM/Line</span>', false);
@@ -1322,7 +1325,8 @@ class ContractPenaltyWorkflowTest extends TestCase
         ]);
         $this->actingAs($stationUser)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee('Cancelled by AM/Line')
+            ->assertSee('Processed by SM')
+            ->assertDontSee('Cancelled by AM/Line')
             ->assertDontSee('Cancelled after counselling by AM/Line');
         $this->actingAs($stationManager)->get(route('sdm-memos.index'))
             ->assertOk()

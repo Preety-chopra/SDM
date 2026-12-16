@@ -54,7 +54,7 @@ abstract class MemoRequest extends FormRequest
             ? $memo->station_id
             : $this->session()->get('auth.station_id', $this->user()?->station_id);
 
-        if ($stationId !== null && ! $this->user()?->hasRole(UserRole::Aft->value)) {
+        if ($stationId !== null && ! $this->user()?->hasAnyRole([UserRole::Aft->value, UserRole::CmcStaff->value])) {
             $this->merge(['station_id' => $stationId]);
         }
 
@@ -119,7 +119,7 @@ abstract class MemoRequest extends FormRequest
             'line_manager_employee_number' => [Rule::requiredIf($this->isSubmission() && $isStationManager), 'nullable', 'string', 'max:100'],
             'deficiencies' => $strict ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
             'deficiencies.*' => [Rule::in($deficiencyValues), 'distinct'],
-            'outsourced_staff_acknowledged' => [$strict ? 'accepted' : 'nullable', 'boolean'],
+            'outsourced_staff_acknowledged' => [$strict && ! $this->user()?->hasRole(UserRole::CmcStaff->value) ? 'accepted' : 'nullable', 'boolean'],
             'deficiency_remarks' => ['nullable', 'array'],
             'deficiency_remarks.*' => ['nullable', 'string', 'max:5000'],
             'overcharge_amount' => [Rule::excludeIf(! in_array(DeficiencyType::Overcharging->value, (array) $types, true)), Rule::requiredIf($requiresOverchargeAmount), 'nullable', 'numeric', 'decimal:0,2', 'between:0,9999999999.99'],
@@ -166,6 +166,10 @@ abstract class MemoRequest extends FormRequest
             $rules['cash_check'] = ['prohibited'];
         }
 
+        if ($this->user()?->hasRole(UserRole::CmcStaff->value)) {
+            $rules['line_code'] = ['required', 'string', 'max:255'];
+        }
+
         return $rules;
     }
 
@@ -190,6 +194,15 @@ abstract class MemoRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
+            if ($this->user()?->hasRole(UserRole::CmcStaff->value)
+                && ! $validator->errors()->hasAny(['station_id', 'line_code'])) {
+                $station = Station::query()->with(['metroLine', 'lineSection'])->find($this->integer('station_id'));
+                if (! $station?->metroLine?->is_active
+                    || ! in_array($this->input('line_code'), [$station->metroLine->code, $station->lineSection?->code], true)) {
+                    $validator->errors()->add('station_id', 'Select an active station on the selected line.');
+                }
+            }
+
             $types = $this->input('deficiencies', []);
             $cashSelected = in_array(DeficiencyType::CashCheck->value, $types, true);
 
@@ -321,7 +334,8 @@ abstract class MemoRequest extends FormRequest
 
     private function requiresContractWorkflow(): bool
     {
-        return $this->isSubmission() && (config('sdm.require_contract_workflow') || $this->user()?->hasRole(UserRole::Aft->value));
+        return $this->isSubmission() && (config('sdm.require_contract_workflow')
+            || $this->user()?->hasAnyRole([UserRole::Aft->value, UserRole::CmcStaff->value]));
     }
 
     private function isStationControllerUser(): bool
@@ -332,6 +346,7 @@ abstract class MemoRequest extends FormRequest
             && ! $user->hasRole(UserRole::StationManager->value)
             && ! $user->hasRole(UserRole::Administrator->value)
             && ! $user->hasRole(UserRole::Aft->value)
+            && ! $user->hasRole(UserRole::CmcStaff->value)
             && $user->can(UserPermission::SubmitOwnDraftMemos->value);
     }
 }

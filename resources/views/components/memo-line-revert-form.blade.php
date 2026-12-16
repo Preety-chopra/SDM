@@ -3,6 +3,7 @@
     'action' => 'return',
     'label' => 'Revert to SM',
     'description' => 'Return this SDM to the Station Manager who sent it for correction.',
+    'hasCmcAttachments' => false,
 ])
 
 @php
@@ -29,6 +30,9 @@
                 <x-remarks-input id="{{ $modalName }}-remarks" name="remarks" rows="3" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100" :value="old('action') === $action ? old('remarks') : ''" />
                 <x-input-error :messages="old('action') === $action ? $errors->get('remarks') : []" class="mt-2" />
             </div>
+            @if($action === 'return_to_line' && $hasCmcAttachments)
+                <x-cmc-revert-attachments :id="$modalName.'-attachments'" />
+            @endif
             <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                 <button type="button" x-on:click="$dispatch('close-modal', '{{ $modalName }}')" class="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700 dark:focus:ring-offset-gray-800">Close</button>
                 <button type="submit" class="rounded-lg bg-amber-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-800 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">{{ $label }}</button>
