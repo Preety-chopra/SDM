@@ -31,7 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['aadhaar_number', 'staff_identifier', 'employee_aadhaar', 'captcha']);
+        $exceptions->dontFlash(['aadhaar_number', 'staff_identifier', 'employee_aadhaar', 'filters.aadhaar', 'captcha']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*')
                 || ($request->routeIs('sdm-memos.staff-lookup', 'sdm-memos.staff-lookup-for-edit') && $request->expectsJson())
@@ -39,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 || ($request->routeIs('employee-history.employee-numbers') && $request->expectsJson())
                 || ($request->routeIs('aft-cash-check-reports.operator-suggestions') && $request->expectsJson())
                 || ($request->routeIs('tables.output') && $request->expectsJson())
+                || ($request->routeIs('penalty-letters.*') && $request->expectsJson())
                 || ($request->routeIs('feedback.store') && $request->expectsJson()),
         );
 

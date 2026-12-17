@@ -96,6 +96,10 @@ interface ServiceDeficiencyMemoRepositoryInterface
 
     public function findForUpdate(int $id): ServiceDeficiencyMemo;
 
+    public function latestCmcAssessmentForUpdate(ServiceDeficiencyMemo $memo): ?MemoAssessment;
+
+    public function updateAssessmentStaffAction(MemoAssessment $assessment, string $staffAction): MemoAssessment;
+
     public function appendDeficiency(ServiceDeficiencyMemo $memo, array $details): void;
 
     public function attachDeficiencyEvidence(ServiceDeficiencyMemo $memo, array $attributes): void;

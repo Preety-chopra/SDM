@@ -497,6 +497,11 @@ final class MemoWorkflowService
             ]);
         }
 
+        if ($assessment === null && ($isCmcVerification || $isAmCmcToDgm || $isDgm)
+            && in_array($action, ['forward', 'approve'], true) && filled($data['staff_action'] ?? null)) {
+            $assessment = $this->assessments->updateStaffAction($memo, $actor, $step, $data['staff_action']);
+        }
+
         if ($action === 'approve') {
             $approved = $memo->assessments()->where('source_stage', WorkflowStepType::CmcAssessment->value)->reorder('version', 'desc')->firstOrFail();
             if ($approved->cap_warning && ! ($data['cap_acknowledged'] ?? false)) {

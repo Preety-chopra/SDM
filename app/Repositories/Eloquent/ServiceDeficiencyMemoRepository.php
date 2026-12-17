@@ -787,6 +787,22 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         return ServiceDeficiencyMemo::query()->whereKey($id)->lockForUpdate()->firstOrFail();
     }
 
+    public function latestCmcAssessmentForUpdate(ServiceDeficiencyMemo $memo): ?MemoAssessment
+    {
+        return $memo->assessments()
+            ->where('source_stage', WorkflowStepType::CmcAssessment->value)
+            ->reorder('version', 'desc')
+            ->lockForUpdate()
+            ->first();
+    }
+
+    public function updateAssessmentStaffAction(MemoAssessment $assessment, string $staffAction): MemoAssessment
+    {
+        $assessment->update(['staff_action' => $staffAction]);
+
+        return $assessment;
+    }
+
     public function staffHasApprovedRecall(ServiceDeficiencyMemo $memo): bool
     {
         return ServiceDeficiencyMemo::query()

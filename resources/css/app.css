@@ -129,7 +129,26 @@
     }
 }
 
+@page penalty-register {
+    size: A4 landscape;
+    margin: 9mm;
+}
+
 @media print {
+    .table-output-print.penalty-letter-print {
+        page: penalty-register;
+        padding: 0;
+    }
+
+    .table-output-print.penalty-letter-print table {
+        table-layout: auto;
+        font-size: 8pt;
+    }
+
+    .penalty-letter-print :is(th, td) {
+        padding: 4px;
+    }
+
     body.table-output-print {
         color-scheme: light;
         color: #000;

@@ -831,6 +831,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertOk();
         $reviewResponse = $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
+            ->assertDontSeeText('Approved Penalty Amount')
             ->assertSee('AM/Manager (Line) Review 1')
             ->assertSee('CMC Review 1')
             ->assertDontSee('Proposal v1')
@@ -867,7 +868,11 @@ class ContractPenaltyWorkflowTest extends TestCase
         ])->assertForbidden();
         $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee('Contract assessment')
+            ->assertSeeTextInOrder([
+                'Contract assessment', 'Approved by DGM/CMC',
+                'Approved Penalty Amount', '₹175', 'Approved Negative Points', '2', 'Action', 'Warning',
+                'AM/Manager (Line) Review 1',
+            ])
             ->assertSee('Penalty letter, objection, and deduction');
 
         $this->actingAs($cmcStaff)->post(route('sdm-memos.penalty-letter.store', $memo), [
@@ -906,7 +911,7 @@ class ContractPenaltyWorkflowTest extends TestCase
         ])->assertRedirectToRoute('sdm-memos.index', ['category' => 'pending'])->assertSessionHasNoErrors();
         $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee('CMC Review 2')
+            ->assertSeeTextInOrder(['Approved Penalty Amount', '₹175', 'Approved Negative Points', '2', 'CMC Review 2'])
             ->assertSee('Revised after considering the objection.')
             ->assertSee('Contractor disputed the first assessment.')
             ->assertDontSee('Proposal v3')
@@ -934,6 +939,7 @@ class ContractPenaltyWorkflowTest extends TestCase
 
         $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
+            ->assertSeeTextInOrder(['Approved Penalty Amount', '₹165', 'Approved Negative Points', '1', 'AM/Manager (Line) Review 1'])
             ->assertSee('Approved amount')
             ->assertSee('₹165')
             ->assertSee('type="hidden" name="amount" value="165.00"', false);
@@ -1015,6 +1021,7 @@ class ContractPenaltyWorkflowTest extends TestCase
 
         $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
+            ->assertSeeTextInOrder(['Approved Penalty Amount', '₹166', 'Approved Negative Points', '—', 'Action', '—', 'CMC Review 1'])
             ->assertSee('Approved amount')
             ->assertSee('₹166')
             ->assertDontSee('₹165.50')

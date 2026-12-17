@@ -174,10 +174,6 @@ final class EmployeeHistoryService
         $points = $pending
             ? ($memo->latestAssessment?->negative_points ?? $this->assessments->negativePointsPrefill($memo))
             : $award?->negative_points;
-        $cash = $memo->cashCheck;
-        $description = $memo->deficiencyLabels()->values()->concat($memo->deficiencies->pluck('remarks'))
-            ->push($cash?->amount !== null ? "Rs. {$cash->amount} {$cash->amount_type}" : null, $cash?->remarks, $memo->station_record_brief_remarks, $memo->sm_remarks)
-            ->filter(fn ($value) => filled($value))->unique()->implode("\n");
 
         return [
             'memo_id' => $memo->id,
@@ -188,7 +184,7 @@ final class EmployeeHistoryService
             'line' => LineCode::display($memo->line_code) ?: $memo->line_name,
             'station' => $memo->station?->code ?: $memo->station_name,
             'name' => $memo->staff_name,
-            'discrepancies' => $description ?: null,
+            'discrepancies' => $memo->discrepancyDescription() ?: null,
             'action' => $cancelled ? $memo->status->label() : ($pending ? 'Under Process/scrutiny' : (filled($award?->staff_action) ? Str::headline($award->staff_action) : null)),
             'penalty' => $award?->proposed_total === null ? null : (int) WholeRupees::format($award->proposed_total, false),
             'points' => $points === null ? null : (int) $points,

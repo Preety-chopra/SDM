@@ -127,6 +127,15 @@
             @endcan
         @endif
 
+        @can('viewPenaltyLetterRegister', \App\Models\ServiceDeficiencyMemo::class)
+            <a href="{{ route('penalty-letters.index') }}" title="Generate Penalty Letter"
+                @if(request()->routeIs('penalty-letters.*')) aria-current="page" @endif
+                class="{{ $baseClasses }} {{ request()->routeIs('penalty-letters.*') ? $activeClasses : $idleClasses }}">
+                <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 21V3h10l4 4v14H5ZM14 3v5h5M9 12h6M9 16h3"/></svg>
+                <span x-show="! collapsed || mobileOpen">Generate Penalty Letter</span>
+            </a>
+        @endcan
+
         @can(\App\Enums\UserPermission::ManageRecallLetters->value)
             <a href="{{ route('recall-letters.index') }}" title="Recall letters" class="{{ $baseClasses }} {{ request()->routeIs('recall-letters.*') ? $activeClasses : $idleClasses }}">
                 <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 6h18v13H3z M3 6l9 7 9-7"/></svg>

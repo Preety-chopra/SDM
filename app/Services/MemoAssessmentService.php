@@ -10,6 +10,7 @@ use App\Enums\StaffAction;
 use App\Enums\WorkflowStepType;
 use App\Models\ContractPenaltyClause;
 use App\Models\MemoAssessment;
+use App\Models\MemoWorkflowStep;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
 use App\Support\CashMismatchPenalty;
@@ -27,7 +28,48 @@ final class MemoAssessmentService
     public function __construct(
         private EmployeeHistoryRepositoryInterface $history,
         private ServiceDeficiencyMemoRepositoryInterface $memos,
+        private AuditService $audit,
     ) {}
+
+    public function updateStaffAction(ServiceDeficiencyMemo $memo, User $actor, MemoWorkflowStep $step, string $staffAction): MemoAssessment
+    {
+        $assessment = $this->memos->latestCmcAssessmentForUpdate($memo);
+        if ($assessment === null || $assessment->status !== 'proposed') {
+            throw ValidationException::withMessages(['staff_action' => 'No proposed CMC assessment is available to update.']);
+        }
+
+        $staffAction = $this->resolveStaffAction($memo, $staffAction, $assessment->staff_action);
+        if ($staffAction === $assessment->staff_action) {
+            return $assessment;
+        }
+
+        $before = ['staff_action' => $assessment->staff_action];
+        $assessment = $this->memos->updateAssessmentStaffAction($assessment, $staffAction);
+        $this->audit->record($memo, $actor, 'memo.assessment.staff_action.updated', $before, [
+            'assessment_id' => $assessment->id,
+            'version' => $assessment->version,
+            'round' => $assessment->round,
+            'staff_action' => $assessment->staff_action,
+            'stage' => $step->stage->value,
+            'step_id' => $step->id,
+        ]);
+
+        return $assessment;
+    }
+
+    private function resolveStaffAction(ServiceDeficiencyMemo $memo, string $staffAction, ?string $currentAction = null): string
+    {
+        if ($staffAction !== 'final_warning') {
+            return $staffAction;
+        }
+        if (in_array($currentAction, StaffAction::FINAL_WARNINGS, true)) {
+            return $currentAction;
+        }
+
+        $level = min(3, $this->history->priorTotalsForMemo($memo->id)['final_warning_level'] + 1);
+
+        return 'final_warning_'.$level;
+    }
 
     public function additionalDeficiencyOptions(ServiceDeficiencyMemo $memo): array
     {
@@ -282,9 +324,8 @@ final class MemoAssessmentService
         $cappedTotal = $prepared->where('cap_applicable', true)->sum('proposed_amount');
         $capPercentage = $monthlyBill && $monthlyBill > 0 ? round(($cappedTotal / $monthlyBill) * 100, 3) : null;
         $staffAction = $data['staff_action'] ?? null;
-        if ($stage === WorkflowStepType::CmcAssessment && $staffAction === 'final_warning') {
-            $level = min(3, $this->history->priorTotalsForMemo($memo->id)['final_warning_level'] + 1);
-            $staffAction = 'final_warning_'.$level;
+        if ($stage === WorkflowStepType::CmcAssessment && $staffAction !== null) {
+            $staffAction = $this->resolveStaffAction($memo, $staffAction);
         }
 
         $assessment = $memo->assessments()->create([

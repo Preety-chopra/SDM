@@ -196,6 +196,15 @@ class ServiceDeficiencyMemo extends Model
         ]);
     }
 
+    public function discrepancyDescription(): string
+    {
+        $cash = $this->cashCheck;
+
+        return $this->deficiencyLabels()->values()->concat($this->deficiencies->pluck('remarks'))
+            ->push($cash?->amount !== null ? "Rs. {$cash->amount} {$cash->amount_type}" : null, $cash?->remarks, $this->station_record_brief_remarks, $this->sm_remarks)
+            ->filter(fn ($value) => filled($value))->unique()->implode("\n");
+    }
+
     public function publicComplaint(): HasOne
     {
         return $this->hasOne(MemoPublicComplaint::class, 'memo_id');

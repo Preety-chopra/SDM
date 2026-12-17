@@ -28,6 +28,14 @@ class ServiceDeficiencyMemoPolicy
         return null;
     }
 
+    public function viewPenaltyLetterRegister(User $user): bool
+    {
+        return $user->is_enabled
+            && $this->viewAny($user)
+            && $user->hasRole(UserRole::CmcStaff)
+            && $user->can(UserPermission::ManagePenaltyLetters->value);
+    }
+
     public function viewEmployeeHistory(User $user): bool
     {
         return $user->is_enabled && $user->hasAnyRole([

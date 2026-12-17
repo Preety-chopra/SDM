@@ -128,6 +128,7 @@ class LineManagerStatusVisibilityTest extends TestCase
             ->assertViewHas('visibleAssessments', fn ($assessments): bool => $assessments->modelKeys() === [$lineAssessment->id])
             ->assertSeeText('AM/Manager (Line) Review 1')
             ->assertDontSeeText('CMC Review 1')
+            ->assertDontSeeText('Approved Penalty Amount')
             ->assertDontSeeText('Penalty letter, objection, and deduction')
             ->assertDontSeeText('PRIVATE-DEDUCTION')
             ->assertDontSeeText('Case closed.');

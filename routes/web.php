@@ -22,6 +22,7 @@ use App\Http\Controllers\MemoWorkflowController;
 use App\Http\Controllers\MergeLinesController;
 use App\Http\Controllers\OutsourcedStaffController;
 use App\Http\Controllers\OutsourcedStaffImportController;
+use App\Http\Controllers\PenaltyLetterRegisterController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RecallLetterController;
 use App\Http\Controllers\RoleController;
@@ -58,6 +59,12 @@ Route::middleware(['auth', 'enabled', 'verified'])->prefix('dashboard/sdm-summar
 
 Route::middleware(['auth', 'enabled'])->group(function () {
     Route::post('/tables/output', TableOutputController::class)->middleware('throttle:30,1')->name('tables.output');
+    Route::prefix('penalty-letters')->name('penalty-letters.')->controller(PenaltyLetterRegisterController::class)
+        ->group(function () {
+            Route::match(['get', 'post'], '/', 'index')->name('index');
+            Route::post('/download', 'download')->middleware('throttle:30,1')->name('download');
+            Route::post('/print', 'print')->middleware('throttle:30,1')->name('print');
+        });
     Route::prefix('recall-letters')->name('recall-letters.')->controller(RecallLetterController::class)
         ->middleware(['can:'.UserPermission::ManageRecallLetters->value, 'cache.headers:private;no_store'])
         ->group(function () {

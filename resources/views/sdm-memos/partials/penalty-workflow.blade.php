@@ -31,10 +31,6 @@
             && $assessment->negative_points !== null,
     );
     $negativePointsPrefill = $latestAssessment?->negative_points ?? $previousCmcAssessment?->negative_points ?? $cmcNegativePointsPrefill;
-    $staffActionPrefill = old('staff_action', $proposedStaffAction?->value);
-    if (in_array($staffActionPrefill, \App\Enums\StaffAction::FINAL_WARNINGS, true)) {
-        $staffActionPrefill = 'final_warning';
-    }
     $inputClass = 'mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100';
     $remarksLabel = match ($currentStep?->stage) {
         \App\Enums\WorkflowStepType::DgmApproval => 'Remarks (mandatory when returning or cancelling)',
@@ -74,6 +70,32 @@
         <div><h3 class="font-semibold text-gray-900 dark:text-white">Contract assessment</h3><p class="mt-1 text-sm text-gray-500">{{ $memo->serviceContract?->contract_number }} · {{ $memo->service_type->label() }}</p></div>
         @if($currentStep)<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Current: {{ $isLineManagerViewer ? $memoStatusLabel : $memo->currentWorkflowStageLabel(auth()->user()) }}</span>@endif
     </div>
+
+    @if($approvedAssessment && ! $isLineManagerViewer)
+        <div class="mt-5 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
+            <h4 class="flex items-center gap-2 font-semibold">
+                <svg aria-hidden="true" class="h-5 w-5 text-emerald-700 dark:text-emerald-400" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.78-9.72a.75.75 0 0 0-1.06-1.06L9 10.94 7.28 9.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.06 0l4.25-4.25Z" clip-rule="evenodd" />
+                </svg>
+                Approved by DGM/CMC
+            </h4>
+            <dl class="grid gap-3 border-t border-emerald-200 pt-3 text-sm dark:border-emerald-800 md:grid-cols-3">
+                <div>
+                    <dt>Approved Penalty Amount</dt>
+                    <dd class="text-lg font-bold tabular-nums">₹{{ \App\Support\WholeRupees::format($approvedTotal) }}</dd>
+                </div>
+                <div>
+                    <dt>Approved Negative Points</dt>
+                    <dd class="text-lg font-bold tabular-nums">{{ $approvedAssessment->negative_points ?? '—' }}</dd>
+                </div>
+                <div>
+                    <dt>Action</dt>
+                    <dd class="text-lg font-bold">{{ filled($approvedAssessment->staff_action) ? str($approvedAssessment->staff_action)->headline() : '—' }}</dd>
+                </div>
+            </dl>
+        </div>
+    @endif
+
     @if($visibleAssessments->isNotEmpty())
         @php
             $reviewNumbers = [];
@@ -391,16 +413,7 @@
                         <x-input-error :messages="$errors->get('proposed_total')" class="mt-2"/>
                     </div>
                     <div><x-input-label value="Negative points" required/><input name="negative_points" type="number" min="0" value="{{ old('negative_points', $negativePointsPrefill) }}" x-model="negativePoints" class="{{ $inputClass }}" required></div>
-                    <div>
-                        <x-input-label for="staff_action" value="Proposed action on staff" required/>
-                        <select id="staff_action" name="staff_action" class="{{ $inputClass }}" required aria-describedby="staff-action-help">
-                            @foreach(['warning' => 'Warning', 'final_warning' => 'Final Warning', 'recall' => 'Recall'] as $value => $label)
-                                <option value="{{ $value }}" @selected($staffActionPrefill === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        <p id="staff-action-help" class="mt-1 text-xs text-emerald-800 dark:text-emerald-200">Suggested action: {{ $proposedStaffAction->label() }} based on previously approved points and final warnings. You may change this before forwarding.</p>
-                        <x-input-error :messages="$errors->get('staff_action')" class="mt-2"/>
-                    </div>
+                    <x-memo-staff-action-select :value="$proposedStaffAction->value" :suggested-action="$proposedStaffAction->label()" />
                 </div>
                 <div>
                     <x-input-label for="assessment_pdf" value="Assessment PDF (optional)"/>
@@ -408,6 +421,8 @@
                     <p class="mt-1 text-xs text-emerald-800 dark:text-emerald-200">PDF only, up to 10 MB.</p>
                     <x-input-error :messages="$errors->get('assessment_pdf')" class="mt-2"/>
                 </div>
+            @elseif($latestAssessment?->status === 'proposed' && ($cmcVerificationStage || $amCmcToDgmStage || $dgmStage))
+                <x-memo-staff-action-select :value="$latestAssessment->staff_action" />
             @endif
             @unless($assignmentStage)
                 <div>
@@ -594,7 +609,7 @@
 
 @if($approvedAssessment && ! $isLineManagerViewer)
     @php($objectionsByLetter = $memo->objections->keyBy('memo_penalty_letter_id'))
-    <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+    <section id="penalty-letter" class="scroll-mt-20 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <h3 class="font-semibold">Penalty letter, objection, and deduction</h3>
         @if($memo->penaltyLetters->isNotEmpty())
             <div class="mt-4 flex flex-col gap-2">
