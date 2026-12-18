@@ -30,6 +30,7 @@ class CmcStaffMemoCategoryTest extends TestCase
     #[TestWith(['pending_action', 'Pending SDMs'])]
     #[TestWith(['urgent_pending_action', 'Pending SDMs'])]
     #[TestWith(['processed', 'Processed SDMs'])]
+    #[TestWith(['reverted', 'Reverted SDMs'])]
     public function test_cmc_staff_have_matching_category_tabs_and_sidebar_submenus(?string $category, string $activeLabel): void
     {
         $staff = $this->staff();
@@ -43,7 +44,7 @@ class CmcStaffMemoCategoryTest extends TestCase
 
         foreach (['//nav[@aria-label="SDM categories"]', '//ul[@aria-label="SDM submenus"]'] as $navigation) {
             $links = $xpath->query($navigation.'//a');
-            $this->assertSame(['All SDMs', 'Pending SDMs', 'Processed SDMs'], array_map(
+            $this->assertSame(['All SDMs', 'Pending SDMs', 'Processed SDMs', 'Reverted SDMs'], array_map(
                 fn ($link): string => trim($link->textContent), iterator_to_array($links),
             ));
             $this->assertSame($activeLabel, trim($xpath->query($navigation.'//a[@aria-current="page"]')->item(0)?->textContent ?? ''));

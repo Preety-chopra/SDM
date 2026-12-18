@@ -70,7 +70,8 @@ class ServiceDeficiencyMemoController extends Controller
 
         if ($request->user()->isStationController() && ! in_array($category, ['pending_action', 'urgent_pending_action'], true)) {
             return view('sdm-memos.station-controller.index', [
-                'memos' => $this->memos->paginateSubmittedBy($request->user(), $filters),
+                'memos' => $this->memos->paginateSubmittedBy($request->user(), $filters, $category),
+                'category' => $category,
                 'filters' => $filters,
                 'deficiencyOptions' => $deficiencyOptions,
                 'sdmTypes' => SdmType::cases(),
@@ -112,12 +113,12 @@ class ServiceDeficiencyMemoController extends Controller
                 ->all(),
             default => MemoStatus::cases(),
         };
-        $memoCategoryTabs = [['category' => null, 'label' => $isCmcStaff ? 'All SDMs' : 'All Memos']];
+        $memoCategoryTabs = [['category' => null, 'label' => 'All SDMs']];
 
         if (! $isAmCmc && ! $isCmcTeamLead) {
             $memoCategoryTabs[] = [
                 'category' => in_array($category, ['pending_action', 'urgent_pending_action'], true) ? 'pending_action' : 'pending',
-                'label' => $isCmcStaff ? 'Pending SDMs' : 'Pending Memos',
+                'label' => 'Pending SDMs',
             ];
         }
 
@@ -126,7 +127,7 @@ class ServiceDeficiencyMemoController extends Controller
         }
 
         if (! $isDownstreamWorkflowUser) {
-            $memoCategoryTabs[] = ['category' => 'transferred', 'label' => 'Transferred Memos'];
+            $memoCategoryTabs[] = ['category' => 'transferred', 'label' => 'Transferred SDMs'];
         }
 
         if ($isCmcTeamLead) {
@@ -144,6 +145,12 @@ class ServiceDeficiencyMemoController extends Controller
             $memoCategoryTabs[] = ['category' => $approvalCategory->value, 'label' => $approvalCategory->label()];
         }
 
+        if (! $request->user()->can(UserPermission::ActOnRoutedMemos->value)) {
+            $memoCategoryTabs = [$memoCategoryTabs[0]];
+        }
+
+        $memoCategoryTabs[] = ['category' => 'reverted', 'label' => 'Reverted SDMs'];
+
         $cmcStaffAssignmentTab = $category === CmcTeamLeadMemoCategory::PendingStaffAssignment->value;
         $showSdmTypeTabs = $cmcStaffAssignmentTab || $category === CmcTeamLeadMemoCategory::AssignedToStaff->value;
         $verificationTab = $request->verificationTab();
@@ -154,18 +161,10 @@ class ServiceDeficiencyMemoController extends Controller
                 $memo->id => $this->timeline->hasCmcAttachments($memo),
             ])
             : collect();
-        $lineManagerHandoverRecipients = $isLineManager && $category === 'transferred'
-            ? $memos->getCollection()->mapWithKeys(function (ServiceDeficiencyMemo $memo): array {
-                $handover = $memo->handovers->last();
-                $assignment = $memo->workflow_version >= 2 ? $memo->currentWorkflowStep : $memo->lineManagerApproval;
-
-                return [$memo->id => [
-                    'name' => $handover?->after_values['line_manager_name'] ?? $assignment?->assigned_name,
-                    'employee_number' => $handover?->after_values['line_manager_employee_number'] ?? $assignment?->assigned_employee_number,
-                ]];
-            })
+        $sentTransfers = $category === 'transferred'
+            ? $this->memos->transferredMemoDetails($memos->getCollection(), $request->user())
             : collect();
-        $lineManagerHandoverActions = $request->user()->can('bulkHandoverLineManager', ServiceDeficiencyMemo::class)
+        $lineManagerHandoverActions = $category !== 'transferred' && $request->user()->can('bulkHandoverLineManager', ServiceDeficiencyMemo::class)
             ? $memos->getCollection()->mapWithKeys(fn (ServiceDeficiencyMemo $memo): array => [
                 (string) $memo->id => $request->user()->can('handoverLineManager', $memo) ? ['handover'] : [],
             ])
@@ -221,7 +220,7 @@ class ServiceDeficiencyMemoController extends Controller
             'filters' => $filters,
             'stationManagerStatusView' => $isStationManager,
             'lineManagerStatusView' => $isLineManager,
-            'lineManagerHandoverRecipients' => $lineManagerHandoverRecipients,
+            'sentTransfers' => $sentTransfers,
             'cmcTeamLeadTable' => $isCmcTeamLead,
             'cmcSdmTable' => $request->user()->hasAnyRole(UserRole::cmcRoles()),
             'assessmentFilterOptions' => $request->user()->hasAnyRole(UserRole::cmcRoles())
@@ -348,19 +347,23 @@ class ServiceDeficiencyMemoController extends Controller
             : collect();
         $deficiencyLabels = $sdmMemo->deficiencyLabels();
 
-        $stationManagerConfirmationPreview = [
+        $memoConfirmationPreview = [
             ['label' => 'Line', 'value' => collect([LineCode::display($sdmMemo->line_code), $sdmMemo->line_name])->filter()->join(' · ') ?: '—'],
             ['label' => 'Station', 'value' => $sdmMemo->station_name ?: '—'],
+            ['label' => 'Incident date', 'value' => $sdmMemo->incident_date?->format('d-m-Y') ?? '—'],
             ['label' => 'SDM type', 'value' => $sdmMemo->service_type->label()],
+            ['label' => 'Deficiencies', 'value' => $deficiencyLabels->join(', ') ?: '—'],
             ['label' => 'Staff name', 'value' => $sdmMemo->staff_name ?: '—', 'highlight' => true],
             ['label' => 'Staff employee number', 'value' => $sdmMemo->employee_number ?: '—', 'highlight' => true],
-            ['label' => 'Selected Deficiency', 'value' => $deficiencyLabels->join(', ') ?: '—'],
-            ['label' => 'Incident date and time', 'value' => collect([
-                $sdmMemo->incident_date?->format('d-m-Y'),
-                filled($sdmMemo->incident_time) ? substr($sdmMemo->incident_time, 0, 5) : null,
-            ])->filter()->join(' ') ?: '—'],
-            ['label' => 'Submitted on', 'value' => $sdmMemo->submitted_at?->format('d-m-Y H:i') ?? '—'],
         ];
+        $nextStep = $sdmMemo->workflow_version >= 2
+            ? $sdmMemo->workflowSteps->where('decision', 'pending')
+                ->where('sequence', '>', $sdmMemo->currentWorkflowStep?->sequence)->sortBy('sequence')->first()
+            : $sdmMemo->approvals->firstWhere('role', $sdmMemo->current_stage?->next());
+        $forwardingRecipient = collect([
+            $nextStep?->assignee?->name ?? $nextStep?->assigned_name,
+            $nextStep?->assignee?->employee_number ?? $nextStep?->assigned_employee_number,
+        ])->filter()->join(' · ');
 
         return view('sdm-memos.show', [
             'memo' => $sdmMemo,
@@ -386,13 +389,9 @@ class ServiceDeficiencyMemoController extends Controller
             'timelineApprovals' => $timelineApprovals,
             'legacyTimelineHistory' => $legacyTimelineHistory,
             'legacyTimelineEntries' => $this->timeline->withHandovers($sdmMemo, $legacyTimelineHistory),
-            'workflowRemarks' => $this->timeline->remarks(
-                $sdmMemo->workflow_version >= 2 ? $timelineSteps : $timelineApprovals,
-                $sdmMemo->workflow_version < 2
-                    ? $this->timeline->visibleLegacyRemarks($sdmMemo, $request->user(), $timelineApprovals)
-                    : [],
-            ),
-            'stationManagerConfirmationPreview' => $stationManagerConfirmationPreview,
+            'workflowRemarks' => $this->timeline->workflowRemarks($sdmMemo, $request->user()),
+            'memoConfirmationPreview' => $memoConfirmationPreview,
+            'forwardingRecipient' => $forwardingRecipient,
             'staffAssessmentTotals' => $employeeHistory->staffAssessmentTotals($sdmMemo, $request->user()),
             'assessmentDeficiencyOptions' => $this->assessments->additionalDeficiencyOptions($sdmMemo),
             'assessmentClauseLabels' => $this->assessments->recordedClauseLabels($sdmMemo),
@@ -581,6 +580,7 @@ class ServiceDeficiencyMemoController extends Controller
             'sdmTypes' => SdmType::cases(),
             'deficiencyOptionsByType' => DeficiencyCatalog::grouped($memo?->hasLegacyTomDeficiency() ?? false),
             'forwardingRole' => $forwardingRole,
+            'automaticSubmissionRecipient' => $this->memos->automaticSubmissionRecipient($request->user()),
             'forwardingCandidates' => $forwardingRole
                 ? $this->users->enabledForRole($forwardingRole)->filter(fn (User $user): bool => filled($user->employee_number))->values()
                 : collect(),

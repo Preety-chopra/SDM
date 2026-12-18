@@ -80,7 +80,7 @@ class DashboardQuickActionsTest extends TestCase
             ->assertOk()
             ->assertDontSee('Create SDM memo')
             ->assertDontSee('href="'.route('sdm-memos.create').'"', false)
-            ->assertSee('View all memos')
+            ->assertSee('View all SDMs')
             ->assertSee('href="'.route('sdm-memos.index').'"', false);
     }
 

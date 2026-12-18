@@ -114,8 +114,12 @@ final class LineManagerDashboardRepository implements LineManagerDashboardReposi
         return $this->filteredQuery($manager, $from, $to, $serviceType, $status)
             ->where('line_code', $lineCode)
             ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
-            ->select(['id', 'service_type', 'station_name', 'line_code', 'status', 'workflow_version', 'current_stage', 'submitted_at'])
-            ->with(['cancellationWorkflowStep', 'cancellationApproval'])
+            ->select(['id', 'service_type', 'station_name', 'line_code', 'status', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'submitted_at'])
+            ->with([
+                'cancellationWorkflowStep', 'cancellationApproval',
+                'currentWorkflowStep:id,stage,decision',
+                'latestRevertedWorkflowStep', 'latestWorkflowHandoffStep', 'latestLineReturnAudit',
+            ])
             ->latest('submitted_at')
             ->latest('id')
             ->limit($limit)

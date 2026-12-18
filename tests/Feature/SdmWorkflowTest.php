@@ -199,11 +199,10 @@ class SdmWorkflowTest extends TestCase
             ->assertSee('&quot;label&quot;:&quot;SDM type&quot;', false)
             ->assertSee(json_encode(['label' => 'Staff name', 'value' => 'Test Staff', 'highlight' => true]))
             ->assertSee(json_encode(['label' => 'Staff employee number', 'value' => 'EMP-10', 'highlight' => true]))
-            ->assertSee('&quot;label&quot;:&quot;Selected Deficiency&quot;', false)
-            ->assertSee('&quot;label&quot;:&quot;Incident date and time&quot;', false)
-            ->assertSee('&quot;label&quot;:&quot;Submitted on&quot;', false)
+            ->assertSee('&quot;label&quot;:&quot;Deficiencies&quot;', false)
+            ->assertSee('&quot;label&quot;:&quot;Incident date&quot;', false)
+            ->assertSee('&quot;label&quot;:&quot;Forward to&quot;', false)
             ->assertSee('data-confirmation-show-action="false"', false)
-            ->assertSee('data-confirmation-fields="[]"', false)
             ->assertDontSee('value="cancel"', false)
             ->assertDontSee('Cancel SDM');
         $this->actingAs($stationManager)->get(route('sdm-memos.index'))->assertOk()->assertSee($memo->serial_number);
@@ -666,7 +665,7 @@ class SdmWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_memo_tabs_separate_pending_assignments_from_sdms_transferred_to_the_station_manager(): void
+    public function test_pending_memos_include_sdms_transferred_to_the_station_manager(): void
     {
         [$stationUser, $sourceStationManager, $lineManager] = $this->workflowUsers();
         $recipientStationManager = $this->user(UserRole::StationManager, [
@@ -694,21 +693,21 @@ class SdmWorkflowTest extends TestCase
 
         $this->actingAs($recipientStationManager)->get(route('sdm-memos.index'))
             ->assertOk()
-            ->assertSee('All Memos')
-            ->assertSee('Pending Memos')
-            ->assertSee('Transferred Memos')
+            ->assertSee('All SDMs')
+            ->assertSee('Pending SDMs')
+            ->assertSee('Transferred SDMs')
             ->assertSee(route('sdm-memos.index', ['category' => 'pending']), false)
             ->assertSee(route('sdm-memos.index', ['category' => 'transferred']), false);
 
         $this->actingAs($recipientStationManager)->get(route('sdm-memos.index', ['category' => 'pending']))
             ->assertOk()
-            ->assertViewHas('memos', fn ($memos): bool => collect($memos->items())->pluck('id')->all() === [$pendingMemo->id])
+            ->assertViewHas('memos', fn ($memos): bool => collect($memos->items())->pluck('id')->sort()->values()->all() === [$transferredMemo->id, $pendingMemo->id])
             ->assertDontSee('CFS-PENDING-INBOX')
             ->assertDontSee('CFS-TRANSFERRED-INBOX');
 
         $this->actingAs($recipientStationManager)->get(route('sdm-memos.index', ['category' => 'transferred']))
             ->assertOk()
-            ->assertViewHas('memos', fn ($memos): bool => collect($memos->items())->pluck('id')->all() === [$transferredMemo->id])
+            ->assertViewHas('memos', fn ($memos): bool => $memos->isEmpty())
             ->assertDontSee('CFS-TRANSFERRED-INBOX')
             ->assertDontSee('CFS-PENDING-INBOX');
     }
@@ -818,7 +817,7 @@ class SdmWorkflowTest extends TestCase
             'auditable_id' => $memo->id,
         ]);
 
-        $this->actingAs($replacementLineManager)->get(route('sdm-memos.index', ['category' => 'transferred']))
+        $this->actingAs($replacementLineManager)->get(route('sdm-memos.index', ['category' => 'pending']))
             ->assertOk()
             ->assertViewHas('memos', fn ($memos): bool => $memos->contains('id', $memo->id));
     }
@@ -1261,6 +1260,42 @@ class SdmWorkflowTest extends TestCase
             ->assertSessionHasErrors('user');
 
         $this->assertTrue($stationManager->fresh()->is_enabled);
+    }
+
+    #[TestWith(['manager_assistant_manager_line'])]
+    #[TestWith(['manager_operations'])]
+    public function test_legacy_forwarding_confirmation_includes_details_and_the_next_assigned_user(string $stage): void
+    {
+        [$stationUser, , $lineManager, $operationsManager, $dgm] = $this->workflowUsers();
+        $this->actingAs($stationUser)->post(route('sdm-memos.store-and-submit'), $this->validMemoData())
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $memo = ServiceDeficiencyMemo::query()->sole();
+        $memo->update(['current_stage' => $stage]);
+        $memo->assessments()->create([
+            'round' => 1, 'version' => 1, 'source_stage' => WorkflowStepType::LineReview->value,
+            'proposed_by' => $lineManager->id, 'proposed_total' => 2500, 'status' => 'proposed',
+        ]);
+        $actor = $stage === WorkflowStage::LineManager->value ? $lineManager : $operationsManager;
+        $recipient = $stage === WorkflowStage::LineManager->value ? $operationsManager : $dgm;
+        $memo->approvals()->where('role', $stage)->update(['assigned_to' => $actor->id]);
+
+        $response = $this->actingAs($actor)->get(route('sdm-memos.show', $memo))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $form = (new \DOMXPath($document))->query('//form[@data-confirmation-preview]')->item(0);
+        $preview = json_decode($form->getAttribute('data-confirmation-preview'), true);
+        $fields = json_decode($form->getAttribute('data-confirmation-fields'), true);
+
+        $this->assertContains(['label' => 'Line', 'value' => 'RED · Red Line'], $preview);
+        $this->assertContains(['label' => 'Station', 'value' => 'Red Station'], $preview);
+        $this->assertContains(['label' => 'Incident date', 'value' => '18-08-2026'], $preview);
+        $this->assertContains(['label' => 'Deficiencies', 'value' => 'Other Discrepancy'], $preview);
+        $this->assertContains(['label' => 'Staff name', 'value' => 'Test Staff', 'highlight' => true], $preview);
+        $this->assertContains(['label' => 'Staff employee number', 'value' => 'EMP-10', 'highlight' => true], $preview);
+        $this->assertSame($recipient->name.' · '.$recipient->employee_number, collect($fields)->firstWhere('label', 'Forward to')['value']);
+        if ($stage === WorkflowStage::LineManager->value) {
+            $this->assertContains(['label' => 'Proposed penalty amount', 'value' => '₹2,500'], $fields);
+        }
     }
 
     private function workflowUsers(bool $completeHierarchy = false): array

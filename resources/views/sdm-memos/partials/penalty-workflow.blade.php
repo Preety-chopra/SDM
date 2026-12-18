@@ -41,27 +41,26 @@
         default => 'Remarks',
     };
     $isStationManagerConfirmation = $currentStep?->stage === \App\Enums\WorkflowStepType::StationManager;
-    $confirmationPreview = $isStationManagerConfirmation
-        ? $stationManagerConfirmationPreview
-        : [
-            ['label' => 'SDM type', 'value' => $memo->service_type->label()],
-            ['label' => 'From', 'value' => collect([auth()->user()->name, auth()->user()->employee_number])->filter()->join(' · ')],
-            ['label' => 'Staff', 'value' => collect([$memo->staff_name, $memo->employee_number])->filter()->join(' · ')],
-            ['label' => 'Station', 'value' => $memo->station_name],
-            ['label' => 'Incident date', 'value' => $memo->incident_date?->format('d-m-Y')],
-            ['label' => 'Current stage', 'value' => $memo->currentWorkflowStageLabel(auth()->user())],
-        ];
-    $confirmationFields = $isStationManagerConfirmation
-        ? []
-        : [
-            ['label' => 'Forward to', 'name' => 'forward_to_employee_number'],
-            ['label' => 'Total proposed amount', 'name' => 'proposed_total'],
+    $confirmationPreview = $memoConfirmationPreview;
+    $confirmationFields = [
+        [
+            'label' => 'Forward to',
+            ...match (true) {
+                $isStationManagerConfirmation => ['name' => 'forward_to_employee_number'],
+                $assignmentStage => ['name' => 'cmc_staff_id'],
+                default => ['value' => $forwardingRecipient ?: '—'],
+            },
+            'actions' => ['forward', 'request_cancellation', 'assign'],
+        ],
+        ['label' => 'Proposed penalty amount', 'name' => 'proposed_total', 'format' => 'rupees'],
+        ...($isStationManagerConfirmation ? [] : [
             ['label' => 'Negative points', 'name' => 'negative_points'],
             ['label' => 'Staff action', 'name' => 'staff_action'],
             ['label' => 'Bill month', 'name' => 'bill_month'],
             ['label' => 'Monthly bill value', 'name' => 'monthly_bill_value'],
             ['label' => 'Remarks', 'name' => 'remarks'],
-        ];
+        ]),
+    ];
 @endphp
 
 @if($showContractAssessment)
@@ -389,6 +388,7 @@
                         </dl>
 
                         <input type="hidden" name="negative_points" x-model="negativePoints">
+                        <input type="hidden" name="proposed_total" x-model="proposedTotal">
 
                     @endif
                     @if($staffAssessmentTotals !== null)
@@ -460,7 +460,7 @@
                     <x-memo-revert-button :memo="$memo" action="return_to_cmc_sm" label="Revert to SM CMC" />
                 @endcan
                 @if($assignmentStage)
-                    <button name="action" value="assign" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">Assign for scrutiny</button>
+                    <button name="action" value="assign" data-sdm-confirm data-confirmation-action="Assign for scrutiny" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">Assign for scrutiny</button>
                     @unless($memo->isAftInspection())
                         <button name="action" value="verify" formnovalidate class="rounded-lg border border-emerald-700 bg-white px-5 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:bg-gray-900 dark:text-emerald-200 dark:hover:bg-emerald-900/50 dark:focus:ring-offset-emerald-950">Verify this SDM directly</button>
                     @endunless
@@ -475,18 +475,18 @@
                             Reassign staff
                         </button>
                     @endcan --}}
-                    <button name="action" value="forward" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to AM/Manager CMC</button>
+                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to AM/Manager CMC</button>
                 @elseif($amCmcToDgmStage)
                     <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Revert to SM/CMC for rechecking</button>
-                    <button name="action" value="forward" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to DGM/CMC</button>
+                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to DGM/CMC</button>
                 @elseif($dgmStage)
-                    <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Return to CMC</button>
+                    <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Revert to AM/Manager CMC</button>
                     <button name="action" value="cancel" data-sdm-confirm data-confirmation-action="Cancel SDM" class="rounded-lg bg-rose-700 px-5 py-2.5 text-sm font-semibold text-white">Cancel</button>
-                    <button name="action" value="approve" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Approve assessment</button>
+                    <button name="action" value="approve" data-sdm-confirm data-confirmation-action="Approve assessment" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Approve assessment</button>
                 @elseif($currentStep->stage === \App\Enums\WorkflowStepType::DgmAftReview)
-                    <button name="action" value="forward" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to DGM/CMC</button>
+                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to DGM/CMC</button>
                 @elseif($currentStep->stage === \App\Enums\WorkflowStepType::DgmCmcToReview)
-                    <button name="action" value="forward" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to AM CMC for review</button>
+                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to AM CMC for review</button>
                 @else
                     <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">{{ auth()->user()->hasRole(\App\Enums\UserRole::ManagerOperations->value) ? 'Forward to SM CMC' : ($memo->isCmcStaffInitiated() ? 'Submit to SM CMC' : 'Verify and forward') }}</button>
                     @if($currentStep->stage === \App\Enums\WorkflowStepType::StationManager)

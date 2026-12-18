@@ -688,13 +688,13 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertSee('&quot;label&quot;:&quot;Line&quot;', false)
             ->assertSee('&quot;label&quot;:&quot;Station&quot;', false)
             ->assertSee('&quot;label&quot;:&quot;SDM type&quot;', false)
-            ->assertSee('&quot;label&quot;:&quot;Selected Deficiency&quot;', false)
-            ->assertSee('&quot;label&quot;:&quot;Incident date and time&quot;', false)
-            ->assertSee('&quot;label&quot;:&quot;Submitted on&quot;', false)
+            ->assertSee('&quot;label&quot;:&quot;Deficiencies&quot;', false)
+            ->assertSee('&quot;label&quot;:&quot;Incident date&quot;', false)
+            ->assertSee('&quot;label&quot;:&quot;Forward to&quot;', false)
             ->assertSee('data-confirmation-show-action="false"', false)
-            ->assertSee('data-confirmation-fields="[]"', false)
-            ->assertSee('01-08-2026 15:30')
-            ->assertSee('&quot;label&quot;:&quot;Selected Deficiency&quot;,&quot;value&quot;:&quot;Poor dress code&quot;', false)
+            ->assertSee('01-08-2026')
+            ->assertSee('15:30')
+            ->assertSee('&quot;label&quot;:&quot;Deficiencies&quot;,&quot;value&quot;:&quot;Poor dress code&quot;', false)
             ->assertSee('name="forward_to_employee_number"', false)
             ->assertSee('x-data="employeeAutocomplete"', false)
             ->assertSee($lineManager->employee_number.' - '.$lineManager->name)
@@ -1042,7 +1042,9 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertDontSee('₹165.50');
     }
 
-    public function test_dgm_return_preserves_the_first_round_and_routes_back_to_cmc(): void
+    #[TestWith(['return', WorkflowStepType::CmcVerification])]
+    #[TestWith(['return_to_line', WorkflowStepType::LineReview])]
+    public function test_dgm_return_routes_through_am_cmc_before_further_reversion(string $managerAction, WorkflowStepType $destination): void
     {
         [$stationUser, $stationManager, $lineManager, $operationsManager, $dgm, , $cmcTeamLead] = $this->workflowUsers();
         $cmcStaff = $this->user(UserRole::CmcStaff);
@@ -1079,19 +1081,42 @@ class ContractPenaltyWorkflowTest extends TestCase
         $this->actingAs($cmcTeamLead)->post(route('sdm-memos.workflow.store', $memo), ['action' => 'forward']);
         $this->actingAs($operationsManager)->post(route('sdm-memos.workflow.store', $memo), ['action' => 'forward']);
 
+        $this->actingAs($dgm)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertSee('Revert to AM/Manager CMC')
+            ->assertDontSee('Return to CMC')
+            ->assertDontSee('Revert to CMC');
+
         $this->actingAs($dgm)->post(route('sdm-memos.workflow.store', $memo), [
             'action' => 'return',
             'remarks' => 'Reassess the proposed amount.',
-        ])->assertRedirect();
+        ])->assertRedirect()->assertSessionHasNoErrors();
 
         $memo->refresh();
-        $this->assertSame(MemoStatus::CmcScrutiny, $memo->status);
+        $this->assertSame(MemoStatus::AmCmcReview, $memo->status);
         $this->assertSame(2, $memo->currentWorkflowStep->round);
-        $this->assertSame(WorkflowStepType::CmcAssessment, $memo->currentWorkflowStep->stage);
-        $this->assertSame(12, $memo->workflowSteps()->count());
+        $this->assertSame(WorkflowStepType::AmCmcToDgm, $memo->currentWorkflowStep->stage);
+        $this->assertSame(10, $memo->workflowSteps()->count());
         $this->assertSame('returned', $memo->workflowSteps()->where('stage', WorkflowStepType::DgmApproval->value)->where('round', 1)->value('decision'));
         $this->assertSame($cmcStaff->id, $memo->cmc_staff_id);
-        $this->assertSame($cmcStaff->id, $memo->currentWorkflowStep->assigned_to);
+        $this->assertSame($operationsManager->id, $memo->currentWorkflowStep->assigned_to);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'memo.workflow.return', 'actor_id' => $dgm->id, 'auditable_id' => $memo->id,
+        ]);
+
+        $this->actingAs($operationsManager)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertSee('Revert to SM/CMC for rechecking')
+            ->assertSee('Revert to AM/Manager (Line)');
+
+        $this->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => $managerAction,
+            'remarks' => 'Please recheck the supporting evidence.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $memo->refresh();
+        $this->assertSame($destination, $memo->currentWorkflowStep->stage);
+        $this->assertSame($managerAction === 'return' ? $cmcTeamLead->id : $lineManager->id, $memo->currentWorkflowStep->assigned_to);
     }
 
     public function test_am_cmc_can_revert_an_sdm_to_the_previous_sm_cmc_hierarchy(): void
@@ -1737,12 +1762,22 @@ class ContractPenaltyWorkflowTest extends TestCase
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $memo->refresh();
+        $this->assertSame(MemoStatus::AmCmcReview, $memo->status);
+        $this->assertSame(WorkflowStepType::AmCmcToDgm, $memo->currentWorkflowStep->stage);
+        $this->assertSame($operationsManager->id, $memo->currentWorkflowStep->assigned_to);
+        $this->actingAs($operationsManager)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'return',
+            'remarks' => 'SM/CMC must verify the proposal again.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $memo->refresh();
         $this->assertSame(MemoStatus::CmcScrutiny, $memo->status);
-        $this->assertSame(WorkflowStepType::CmcAssessment, $memo->currentWorkflowStep->stage);
+        $this->assertSame(WorkflowStepType::CmcVerification, $memo->currentWorkflowStep->stage);
         $this->assertSame($cmcTeamLead->id, $memo->currentWorkflowStep->assigned_to);
+        $this->assertSame(1, $memo->latestAssessment()->sole()->negative_points);
         $this->actingAs($cmcTeamLead)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee('name="negative_points" type="number" min="0" value="1"', false);
+            ->assertSee('Forward to AM/Manager CMC');
     }
 
     public function test_negative_points_prefill_uses_the_maximum_across_deficiencies_and_cash_check_details(): void
@@ -2084,6 +2119,63 @@ class ContractPenaltyWorkflowTest extends TestCase
         ])->assertSessionHasErrors('contractor_id');
 
         $this->assertDatabaseCount('service_deficiency_memos', 0);
+    }
+
+    #[TestWith(['station_manager_signoff', 'forward'])]
+    #[TestWith(['line_penalty_review', 'forward'])]
+    #[TestWith(['am_cmc_to_scrutiny', 'forward'])]
+    #[TestWith(['cmc_assignment', 'assign'])]
+    #[TestWith(['cmc_assessment', 'forward'])]
+    #[TestWith(['cmc_verification', 'forward'])]
+    #[TestWith(['am_cmc_to_dgm', 'forward'])]
+    #[TestWith(['dgm_cmc_approval', 'approve'])]
+    public function test_each_workflow_confirmation_shows_memo_details_and_the_forwarding_recipient(string $stage, string $action): void
+    {
+        $this->travelTo(Carbon::parse('2026-08-01 10:00:00'));
+        [$stationUser, , , , , , $teamLead] = $this->workflowUsers();
+        $teamLead->update(['employee_number' => '000222']);
+        $cmcStaff = $this->user(UserRole::CmcStaff, ['employee_number' => '000111']);
+        $contractor = Contractor::factory()->create();
+        $contract = $this->contract($contractor, $cmcStaff, SdmType::Cfs, 'CONFIRM/01');
+        $contract->update(['status' => 'published', 'published_at' => now()]);
+        $memo = $this->submittedMemo($stationUser, $contractor, $contract);
+        $step = $memo->workflowSteps()->where('stage', $stage)->sole();
+        $actor = User::query()->role($step->role)->firstOrFail();
+        $step->update(['assigned_to' => $actor->id]);
+        $memo->update(['current_workflow_step_id' => $step->id]);
+        $next = $memo->workflowSteps()->where('sequence', '>', $step->sequence)->orderBy('sequence')->first();
+
+        $response = $this->actingAs($actor)->get(route('sdm-memos.show', $memo))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $form = $xpath->query('//form[@data-confirmation-preview]')->item(0);
+        $preview = json_decode($form->getAttribute('data-confirmation-preview'), true);
+        $fields = json_decode($form->getAttribute('data-confirmation-fields'), true);
+
+        $this->assertContains(['label' => 'Line', 'value' => 'RED · Red Line'], $preview);
+        $this->assertContains(['label' => 'Station', 'value' => 'Red Station'], $preview);
+        $this->assertContains(['label' => 'Incident date', 'value' => '01-08-2026'], $preview);
+        $this->assertContains(['label' => 'SDM type', 'value' => SdmType::Cfs->label()], $preview);
+        $this->assertContains(['label' => 'Deficiencies', 'value' => 'Poor dress code'], $preview);
+        $this->assertContains(['label' => 'Staff name', 'value' => 'Return Employee', 'highlight' => true], $preview);
+        $this->assertContains(['label' => 'Staff employee number', 'value' => 'EMP-RETURN', 'highlight' => true], $preview);
+        $this->assertSame(1, $xpath->query('.//button[@value="'.$action.'" and @data-sdm-confirm]', $form)->length);
+
+        $forward = collect($fields)->firstWhere('label', 'Forward to');
+        if ($stage === WorkflowStepType::StationManager->value) {
+            $this->assertSame('forward_to_employee_number', $forward['name']);
+        } elseif ($stage === WorkflowStepType::CmcAssignment->value) {
+            $this->assertSame('cmc_staff_id', $forward['name']);
+        } elseif ($next !== null) {
+            $recipient = $next->assignee ?? $cmcStaff;
+            $this->assertSame($recipient->name.' · '.$recipient->employee_number, $forward['value']);
+        }
+
+        if ($stage === WorkflowStepType::LineReview->value) {
+            $this->assertSame('proposed_total', collect($fields)->firstWhere('label', 'Proposed penalty amount')['name']);
+            $this->assertSame(1, $xpath->query('.//input[@name="proposed_total" and @x-model="proposedTotal"]', $form)->length);
+        }
     }
 
     private function submittedMemo(User $stationUser, Contractor $contractor, ServiceContract $contract): ServiceDeficiencyMemo

@@ -1,4 +1,4 @@
-<x-app-layout title="Service Deficiency Memos">
+<x-app-layout :title="$category === 'reverted' ? 'Reverted SDMs' : 'Service Deficiency Memos'">
     {{-- <x-slot name="header">
         <div class="flex items-center justify-between gap-4">
             <div>
@@ -15,7 +15,6 @@
     <div class="py-10"><div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         @php
             $showStatusColumn = ! in_array($category, ['pending', 'pending_action', 'urgent_pending_action'], true);
-            $showHandoverRecipientColumn = $lineManagerStatusView && $category === 'transferred';
             $queueTab = $verificationTab ?? $receivedTab;
             $queueTabs = $verificationTab ? $verificationTabs : $receivedTabs;
             $queueTabParameter = $verificationTab ? 'verification_tab' : 'received_tab';
@@ -28,34 +27,8 @@
                 ->filter(fn ($memo) => ($canSeeAllSerials || $memo->created_by === auth()->id()) && filled($memo->serial_number))
                 ->mapWithKeys(fn ($memo) => [$memo->serial_number => $memo->serial_number]);
         @endphp
+        <x-memo-category-tabs :tabs="$memoCategoryTabs" :category="$category" :filters="$filters" :pending-stage="$pendingStage" />
         @can(\App\Enums\UserPermission::ActOnRoutedMemos->value)
-        <nav aria-label="SDM categories" class="mb-5 overflow-x-auto">
-            <div @class([
-                'inline-flex min-w-full gap-1 rounded-xl border border-gray-200 bg-gray-100 p-1 sm:min-w-0 dark:border-gray-700 dark:bg-gray-900',
-                'flex-wrap' => count($memoCategoryTabs) > 3,
-            ])>
-                @foreach ($memoCategoryTabs as $tab)
-                    @php
-                        $tabIsActive = $category === $tab['category']
-                            || ($tab['category'] === 'pending_action' && $category === 'urgent_pending_action');
-                        $tabParameters = array_filter([
-                            ...$filters,
-                            'pending_stage' => $pendingStage?->value,
-                            'category' => $tab['category'],
-                        ], filled(...));
-                    @endphp
-                    <a
-                        href="{{ route('sdm-memos.index', $tabParameters) }}"
-                        @if($tabIsActive) aria-current="page" @endif
-                        @class([
-                            'flex-1 whitespace-nowrap rounded-lg px-4 py-2.5 text-center text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 sm:flex-none dark:focus:ring-offset-gray-900',
-                            'bg-white text-emerald-800 shadow-sm dark:bg-gray-800 dark:text-emerald-300' => $tabIsActive,
-                            'text-gray-600 hover:bg-white/70 hover:text-gray-950 dark:text-gray-300 dark:hover:bg-gray-800/70 dark:hover:text-white' => ! $tabIsActive,
-                        ])
-                    >{{ $tab['label'] }}</a>
-                @endforeach
-            </div>
-        </nav>
         @if($showSdmTypeTabs)
             <nav aria-label="Assignment by SDM type" class="mb-5 flex flex-wrap gap-2">
                 @foreach ([null, ...$sdmTypes] as $type)
@@ -298,6 +271,9 @@
             </form>
             @endif
         @endif
+        @if($category === 'transferred')
+            @include('sdm-memos.partials.transferred-table', ['transfers' => $sentTransfers])
+        @else
         <x-scrollable-table label="SDM list">
                 <table data-server-paginated x-ref="table" class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                     <thead class="bg-gray-50 dark:bg-gray-900">
@@ -310,7 +286,7 @@
                                     </label>
                                 </th>
                             @endif
-                            @foreach(array_filter(['SDM serial number', 'SDM type', 'SDM deficiency', 'Line', 'Station', 'Incident date', 'Submitted on', $showHandoverRecipientColumn ? 'Handed over to' : null, $showStatusColumn ? 'Current status' : null, 'Last Updated On', $showActionColumn ? 'Action' : null]) as $heading)
+                            @foreach(array_filter(['SDM serial number', 'SDM type', 'SDM deficiency', 'Line', 'Station', 'Incident date', 'Submitted on', $showStatusColumn ? 'Current status' : null, 'Last Updated On', $showActionColumn ? 'Action' : null]) as $heading)
                                 @if($cmcSdmTable && $heading === 'Incident date')
                                     <x-cmc-sdm-operator-headings :options="$operatorFilterOptions" :filters="$filters" :only="['staff_name', 'employee_number']" />
                                     <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Cash mismatch</th>
@@ -444,6 +420,9 @@
                                                 <span class="inline-flex rounded-full bg-orange-100 px-2.5 py-1 text-xs font-semibold text-orange-900 dark:bg-orange-950 dark:text-orange-200">Cancellation requested by SM</span>
                                             @endif
                                             <x-memo-revert-remarks :memo="$memo" />
+                                            @if(($stationManagerStatusView || $lineManagerStatusView) && ($handover = $memo->unreadHandoverFor(auth()->user())))
+                                                <x-memo-transfer-tag :handover="$handover" />
+                                            @endif
                                         </div>
                                     @elseif(auth()->user()->hasRole(\App\Enums\UserRole::CmcStaff) && $memo->status === \App\Enums\MemoStatus::Draft && auth()->user()->can('update', $memo))
                                         <a href="{{ route('sdm-memos.edit', $memo) }}" class="font-semibold text-emerald-700 hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-400">Edit draft</a>
@@ -477,12 +456,6 @@
                                     <x-cmc-sdm-assessment-cells :row="\App\Support\CmcSdmTableRow::fromMemo($memo)" />
                                 @endif
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->submitted_at?->format('d-m-Y H:i') ?? '—' }}</td>
-                                @if($showHandoverRecipientColumn)
-                                    <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
-                                        <span class="block font-medium">{{ $lineManagerHandoverRecipients->get($memo->id)['name'] ?? '—' }}</span>
-                                        <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $lineManagerHandoverRecipients->get($memo->id)['employee_number'] ?? '—' }}</span>
-                                    </td>
-                                @endif
                                 @if($showStatusColumn)
                                 <td class="whitespace-nowrap px-5 py-4">
                                     <span @class([
@@ -571,11 +544,12 @@
                                 @endif
                             </tr>
                         @empty
-                            <tr><td colspan="{{ 9 + ($showStatusColumn ? 1 : 0) + ($showHandoverRecipientColumn ? 1 : 0) + ($cmcSdmTable ? 8 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', 'transferred' => $lineManagerStatusView ? 'No SDMs have been handed over to or by you.' : 'No transferred memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
+                            <tr><td colspan="{{ 9 + ($showStatusColumn ? 1 : 0) + ($cmcSdmTable ? 8 : 0) + ($showActionColumn ? 1 : 0) + ($bulkFormId ? 1 : 0) }}" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : match ($category) { 'pending', 'pending_action' => 'No memos are currently pending with you.', 'urgent_pending_action' => 'No urgent memos are currently pending with you.', default => 'No memos match the selected filters.' } }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
         </x-scrollable-table>
+        @endif
         <div class="mt-5">{{ $memos->links() }}</div>
         @if($bulkFormId)
         </div>

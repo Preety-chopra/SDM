@@ -8,6 +8,67 @@ const confirmation = (overrides = {}) => Object.assign(createSdmConfirmation(), 
     ...overrides,
 });
 
+test('forwarding recipients are shown only for actions that send the SDM', () => {
+    const form = {
+        dataset: {
+            confirmationShowAction: 'false',
+            confirmationFields: JSON.stringify([
+                { label: 'Forward to', value: 'Recipient · 001234', actions: ['forward', 'request_cancellation'] },
+            ]),
+        },
+    };
+    const state = confirmation();
+
+    assert.deepEqual(state.buildSdmPreview(form, { value: 'forward', dataset: {} }), [
+        { label: 'Forward to', value: 'Recipient · 001234' },
+    ]);
+    assert.deepEqual(state.buildSdmPreview(form, { value: 'request_cancellation', dataset: {} }), [
+        { label: 'Forward to', value: 'Recipient · 001234' },
+    ]);
+    assert.deepEqual(state.buildSdmPreview(form, { value: 'cancel_after_counselling', dataset: {} }), []);
+});
+
+test('line manager preview formats the current proposed penalty including zero', () => {
+    const amount = { value: '2500', type: 'hidden' };
+    const form = {
+        dataset: {
+            confirmationShowAction: 'false',
+            confirmationFields: JSON.stringify([
+                { label: 'Proposed penalty amount', name: 'proposed_total', format: 'rupees' },
+            ]),
+        },
+        elements: { namedItem: () => amount },
+    };
+    const state = confirmation();
+
+    assert.deepEqual(state.buildSdmPreview(form, { dataset: {} }), [
+        { label: 'Proposed penalty amount', value: '₹2,500' },
+    ]);
+    amount.value = '0';
+    assert.deepEqual(state.buildSdmPreview(form, { dataset: {} }), [
+        { label: 'Proposed penalty amount', value: '₹0' },
+    ]);
+});
+
+test('an inspected station supplies its current line to the confirmation', () => {
+    const option = { dataset: { line: 'L-1 · Red Line' } };
+    const form = {
+        dataset: {
+            confirmationShowAction: 'false',
+            confirmationFields: JSON.stringify([{ label: 'Line', name: 'station_id', optionData: 'line' }]),
+        },
+        elements: { namedItem: () => ({ type: 'select-one', selectedOptions: [option] }) },
+    };
+
+    assert.deepEqual(confirmation().buildSdmPreview(form, { dataset: {} }), [
+        { label: 'Line', value: 'L-1 · Red Line' },
+    ]);
+    option.dataset.line = 'L-2 · Yellow Line';
+    assert.deepEqual(confirmation().buildSdmPreview(form, { dataset: {} }), [
+        { label: 'Line', value: 'L-2 · Yellow Line' },
+    ]);
+});
+
 test('cancel closes the preview without submitting the form', () => {
     let submissions = 0;
     const form = {

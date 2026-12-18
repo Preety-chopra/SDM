@@ -64,7 +64,7 @@
             @php
                 $sdmSubmenus = match (true) {
                     Auth::user()->hasRole(\App\Enums\UserRole::ManagerOperations) => [
-                        '' => 'All Memos',
+                        '' => 'All SDMs',
                         \App\Enums\AmCmcMemoCategory::ReceivedFromLines->value => 'SDMs Received From Line Managers',
                         \App\Enums\AmCmcMemoCategory::ForwardedToSmCmc->value => \App\Enums\AmCmcMemoCategory::ForwardedToSmCmc->label(),
                         \App\Enums\AmCmcMemoCategory::ProcessedByCmc->value => 'SDMs Processed By CMC',
@@ -83,6 +83,7 @@
                     ],
                     default => [],
                 };
+                $sdmSubmenus['reverted'] = 'Reverted SDMs';
                 $currentSdmCategory = request()->query('category') ?? '';
                 if (Auth::user()->hasRole(\App\Enums\UserRole::CmcTeamLead)
                     && ! Auth::user()->hasRole(\App\Enums\UserRole::ManagerOperations)

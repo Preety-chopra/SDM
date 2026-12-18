@@ -32,7 +32,9 @@ class CmcStaffInitiatedWorkflowTest extends TestCase
     public function test_cmc_submission_has_no_station_forwarding_field_and_goes_directly_to_sm_cmc(): void
     {
         $context = $this->context();
+        $context['sm']->update(['employee_number' => '000321']);
         $this->actingAs($context['staff'])->get(route('sdm-memos.create'))->assertOk()
+            ->assertSee(json_encode(['label' => 'Forward to', 'value' => $context['sm']->name.' · 000321']))
             ->assertDontSee('Forwarding on submission')->assertDontSee('name="station_manager_employee_number"', false);
 
         $memo = $this->submit($context);
@@ -127,7 +129,8 @@ class CmcStaffInitiatedWorkflowTest extends TestCase
         $this->actingAs($context['manager'])->post(route('sdm-memos.workflow.store', $memo), ['action' => 'forward'])
             ->assertSessionHasNoErrors()->assertRedirect();
         $this->actingAs($context['dgm'])->get(route('sdm-memos.show', $memo))->assertOk()
-            ->assertSee('Approve assessment')->assertSee('Return to CMC')->assertSee('Cancel');
+            ->assertSee('Approve assessment')->assertSee('Revert to AM/Manager CMC')->assertSee('Cancel')
+            ->assertDontSee('Return to CMC')->assertDontSee('Revert to CMC');
 
         $this->post(route('sdm-memos.workflow.store', $memo), ['action' => $action, 'remarks' => 'DGM decision.'])
             ->assertSessionHasNoErrors()->assertRedirect();
@@ -136,13 +139,13 @@ class CmcStaffInitiatedWorkflowTest extends TestCase
         $this->assertSame(match ($action) {
             'approve' => MemoStatus::PendingPenaltyLetter,
             'cancel' => MemoStatus::Cancelled,
-            'return' => MemoStatus::CmcScrutiny,
+            'return' => MemoStatus::AmCmcReview,
         }, $memo->status);
         if ($action === 'approve') {
             $this->assertDatabaseHas('memo_assessments', ['memo_id' => $memo->id, 'proposed_by' => $context['sm']->id, 'status' => 'approved']);
         } elseif ($action === 'return') {
-            $this->assertSame($context['staff']->id, $memo->currentWorkflowStep->assigned_to);
-            $this->assertSame(WorkflowStepType::CmcAssessment, $memo->currentWorkflowStep->stage);
+            $this->assertSame($context['manager']->id, $memo->currentWorkflowStep->assigned_to);
+            $this->assertSame(WorkflowStepType::AmCmcToDgm, $memo->currentWorkflowStep->stage);
         }
         $this->assertDatabaseHas('audit_logs', ['event' => 'memo.workflow.'.$action, 'actor_id' => $context['dgm']->id, 'auditable_id' => $memo->id]);
     }

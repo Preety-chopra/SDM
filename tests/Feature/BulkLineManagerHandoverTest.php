@@ -58,7 +58,7 @@ class BulkLineManagerHandoverTest extends TestCase
         $this->assertSame(2, AuditLog::query()->where('event', 'memo.line_manager.handed_over')->count());
         $this->assertSame(0, $unselected->auditLogs()->count());
 
-        $this->actingAs($recipient)->get(route('sdm-memos.index', ['category' => 'transferred']))
+        $this->actingAs($recipient)->get(route('sdm-memos.index', ['category' => 'pending']))
             ->assertOk()
             ->assertViewHas('memos', fn ($memos): bool => $memos->contains('id', $legacy->id) && $memos->contains('id', $current->id));
     }

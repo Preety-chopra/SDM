@@ -134,9 +134,9 @@ final class MemoTimelineService
     }
 
     /** @return Collection<int, MemoWorkflowStep> */
-    public function visibleSteps(ServiceDeficiencyMemo $memo, User $viewer): Collection
+    public function visibleSteps(ServiceDeficiencyMemo $memo, User $viewer, bool $forRemarks = false): Collection
     {
-        $steps = $this->visibleStepsBySequence($memo, $viewer)->filter(
+        $steps = $this->visibleStepsBySequence($memo, $viewer, $forRemarks)->filter(
             fn (MemoWorkflowStep $step): bool => $step->decision !== 'pending'
                 || $step->id === $memo->current_workflow_step_id,
         )->sortBy(
@@ -151,7 +151,7 @@ final class MemoTimelineService
     }
 
     /** @return Collection<int, MemoWorkflowStep> */
-    private function visibleStepsBySequence(ServiceDeficiencyMemo $memo, User $viewer): Collection
+    private function visibleStepsBySequence(ServiceDeficiencyMemo $memo, User $viewer, bool $forRemarks): Collection
     {
         // The creator's automatic SM sign-off is already represented by "SDM created".
         $steps = $memo->workflowSteps->sortBy('sequence')->reject(
@@ -182,8 +182,8 @@ final class MemoTimelineService
             return $steps->filter(fn (MemoWorkflowStep $step, int $index): bool => in_array($step->stage, [
                 WorkflowStepType::StationManager, WorkflowStepType::LineReview,
             ], true) || (
-                // A CMC return to Line belongs to the recipient's history, including after resending.
-                $step->decision === 'returned'
+                // Keep return remarks available after resending without exposing CMC actions in the timeline.
+                $forRemarks && $step->decision === 'returned'
                 && in_array($step->stage, [WorkflowStepType::AmCmcToScrutiny, WorkflowStepType::AmCmcToDgm], true)
                 && $steps->get($index + 1)?->stage === WorkflowStepType::LineReview
             ))->values();
@@ -288,6 +288,12 @@ final class MemoTimelineService
             }
         }
 
+        if ($viewer->hasAnyRole([UserRole::StationManager, UserRole::AssistantManager])) {
+            $history = $history->filter(fn (MemoApproval $approval): bool => in_array($approval->role, [
+                WorkflowStage::StationManager, WorkflowStage::LineManager,
+            ], true));
+        }
+
         return $this->hideOnwardLineRemarks($history->values(), $viewer);
     }
 
@@ -315,7 +321,7 @@ final class MemoTimelineService
      * @param  Collection<int, MemoApproval>  $visibleApprovals
      * @return list<array{label: string, author: string, remarks: string, acted_at: \DateTimeInterface|null}>
      */
-    public function visibleLegacyRemarks(ServiceDeficiencyMemo $memo, User $viewer, Collection $visibleApprovals): array
+    public function visibleLegacyRemarks(ServiceDeficiencyMemo $memo, User $viewer, Collection $visibleApprovals, bool $includeAll = false): array
     {
         $visibleStages = $visibleApprovals->pluck('role');
         $remarks = [];
@@ -334,8 +340,8 @@ final class MemoTimelineService
             }
 
             $previousRemarks = $this->explicitRemarks($previousStage, $return->before_values[$snapshot]['remarks'] ?? null);
-            if (filled($previousRemarks) && $visibleStages->containsStrict($previousStage)
-                && ! ($viewer->hasRole(UserRole::StationManager) && $previousStage === WorkflowStage::LineManager)) {
+            if (filled($previousRemarks) && ($includeAll || ($visibleStages->containsStrict($previousStage)
+                && ! ($viewer->hasRole(UserRole::StationManager) && $previousStage === WorkflowStage::LineManager)))) {
                 $remarks[] = [
                     'label' => $previousStage->label(),
                     'author' => $return->before_values[$snapshot]['signer_name'] ?? 'Unknown user',
@@ -347,7 +353,7 @@ final class MemoTimelineService
             }
 
             $returnRemarks = $return->after_values['remarks'] ?? null;
-            if (filled($returnRemarks) && ($visibleStages->containsStrict($stage)
+            if (filled($returnRemarks) && ($includeAll || $visibleStages->containsStrict($stage)
                 || ($return->after_values['returned_to'] ?? null) === $viewer->id)) {
                 $remarks[] = [
                     'label' => $returnLabel,
@@ -359,6 +365,31 @@ final class MemoTimelineService
         }
 
         return $remarks;
+    }
+
+    /** @return list<array{label: string, author: string, remarks: string, acted_at: \DateTimeInterface|null}> */
+    public function workflowRemarks(ServiceDeficiencyMemo $memo, User $viewer): array
+    {
+        $current = $memo->workflow_version >= 2
+            ? $memo->currentWorkflowStep
+            : $memo->approvals->firstWhere('role', $memo->current_stage);
+        $includeAll = ! $viewer->isStationController()
+            && $current?->assigned_to === $viewer->id
+            && $memo->revertedStageLabel($viewer) !== null;
+
+        if ($memo->workflow_version >= 2) {
+            $steps = $includeAll
+                ? $memo->workflowSteps->where('decision', '!=', 'pending')->sortBy('sequence')->values()
+                : $this->visibleSteps($memo, $viewer, forRemarks: true);
+
+            return $this->remarks($steps);
+        }
+
+        $approvals = $includeAll
+            ? $memo->approvals->where('decision', '!=', 'pending')
+            : $this->visibleApprovals($memo, $viewer);
+
+        return $this->remarks($approvals, $this->visibleLegacyRemarks($memo, $viewer, $approvals, $includeAll));
     }
 
     /**

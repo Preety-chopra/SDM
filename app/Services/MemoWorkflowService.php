@@ -544,7 +544,11 @@ final class MemoWorkflowService
         } elseif ($action === 'return') {
             $this->createReviewRound(
                 $memo,
-                $isAmCmcToDgm ? WorkflowStepType::CmcVerification : WorkflowStepType::CmcAssessment,
+                match (true) {
+                    $isDgm => WorkflowStepType::AmCmcToDgm,
+                    $isAmCmcToDgm => WorkflowStepType::CmcVerification,
+                    default => WorkflowStepType::CmcAssessment,
+                },
             );
         } else {
             $next = $memo->workflowSteps()->where('sequence', '>', $step->sequence)->where('decision', 'pending')->firstOrFail();
@@ -593,7 +597,7 @@ final class MemoWorkflowService
         }
 
         $memo->update([
-            'status' => MemoStatus::CmcScrutiny->value,
+            'status' => $this->statusFor($startingStage)->value,
             'current_workflow_step_id' => $created->first()->id,
         ]);
     }

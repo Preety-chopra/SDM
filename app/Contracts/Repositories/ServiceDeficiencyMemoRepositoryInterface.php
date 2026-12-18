@@ -67,10 +67,12 @@ interface ServiceDeficiencyMemoRepositoryInterface
 
     public function handoverLineManagerAssignment(MemoApproval|MemoWorkflowStep $assignment, User $recipient): void;
 
+    public function loadHandoverHistory(ServiceDeficiencyMemo $memo): void;
+
     /**
      * @param  array<string, int|string>  $filters
      */
-    public function paginateSubmittedBy(User $user, array $filters = []): LengthAwarePaginator;
+    public function paginateSubmittedBy(User $user, array $filters = [], ?string $category = null): LengthAwarePaginator;
 
     public function paginateDraftsBy(User $user): LengthAwarePaginator;
 

@@ -105,6 +105,10 @@ export const createSdmConfirmation = (modalName = 'sdm-action-confirmation') => 
     buildSdmPreview(form, submitter) {
         const fixedItems = parseJsonArray(form.dataset.confirmationPreview);
         const fieldItems = parseJsonArray(form.dataset.confirmationFields).flatMap((field) => {
+            if (field.actions && !field.actions.includes(submitter.value)) {
+                return [];
+            }
+
             const item = { label: field.label, ...(field.highlight ? { highlight: true } : {}) };
 
             if (field.value) {
@@ -113,10 +117,16 @@ export const createSdmConfirmation = (modalName = 'sdm-action-confirmation') => 
 
             const values = controlsFor(form.elements?.namedItem(field.name))
                 .filter((control) => !control.disabled && control.dataset?.previewIgnore === undefined)
-                .map(controlValue)
+                .map((control) => field.optionData
+                    ? control.selectedOptions?.[0]?.dataset?.[field.optionData] || ''
+                    : controlValue(control))
                 .filter(Boolean);
 
-            const value = values.length ? values.join(', ') : field.emptyValue;
+            let value = values.length ? values.join(', ') : field.emptyValue;
+
+            if (field.format === 'rupees' && value !== undefined && value !== '' && Number.isFinite(Number(value))) {
+                value = `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+            }
 
             return value ? [{ ...item, value }] : [];
         });

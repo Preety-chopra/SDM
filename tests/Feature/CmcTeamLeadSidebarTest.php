@@ -16,7 +16,7 @@ class CmcTeamLeadSidebarTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_sm_cmc_sidebar_links_to_the_four_sdm_queues_from_other_pages(): void
+    public function test_sm_cmc_sidebar_links_to_the_sdm_queues_from_other_pages(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $teamLead = User::factory()->create()->assignRole(UserRole::CmcTeamLead);
@@ -29,12 +29,14 @@ class CmcTeamLeadSidebarTest extends TestCase
             'SDMs assigned to CMC staff',
             'SDMs Processed by CMC Staff',
             'SDMs Approved by DGM/CMC',
+            'Reverted SDMs',
         ], $links->map(fn ($link): string => trim($link->textContent))->all());
         $this->assertSame([
             route('sdm-memos.index', ['category' => 'pending_cmc_staff_assignment']),
             route('sdm-memos.index', ['category' => 'assigned_to_cmc_staff']),
             route('sdm-memos.index', ['category' => 'processed_by_cmc_staff']),
             route('sdm-memos.index', ['category' => 'approved_by_dgm_cmc']),
+            route('sdm-memos.index', ['category' => 'reverted']),
         ], $links->map(fn ($link): string => $link->getAttribute('href'))->all());
         $this->assertSame([], $links->filter(fn ($link): bool => $link->hasAttribute('aria-current'))->all());
     }
@@ -43,6 +45,7 @@ class CmcTeamLeadSidebarTest extends TestCase
     #[TestWith(['assigned_to_cmc_staff', null, 'SDMs assigned to CMC staff'])]
     #[TestWith(['processed_by_cmc_staff', null, 'SDMs Processed by CMC Staff'])]
     #[TestWith(['approved_by_dgm_cmc', null, 'SDMs Approved by DGM/CMC'])]
+    #[TestWith(['reverted', null, 'Reverted SDMs'])]
     #[TestWith(['received_from_lines', 'pending', 'SDMs Pending for CMC Staff Assignment'])]
     #[TestWith([null, null, null])]
     public function test_sm_cmc_sidebar_marks_only_the_open_queue_as_current(?string $category, ?string $receivedTab, ?string $label): void

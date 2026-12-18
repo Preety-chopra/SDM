@@ -1,8 +1,8 @@
-<x-app-layout title="View All SDMs">
+<x-app-layout :title="$category === 'reverted' ? 'Reverted SDMs' : 'View All SDMs'">
     <x-slot name="header">
         <div>
-            <h2 class="text-xl font-semibold text-gray-900 dark:text-white">View All SDMs</h2>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Your submitted SDMs, most recent first.</p>
+            <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ $category === 'reverted' ? 'Reverted SDMs' : 'View All SDMs' }}</h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400">{{ $category === 'reverted' ? 'Your SDMs currently reverted to the Station Manager, most recent first.' : 'Your submitted SDMs, most recent first.' }}</p>
         </div>
     </x-slot>
 
@@ -19,13 +19,15 @@
 
     <div class="py-10">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <x-memo-category-tabs :tabs="[['category' => null, 'label' => 'View All'], ['category' => 'reverted', 'label' => 'Reverted SDMs']]" :category="$category" :filters="$filters" />
             <form id="sdm-filter-form" method="GET" action="{{ route('sdm-memos.index') }}">
+                @if($category)<input type="hidden" name="category" value="{{ $category }}">@endif
                 @foreach($filters as $name => $value)
                     @if(! in_array($name, ['serial_number', 'deficiency_type', 'service_type', 'line_code', 'station_id', 'submitted_date_from', 'submitted_date_to', 'submitted_to', 'status'], true))<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endif
                 @endforeach
             </form>
             <div class="mb-3 flex justify-end">
-                <a href="{{ route('sdm-memos.index') }}" class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-emerald-300">Clear filters</a>
+                <a href="{{ route('sdm-memos.index', ['category' => $category]) }}" class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-emerald-300">Clear filters</a>
             </div>
             <x-input-error :messages="$errors->all()" class="mb-3" />
             <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
@@ -131,7 +133,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="10" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : (count($filters) ? 'No SDMs match the selected filters.' : 'You have not submitted any SDMs yet.') }}</td>
+                                    <td colspan="10" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">{{ isset($filters['serial_number']) ? 'No SDM found in this list' : (count($filters) ? 'No SDMs match the selected filters.' : ($category === 'reverted' ? 'No reverted SDMs found.' : 'You have not submitted any SDMs yet.')) }}</td>
                                 </tr>
                             @endforelse
                         </tbody>

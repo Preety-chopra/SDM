@@ -27,6 +27,42 @@ test('adding a discrepancy includes its proposed amount in the total', () => {
     assert.equal(form.proposedTotal, 350);
 });
 
+test('maximum penalties show an immediate error above the limit and clear when corrected', () => {
+    const { form } = assessment();
+    form.clauses = { 11: { calculation_type: 'maximum', maximum: 2500 } };
+
+    form.updateClauseAmount('11', '2501');
+
+    assert.equal(form.clauseAmountError('11'), 'Proposed amount cannot exceed ₹2,500.');
+    assert.equal(form.clauseAmounts['11'], '2501');
+    assert.equal(form.clauseMaximum('11'), 2500);
+
+    for (const value of ['2500', '2499', '0', '']) {
+        form.updateClauseAmount('11', value);
+
+        assert.equal(form.clauseAmountError('11'), '');
+    }
+});
+
+test('zero maximum is enforced and uncapped or other calculation types have no maximum restriction', () => {
+    const { form } = assessment();
+    form.clauses = {
+        11: { calculation_type: 'maximum', maximum: 0 },
+        12: { calculation_type: 'maximum', maximum: null },
+        13: { calculation_type: 'fixed_plus_cost', maximum: 500 },
+    };
+
+    form.updateClauseAmount('11', '1');
+    form.updateClauseAmount('12', '10000');
+    form.updateClauseAmount('13', '10000');
+
+    assert.equal(form.clauseAmountError('11'), 'Proposed amount cannot exceed ₹0.');
+    for (const id of ['12', '13', 'unknown']) {
+        assert.equal(form.clauseMaximum(id), null);
+        assert.equal(form.clauseAmountError(id), '');
+    }
+});
+
 test('removing a discrepancy excludes its amount and reselecting restores it', () => {
     const { form, watchers } = assessment({ selected: ['11', '12'], total: '350' });
 
@@ -116,6 +152,39 @@ test('choosing a deficiency closes the list, adds its clause once and updates th
 });
 
 for (const template of ['assessment-clauses', 'additional-deficiency-details']) {
+    test(`${template}: amount input updates its accessible red error before submission`, () => {
+        const { form } = assessment();
+        form.clauses = { 11: { calculation_type: 'maximum', maximum: 500 } };
+        const source = readFileSync(new URL(`../../resources/views/sdm-memos/partials/${template}.blade.php`, import.meta.url), 'utf8');
+        const input = source.match(/<input\b(?:[^">]|"[^"]*")*>/g)
+            .find((element) => element.includes('x-model="clauseAmounts['));
+        const error = readFileSync(new URL('../../resources/views/components/penalty-amount-error.blade.php', import.meta.url), 'utf8');
+        const evaluate = (expression, value) => runInNewContext(`with (form) { ${expression.replaceAll('{{ $clause->id }}', '11').replaceAll('{{ $clauseId }}', '11')} }`, {
+            form, $event: { target: { value } },
+        });
+        const onInput = input.match(/@input="([^"]+)"/)[1];
+        const invalid = input.match(/:aria-invalid="([^"]+)"/)?.[1];
+        const maximum = input.match(/:max="([^"]+)"/)?.[1];
+        const visible = error.match(/x-show="([^"]+)"/)[1];
+        const message = error.match(/x-text="([^"]+)"/)[1];
+
+        evaluate(onInput, '501');
+
+        assert.equal(evaluate(invalid), true);
+        assert.equal(evaluate(maximum), 500);
+        assert.ok(evaluate(visible));
+        assert.equal(evaluate(message), 'Proposed amount cannot exceed ₹500.');
+        assert.match(error, /text-red-600/);
+        assert.match(input, /aria-describedby="[^"]+-error"/);
+        assert.match(source, /<x-penalty-amount-error\b/);
+
+        evaluate(onInput, '500');
+
+        assert.equal(evaluate(invalid), false);
+        assert.equal(evaluate(visible), '');
+        assert.equal(evaluate(message), '');
+    });
+
     test(`${template}: the last added penalty updates the total during its input event`, () => {
         const { form } = assessment();
         form.deficiencyOptions = [

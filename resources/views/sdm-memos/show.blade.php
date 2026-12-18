@@ -366,22 +366,21 @@
                 <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 dark:border-emerald-900 dark:bg-emerald-950">
                     @php
                         $isLegacyStationManagerConfirmation = $memo->current_stage === \App\Enums\WorkflowStage::StationManager;
-                        $legacyConfirmationPreview = $isLegacyStationManagerConfirmation
-                            ? $stationManagerConfirmationPreview
-                            : [
-                                ['label' => 'SDM type', 'value' => $memo->service_type->label()],
-                                ['label' => 'From', 'value' => collect([auth()->user()->name, auth()->user()->employee_number])->filter()->join(' · ')],
-                                ['label' => 'Staff', 'value' => collect([$memo->staff_name, $memo->employee_number])->filter()->join(' · ')],
-                                ['label' => 'Station', 'value' => $memo->station_name],
-                                ['label' => 'Incident date', 'value' => $memo->incident_date?->format('d-m-Y')],
-                                ['label' => 'Current stage', 'value' => $memo->currentWorkflowStageLabel(auth()->user())],
-                            ];
-                        $legacyConfirmationFields = $isLegacyStationManagerConfirmation
-                            ? []
-                            : [
-                                ['label' => 'Forward to', 'name' => 'forward_to_employee_number'],
-                                ['label' => 'Remarks', 'name' => 'remarks'],
-                            ];
+                        $legacyProposedTotal = $memo->assessments->last()?->proposed_total;
+                        $legacyConfirmationPreview = $memoConfirmationPreview;
+                        $legacyConfirmationFields = [
+                            [
+                                'label' => 'Forward to',
+                                ...($isLegacyStationManagerConfirmation
+                                    ? ['name' => 'forward_to_employee_number']
+                                    : ['value' => $forwardingRecipient ?: '—']),
+                                'actions' => ['forward', 'request_cancellation'],
+                            ],
+                            ...($memo->current_stage === \App\Enums\WorkflowStage::LineManager
+                                ? [['label' => 'Proposed penalty amount', 'value' => $legacyProposedTotal === null ? '—' : '₹'.\App\Support\WholeRupees::format($legacyProposedTotal)]]
+                                : []),
+                            ...($isLegacyStationManagerConfirmation ? [] : [['label' => 'Remarks', 'name' => 'remarks']]),
+                        ];
                     @endphp
                     <h3 class="font-semibold text-emerald-950 dark:text-emerald-100">Action required: {{ $memo->currentWorkflowStageLabel(auth()->user()) }}</h3>
                     <form
@@ -433,7 +432,7 @@
                                 <x-memo-revert-button :memo="$memo" action="return_to_line" label="Revert to AM/Manager (Line)" />
                             @endcan
                             @if($memo->current_stage === \App\Enums\WorkflowStage::DeputyGeneralManager)
-                                <button name="action" value="approve" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Approve SDM</button>
+                                <button name="action" value="approve" data-sdm-confirm data-confirmation-action="Approve SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Approve SDM</button>
                             @else
                                 <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">{{ auth()->user()->hasRole(\App\Enums\UserRole::ManagerOperations->value) ? 'Forward to SM CMC' : 'Verify and forward' }}</button>
                                 @if($memo->current_stage === \App\Enums\WorkflowStage::StationManager)

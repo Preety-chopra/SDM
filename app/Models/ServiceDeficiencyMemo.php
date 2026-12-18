@@ -165,6 +165,36 @@ class ServiceDeficiencyMemo extends Model
         ])->reorder('id');
     }
 
+    public function latestHandoverOpening(): MorphOne
+    {
+        return $this->morphOne(AuditLog::class, 'auditable')
+            ->ofMany(['id' => 'max'], fn (Builder $query) => $query->where('event', 'memo.handover.opened'));
+    }
+
+    public function unreadHandoverFor(User $user): ?AuditLog
+    {
+        $isStationManager = $user->hasRole(UserRole::StationManager);
+        $assignment = $this->workflow_version >= 2 ? $this->currentWorkflowStep
+            : ($isStationManager ? $this->stationManagerApproval : $this->lineManagerApproval);
+        $stage = $isStationManager ? WorkflowStepType::StationManager : WorkflowStepType::LineReview;
+        $legacyStage = $isStationManager ? WorkflowStage::StationManager : WorkflowStage::LineManager;
+
+        if ($assignment?->assigned_to !== $user->id || $assignment->decision !== 'pending'
+            || $assignment->assignment_source !== 'handover'
+            || ($this->workflow_version >= 2 ? $assignment->stage !== $stage : $this->current_stage !== $legacyStage)
+            || in_array($this->status, [MemoStatus::Draft, MemoStatus::Closed, MemoStatus::Cancelled], true)) {
+            return null;
+        }
+
+        $handover = $this->handovers->last();
+        $prefix = $isStationManager ? 'station_manager' : 'line_manager';
+
+        return $handover?->event === 'memo.'.$prefix.'.handed_over'
+            && ($handover->after_values[$prefix.'_id'] ?? null) === $user->id
+            && ($this->latestHandoverOpening?->after_values['handover_id'] ?? null) !== $handover->id
+                ? $handover : null;
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
@@ -318,7 +348,15 @@ class ServiceDeficiencyMemo extends Model
 
     public function revertedStageLabel(?User $viewer = null): ?string
     {
-        if ($this->visibleWorkflowReversion($viewer) === null) {
+        $return = $viewer?->isStationController() ? $this->activeWorkflowReversion() : $this->visibleWorkflowReversion($viewer);
+        if ($return === null) {
+            return null;
+        }
+
+        // Station users can see that their SDM is back at SM, while the revert remarks remain private.
+        if ($viewer?->isStationController() && ($return instanceof MemoWorkflowStep
+            ? $return->stage !== WorkflowStepType::LineReview
+            : ($return->after_values['stage'] ?? null) !== WorkflowStage::LineManager->value)) {
             return null;
         }
 

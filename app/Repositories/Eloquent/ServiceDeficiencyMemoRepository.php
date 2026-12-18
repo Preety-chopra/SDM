@@ -107,7 +107,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
     {
         $isStationManager = $user->hasRole(UserRole::StationManager->value);
         $relations = [
-            'currentWorkflowStep:id,stage,role,assigned_to,assigned_name,assigned_employee_number,decision',
+            'currentWorkflowStep:id,stage,role,assigned_to,assigned_name,assigned_employee_number,assignment_source,decision',
             'deficiencies:id,memo_id,type',
             'latestActedApproval',
             'latestActedWorkflowStep',
@@ -125,8 +125,10 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         }
 
         if ($isStationManager || $user->hasRole(UserRole::AssistantManager->value)) {
-            $relations['stationManagerApproval'] = fn ($query) => $query->select(['memo_approvals.id', 'memo_approvals.memo_id', 'memo_approvals.decision', 'memo_approvals.remarks']);
+            $relations['stationManagerApproval'] = fn ($query) => $query->select(['memo_approvals.id', 'memo_approvals.memo_id', 'memo_approvals.assigned_to', 'memo_approvals.assignment_source', 'memo_approvals.decision', 'memo_approvals.remarks']);
             $relations[] = 'latestStationManagerHandoff';
+            $relations[] = 'handovers';
+            $relations[] = 'latestHandoverOpening';
         }
 
         if ($user->hasRole(UserRole::CmcTeamLead->value)) {
@@ -134,13 +136,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         }
 
         if ($user->hasRole(UserRole::AssistantManager->value)) {
-            $relations[] = 'lineManagerApproval:id,memo_id,assigned_to,assigned_name,assigned_employee_number,decision';
-            if ($category === 'transferred') {
-                $relations['handovers'] = fn ($query) => $query
-                    ->where('event', 'memo.line_manager.handed_over')
-                    ->where('actor_id', $user->id)
-                    ->select(['id', 'auditable_type', 'auditable_id', 'actor_id', 'after_values']);
-            }
+            $relations[] = 'lineManagerApproval:id,memo_id,assigned_to,assigned_name,assigned_employee_number,assignment_source,decision';
         }
 
         if ($isStationManager) {
@@ -205,12 +201,8 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                 $query->where('status', '!=', MemoStatus::Draft->value)
                     ->orWhere('created_by', $user->id);
             })
-            ->when($isStationManager && $statusFilter !== StationManagerMemoStatus::DraftsOwn->value,
+            ->when($isStationManager && $category !== 'transferred' && $statusFilter !== StationManagerMemoStatus::DraftsOwn->value,
                 fn (Builder $query) => $query->assignedToStationManager($user))
-            ->when($isStationManager && ! in_array($category, ['transferred', 'pending_action', 'urgent_pending_action'], true),
-                fn (Builder $query) => $query->whereNotIn('id', $this->scopeToPendingAssignmentSource(
-                    ServiceDeficiencyMemo::query(), 'handover',
-                )->select('id')))
             ->when($category !== 'transferred' && $user->hasRole(UserRole::AssistantManager->value),
                 fn (Builder $query) => $query->where(fn (Builder $query) => $query
                     ->whereDoesntHave('handovers', fn (Builder $handover) => $handover
@@ -419,12 +411,13 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
     }
 
     /** @param array<string, int|string> $filters */
-    public function paginateSubmittedBy(User $user, array $filters = []): LengthAwarePaginator
+    public function paginateSubmittedBy(User $user, array $filters = [], ?string $category = null): LengthAwarePaginator
     {
         return ServiceDeficiencyMemo::query()
             ->select(['id', 'service_type', 'serial_number', 'is_urgent', 'line_code', 'line_name', 'station_name', 'status', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'created_by', 'submitted_at', 'station_manager_opened_at', 'updated_at'])
             ->whereBelongsTo($user, 'creator')
             ->whereNotNull('submitted_at')
+            ->when($category === 'reverted', fn (Builder $query) => $this->scopeToRevertedMemos($query, $user))
             ->when(isset($filters['serial_number']), fn (Builder $query) => $query->where('serial_number', $filters['serial_number']))
             ->when($filters['deficiency_type'] ?? null, fn (Builder $query, string $type) => $query
                 ->whereHas('deficiencies', fn (Builder $query) => $query->where('type', $type)))
@@ -493,12 +486,13 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
 
     private function scopeToInboxCategory(Builder $query, User $user, string $category, ?AmCmcReceivedSdmTab $receivedTab, ?CmcVerificationSdmTab $verificationTab): Builder
     {
-        if ($category === 'transferred' && $user->hasRole(UserRole::AssistantManager->value)) {
-            return $query->where(fn (Builder $query) => $query
-                ->where(fn (Builder $query) => $this->scopeToPendingAssignmentSource($query, 'handover', $user))
-                ->orWhereHas('handovers', fn (Builder $handover) => $handover
-                    ->where('event', 'memo.line_manager.handed_over')
-                    ->where('actor_id', $user->id)));
+        if ($category === 'reverted') {
+            return $this->scopeToRevertedMemos($query, $user);
+        }
+
+        if ($category === 'transferred') {
+            return $query->whereHas('handovers', fn (Builder $handover) => $handover
+                ->where('actor_id', $user->id));
         }
 
         if ($category === 'processed') {
@@ -550,9 +544,56 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                 ->when($category === 'urgent_pending_action', fn (Builder $query) => $query->where('is_urgent', true));
         }
 
-        $assignmentSource = $category === 'transferred' ? 'handover' : ($user->hasRole(UserRole::AssistantManager->value) ? null : 'workflow');
+        $assignmentSource = $user->hasAnyRole([UserRole::StationManager, UserRole::AssistantManager]) ? null : 'workflow';
 
         return $this->scopeToPendingAssignmentSource($query, $assignmentSource, $user);
+    }
+
+    private function scopeToRevertedMemos(Builder $query, User $user): Builder
+    {
+        $stationViewer = $user->isStationController() || $user->hasRole(UserRole::StationManager);
+        $lineViewer = $user->hasRole(UserRole::AssistantManager);
+
+        return $query->where(fn (Builder $query) => $query
+            ->where(fn (Builder $query) => $query
+                ->where('workflow_version', '>=', 2)
+                ->whereNotIn('status', [MemoStatus::Draft->value, MemoStatus::Closed->value, MemoStatus::Cancelled->value])
+                ->whereHas('currentWorkflowStep', fn (Builder $step) => $step
+                    ->where('decision', 'pending')
+                    ->when($stationViewer, fn (Builder $step) => $step->where('stage', WorkflowStepType::StationManager->value))
+                    ->when($lineViewer, fn (Builder $step) => $step->whereIn('stage', [WorkflowStepType::StationManager->value, WorkflowStepType::LineReview->value])))
+                ->whereHas('latestRevertedWorkflowStep', function (Builder $returned) use ($stationViewer, $lineViewer): void {
+                    // A later forward/approval ends the active reversion, even if the SDM returns to the same stage later.
+                    $returned->whereNotExists(MemoWorkflowStep::query()
+                        ->from('memo_workflow_steps as handoff')
+                        ->selectRaw('1')
+                        ->whereColumn('handoff.memo_id', 'memo_workflow_steps.memo_id')
+                        ->whereColumn('handoff.sequence', '>=', 'memo_workflow_steps.sequence')
+                        ->whereIn('handoff.decision', ['forwarded', 'approved']))
+                        ->when($stationViewer, fn (Builder $returned) => $returned->where('stage', WorkflowStepType::LineReview->value))
+                        ->when($lineViewer, fn (Builder $returned) => $returned->where(fn (Builder $returned) => $returned
+                            ->whereIn('stage', [WorkflowStepType::StationManager->value, WorkflowStepType::LineReview->value])
+                            ->orWhere(fn (Builder $returned) => $returned
+                                ->whereIn('stage', [WorkflowStepType::AmCmcToScrutiny->value, WorkflowStepType::AmCmcToDgm->value])
+                                ->whereExists(MemoWorkflowStep::query()
+                                    ->from('memo_workflow_steps as current_step')
+                                    ->selectRaw('1')
+                                    ->whereColumn('current_step.id', 'service_deficiency_memos.current_workflow_step_id')
+                                    ->where('current_step.stage', WorkflowStepType::LineReview->value)))));
+                }))
+            ->orWhere(fn (Builder $query) => $query
+                ->where('workflow_version', '<', 2)
+                ->whereIn('status', [MemoStatus::Submitted->value, MemoStatus::UnderReview->value])
+                ->whereHas('latestLineReturnAudit', fn (Builder $audit) => $audit
+                    ->where(fn (Builder $audit) => $audit
+                        ->where(fn (Builder $audit) => $audit
+                            ->where('after_values->stage', WorkflowStage::LineManager->value)
+                            ->where('service_deficiency_memos.current_stage', WorkflowStage::StationManager->value))
+                        ->when(! $stationViewer, fn (Builder $audit) => $audit
+                            ->orWhere(fn (Builder $audit) => $audit
+                                ->where('after_values->stage', WorkflowStage::OperationsManager->value)
+                                ->where('service_deficiency_memos.current_stage', WorkflowStage::LineManager->value)
+                                ->when($lineViewer, fn (Builder $audit) => $audit->where('after_values->returned_to', $user->id))))))));
     }
 
     private function scopeToPendingAssignmentSource(Builder $query, ?string $assignmentSource, ?User $user = null): Builder
@@ -785,6 +826,11 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
     public function findForUpdate(int $id): ServiceDeficiencyMemo
     {
         return ServiceDeficiencyMemo::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+    }
+
+    public function loadHandoverHistory(ServiceDeficiencyMemo $memo): void
+    {
+        $memo->loadMissing(['handovers', 'latestHandoverOpening', 'latestStationManagerHandoff', 'stationManagerApproval', 'lineManagerApproval', 'currentWorkflowStep']);
     }
 
     public function latestCmcAssessmentForUpdate(ServiceDeficiencyMemo $memo): ?MemoAssessment

@@ -131,15 +131,15 @@ class SdmMemoStatusFilterTest extends TestCase
             $this->actingAs($this->user($role))
                 ->get(route('sdm-memos.index'))
                 ->assertOk()
-                ->assertSee($role === UserRole::CmcStaff ? 'All SDMs' : 'All Memos')
-                ->assertDontSee('Transferred Memos');
+                ->assertSee('All SDMs')
+                ->assertDontSee('Transferred SDMs');
         }
 
         foreach ([UserRole::StationManager, UserRole::AssistantManager] as $role) {
             $this->actingAs($this->user($role))
                 ->get(route('sdm-memos.index'))
                 ->assertOk()
-                ->assertSee('Transferred Memos');
+                ->assertSee('Transferred SDMs');
         }
     }
 

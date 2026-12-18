@@ -127,6 +127,20 @@ export function createMemoAssessment(selectedClauses = []) {
             this.updateProposedTotal();
         },
 
+        clauseMaximum(id) {
+            const clause = this.clauses[id];
+
+            return clause?.calculation_type === 'maximum' ? clause.maximum ?? null : null;
+        },
+
+        clauseAmountError(id) {
+            const maximum = this.clauseMaximum(id);
+
+            return maximum !== null && Number(this.clauseAmounts[id]) > maximum
+                ? `Proposed amount cannot exceed ₹${Number(maximum).toLocaleString('en-IN')}.`
+                : '';
+        },
+
         updateClauseAmount(id, value) {
             this.clauseAmounts[id] = value;
             this.updateProposedTotal();

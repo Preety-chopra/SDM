@@ -32,7 +32,7 @@ class LineManagerDashboardMemosController extends Controller
                 'service' => $memo->service_type->code(),
                 'line' => LineCode::display($memo->line_code) ?: 'Not recorded',
                 'station' => $memo->station_name ?: 'Not recorded',
-                'status' => $memo->lineManagerStatusLabel(),
+                'status' => $memo->revertedStageLabel($request->user()) ?? $memo->lineManagerStatusLabel(),
                 'submitted_at' => $memo->submitted_at?->format('d M Y'),
                 'url' => route('sdm-memos.show', $memo),
             ])->values(),

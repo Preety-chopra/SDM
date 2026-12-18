@@ -54,7 +54,8 @@ class AftWorkflowTest extends TestCase
     public function test_aft_report_passes_through_every_reviewer_and_rejoins_the_penalty_workflow(): void
     {
         $this->actingAs($this->users['aft'])->get(route('sdm-memos.create'))
-            ->assertOk()->assertSee('Inspected station')->assertDontSee('name="station_manager_employee_number"', false);
+            ->assertOk()->assertSee('Inspected station')->assertDontSee('name="station_manager_employee_number"', false)
+            ->assertSee(json_encode(['label' => 'Forward to', 'value' => $this->users['dgm_aft']->name.' · DGM_AFT']));
         $memo = $this->submitReport();
         $this->assertSame(2, $memo->workflow_version);
         $this->actingAs($this->users['aft'])->get(route('sdm-memos.index'))

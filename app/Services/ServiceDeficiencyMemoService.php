@@ -13,6 +13,7 @@ use App\Enums\SdmType;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
+use App\Models\AuditLog;
 use App\Models\Contractor;
 use App\Models\MemoApproval;
 use App\Models\MemoAttachment;
@@ -43,10 +44,69 @@ final class ServiceDeficiencyMemoService
         private ServiceContractRepositoryInterface $contracts,
     ) {}
 
+    public function automaticSubmissionRecipient(User $creator): ?User
+    {
+        $role = match (true) {
+            $creator->hasRole(UserRole::CmcStaff->value) => UserRole::CmcTeamLead,
+            $creator->hasRole(UserRole::Aft->value) => UserRole::DgmAft,
+            default => null,
+        };
+
+        if ($role === null) {
+            return null;
+        }
+
+        $candidates = $this->users->enabledForRole($role->value);
+
+        return $candidates->count() === 1 ? $candidates->sole() : null;
+    }
+
     /** @param array<string, int|string> $filters */
     public function paginateFor(User $user, array $filters = [], ?WorkflowStage $pendingStage = null, ?string $category = null, ?AmCmcReceivedSdmTab $receivedTab = null, ?CmcVerificationSdmTab $verificationTab = null): LengthAwarePaginator
     {
         return $this->memos->paginateFor($user, $filters, $pendingStage, $category, $receivedTab, $verificationTab);
+    }
+
+    public function transferredMemoDetails(Collection $memos, User $sender): Collection
+    {
+        return $memos->mapWithKeys(function (ServiceDeficiencyMemo $memo) use ($sender): array {
+            $handover = $memo->handovers->last(fn (AuditLog $entry): bool => $entry->actor_id === $sender->id);
+            $prefix = $handover->event === 'memo.station_manager.handed_over' ? 'station_manager' : 'line_manager';
+
+            return [$memo->id => [
+                'name' => $handover->after_values[$prefix.'_name'] ?? null,
+                'employee_number' => $handover->after_values[$prefix.'_employee_number'] ?? null,
+                'received_at' => isset($handover->after_values['received_at'])
+                    ? CarbonImmutable::parse($handover->after_values['received_at'])
+                    : $this->handoverReceivedAt($memo, $sender, $prefix, $handover),
+                'sent_at' => $handover->created_at,
+            ]];
+        });
+    }
+
+    private function handoverReceivedAt(ServiceDeficiencyMemo $memo, User $sender, string $prefix, ?AuditLog $sent = null): ?\DateTimeInterface
+    {
+        $received = $memo->handovers->last(fn (AuditLog $entry): bool => $entry->event === 'memo.'.$prefix.'.handed_over'
+            && ($entry->after_values[$prefix.'_id'] ?? null) === $sender->id
+            && ($sent === null || $entry->id < $sent->id));
+        $forwardedAt = $prefix === 'line_manager' ? $memo->latestStationManagerHandoff?->created_at : null;
+
+        if ($forwardedAt !== null && ($sent === null || $forwardedAt <= $sent->created_at)
+            && ($received === null || $forwardedAt > $received->created_at)) {
+            return $forwardedAt;
+        }
+
+        return $received?->created_at ?? $memo->submitted_at;
+    }
+
+    private function recordHandoverOpen(ServiceDeficiencyMemo $memo, User $user): void
+    {
+        $this->memos->loadHandoverHistory($memo);
+        $handover = $memo->unreadHandoverFor($user);
+
+        if ($handover !== null) {
+            $this->audit->record($memo, $user, 'memo.handover.opened', [], ['handover_id' => $handover->id]);
+        }
     }
 
     /**
@@ -66,9 +126,9 @@ final class ServiceDeficiencyMemoService
     /**
      * @param  array<string, int|string>  $filters
      */
-    public function paginateSubmittedBy(User $user, array $filters = []): LengthAwarePaginator
+    public function paginateSubmittedBy(User $user, array $filters = [], ?string $category = null): LengthAwarePaginator
     {
-        return $this->memos->paginateSubmittedBy($user, $filters);
+        return $this->memos->paginateSubmittedBy($user, $filters, $category);
     }
 
     public function paginateDraftsBy(User $user): LengthAwarePaginator
@@ -188,6 +248,7 @@ final class ServiceDeficiencyMemoService
             $lockedMemo = $this->memos->findForUpdate($memo->id);
 
             $this->markStationManagerOpenedIfPending($lockedMemo, $user);
+            $this->recordHandoverOpen($lockedMemo, $user);
 
             return $lockedMemo;
         });
@@ -210,6 +271,8 @@ final class ServiceDeficiencyMemoService
                     'line_manager_opened_at' => $lockedMemo->line_manager_opened_at->toIso8601String(),
                 ]);
             }
+
+            $this->recordHandoverOpen($lockedMemo, $user);
 
             return $lockedMemo;
         });
@@ -545,6 +608,9 @@ final class ServiceDeficiencyMemoService
                 'station_manager_employee_number' => $assignment->assigned_employee_number,
             ];
 
+            $this->memos->loadHandoverHistory($lockedMemo);
+            $receivedAt = $this->handoverReceivedAt($lockedMemo, $actor, 'station_manager');
+
             $assignment->update([
                 'assigned_to' => $stationManager->id,
                 'assigned_name' => $stationManager->name,
@@ -558,6 +624,7 @@ final class ServiceDeficiencyMemoService
                     'station_manager_id' => $stationManager->id,
                     'station_manager_name' => $stationManager->name,
                     'station_manager_employee_number' => $stationManager->employee_number,
+                    ...($isAssignedStationManager ? ['received_at' => $receivedAt?->format(DATE_ATOM)] : []),
                 ]);
 
             return $lockedMemo->refresh();
@@ -657,6 +724,8 @@ final class ServiceDeficiencyMemoService
 
     private function recordLineManagerHandover(ServiceDeficiencyMemo $memo, User $actor, User $lineManager, MemoApproval|MemoWorkflowStep $assignment): void
     {
+        $this->memos->loadHandoverHistory($memo);
+        $receivedAt = $this->handoverReceivedAt($memo, $actor, 'line_manager');
         $before = [
             'line_manager_id' => $assignment->assigned_to,
             'line_manager_name' => $assignment->assigned_name,
@@ -669,6 +738,7 @@ final class ServiceDeficiencyMemoService
             'line_manager_id' => $lineManager->id,
             'line_manager_name' => $lineManager->name,
             'line_manager_employee_number' => $lineManager->employee_number,
+            'received_at' => $receivedAt?->format(DATE_ATOM),
         ]);
     }
 

@@ -430,7 +430,8 @@ class MemoTimelineVisibilityTest extends TestCase
             $response->assertSeeInOrder(['CMC return action', 'CMC forwarding after reassessment', 'Later CMC staff scrutiny', 'Current pending review'])
                 ->assertDontSee('Future pending scrutiny');
         } else {
-            $response->assertSeeInOrder(['CMC return action', 'Current pending review'])
+            $response->assertSee('CMC return action')
+                ->assertViewHas('timelineSteps', fn ($steps): bool => $steps->pluck('sequence')->all() === [1, 2, 5, 6, 8])
                 ->assertDontSee('CMC forwarding after reassessment')
                 ->assertDontSee('Later CMC staff scrutiny')
                 ->assertDontSee('Future pending scrutiny');

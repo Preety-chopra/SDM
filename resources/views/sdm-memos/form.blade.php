@@ -28,7 +28,11 @@
     $displayLineCode = \App\Support\LineCode::display($memo?->line_code ?? $station?->operationalLineCode());
     $displayLineName = $memo?->line_name ?? $station?->operationalLineName();
     $confirmationFields = [
-        ...($selectIssuanceLine ? [['label' => 'Line', 'name' => 'line_code']] : ($issuanceStations->isEmpty() ? [['label' => 'Line', 'value' => collect([$displayLineCode, $displayLineName])->filter()->join(' · ')]] : [])),
+        $selectIssuanceLine
+            ? ['label' => 'Line', 'name' => 'line_code']
+            : ($issuanceStations->isNotEmpty()
+                ? ['label' => 'Line', 'name' => 'station_id', 'optionData' => 'line']
+                : ['label' => 'Line', 'value' => collect([$displayLineCode, $displayLineName])->filter()->join(' · ')]),
         $issuanceStations->isNotEmpty()
             ? ['label' => $selectIssuanceLine ? 'Station' : 'Inspected station', 'name' => 'station_id']
             : ['label' => 'Station', 'value' => collect([$station?->code, $station?->name])->filter()->join(' · ')],
@@ -41,6 +45,10 @@
         ['label' => 'Incident time', 'name' => 'incident_time'],
         ...($showUrgentOption ? [['label' => 'Priority', 'name' => 'is_urgent', 'emptyValue' => 'Normal']] : []),
         ...($requiresForwarding ? [['label' => 'Forward to', 'name' => $forwardingField]] : []),
+        ...(! $requiresForwarding && $automaticSubmissionRecipient ? [[
+            'label' => 'Forward to',
+            'value' => collect([$automaticSubmissionRecipient->name, $automaticSubmissionRecipient->employee_number])->filter()->join(' · '),
+        ]] : []),
     ];
     $pageTitle = $memo ? ($isDraft ? 'Edit SDM draft' : 'Edit submitted SDM') : 'Create Service Deficiency Memo';
     $memoLocationLineCode = \App\Support\LineCode::display($displayLineCode);
@@ -120,7 +128,7 @@
                                 <select id="station_id" name="station_id" x-model="stationId" @change="syncContractor()" class="{{ $inputClass }}" required>
                                     <option value="">Select inspected station</option>
                                     @foreach($issuanceStations as $issuanceStation)
-                                        <option value="{{ $issuanceStation->id }}" data-station-name="{{ $issuanceStation->name }}">{{ $issuanceStation->code }} · {{ $issuanceStation->name }} ({{ $issuanceStation->operationalLineName() }})</option>
+                                        <option value="{{ $issuanceStation->id }}" data-station-name="{{ $issuanceStation->name }}" data-line="{{ collect([\App\Support\LineCode::display($issuanceStation->operationalLineCode()), $issuanceStation->operationalLineName()])->filter()->join(' · ') }}">{{ $issuanceStation->code }} · {{ $issuanceStation->name }} ({{ $issuanceStation->operationalLineName() }})</option>
                                     @endforeach
                                 </select>
                                 <x-input-error :messages="$errors->get('station_id')" class="mt-2"/>

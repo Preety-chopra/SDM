@@ -740,12 +740,12 @@ class AuthenticationTest extends TestCase
         $response = $this->actingAs($user)->get(route('sdm-memos.index', ['category' => $category]))
             ->assertOk()
             ->assertViewHas('memos', fn ($memos): bool => $memos->pluck('serial_number')->sort()->values()->all() === $expectedSerials)
-            ->assertViewHas('memoCategoryTabs', fn (array $tabs): bool => array_column($tabs, 'label') === ['All Memos', 'Pending Memos', 'Transferred Memos'])
+            ->assertViewHas('memoCategoryTabs', fn (array $tabs): bool => array_column($tabs, 'label') === ['All SDMs', 'Pending SDMs', 'Transferred SDMs', 'Reverted SDMs'])
             ->assertSee('name="category" value="'.$category.'"', false);
 
         preg_match('/<nav aria-label="SDM categories".*?<\/nav>/s', $response->getContent(), $navigation);
         $this->assertNotEmpty($navigation);
-        $this->assertMatchesRegularExpression('/<a\s+href="'.preg_quote(route('sdm-memos.index', ['category' => 'pending_action']), '/').'"\s+aria-current="page"[^>]*>Pending Memos<\/a>/s', $navigation[0]);
+        $this->assertMatchesRegularExpression('/<a\s+href="'.preg_quote(route('sdm-memos.index', ['category' => 'pending_action']), '/').'"\s+aria-current="page"[^>]*>Pending SDMs<\/a>/s', $navigation[0]);
     }
 
     #[TestWith(['pending_action'])]

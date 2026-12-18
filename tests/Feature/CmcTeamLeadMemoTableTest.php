@@ -151,8 +151,8 @@ class CmcTeamLeadMemoTableTest extends TestCase
 
         $this->actingAs($cmcSm)->get(route('sdm-memos.index', ['acknowledge_notifications' => 1]))
             ->assertOk()
-            ->assertSeeInOrder(['All Memos', 'SDMs Pending for CMC Staff Assignment', 'SDMs Processed by CMC Staff', 'SDMs Approved by DGM/CMC'])
-            ->assertDontSee('Pending Memos');
+            ->assertSeeInOrder(['All SDMs', 'SDMs Pending for CMC Staff Assignment', 'SDMs Processed by CMC Staff', 'SDMs Approved by DGM/CMC'])
+            ->assertDontSee('Pending SDMs');
 
         $response = $this->get(route('sdm-memos.index', ['category' => 'pending_cmc_staff_assignment']))
             ->assertOk()

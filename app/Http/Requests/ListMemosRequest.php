@@ -153,7 +153,7 @@ class ListMemosRequest extends FormRequest
     /** @return list<string> */
     private function allowedCategories(): array
     {
-        $categories = ['pending', 'transferred', 'pending_action', 'urgent_pending_action'];
+        $categories = ['pending', 'transferred', 'pending_action', 'urgent_pending_action', 'reverted'];
 
         if ($this->user()?->hasRole(UserRole::CmcStaff->value)) {
             $categories[] = 'processed';
