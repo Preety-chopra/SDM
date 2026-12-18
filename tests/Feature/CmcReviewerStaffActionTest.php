@@ -29,7 +29,7 @@ class CmcReviewerStaffActionTest extends TestCase
         return [
             'SM CMC' => [WorkflowStepType::CmcVerification],
             'Manager CMC' => [WorkflowStepType::AmCmcToDgm],
-            'DGM CMC' => [WorkflowStepType::DgmApproval],
+            'Dy. HOD/CMC' => [WorkflowStepType::DgmApproval],
         ];
     }
 

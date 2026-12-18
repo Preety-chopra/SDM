@@ -793,7 +793,7 @@ final class ServiceDeficiencyMemoService
 
         $isAft = $creator->hasRole(UserRole::Aft->value);
         if ($isAft) {
-            $assignments[WorkflowStepType::DgmAftReview->value] = $this->resolveDefaultAssignee(UserRole::DgmAft, 'DGM AFT');
+            $assignments[WorkflowStepType::DgmAftReview->value] = $this->resolveDefaultAssignee(UserRole::DgmAft, 'Dy. HOD/AFT');
             $assignments[WorkflowStepType::DgmCmcToReview->value] = $legacyAssignments[WorkflowStage::DeputyGeneralManager->value];
         }
         $stages = match (true) {
@@ -967,7 +967,7 @@ final class ServiceDeficiencyMemoService
                 WorkflowStage::StationManager->value => null,
                 WorkflowStage::LineManager->value => null,
                 WorkflowStage::OperationsManager->value => $this->resolveDefaultAssignee(UserRole::ManagerOperations, 'AM/Manager CMC'),
-                WorkflowStage::DeputyGeneralManager->value => $this->resolveDefaultAssignee(UserRole::DeputyGeneralManager, 'DGM/CMC'),
+                WorkflowStage::DeputyGeneralManager->value => $this->resolveDefaultAssignee(UserRole::DeputyGeneralManager, 'Dy. HOD/CMC'),
             ];
         }
         $isStationManager = $user->hasRole(UserRole::StationManager->value);
@@ -992,7 +992,7 @@ final class ServiceDeficiencyMemoService
             WorkflowStage::StationManager->value => $stationManager,
             WorkflowStage::LineManager->value => $lineManager,
             WorkflowStage::OperationsManager->value => $this->resolveDefaultAssignee(UserRole::ManagerOperations, 'AM/Manager CMC'),
-            WorkflowStage::DeputyGeneralManager->value => $this->resolveDefaultAssignee(UserRole::DeputyGeneralManager, 'DGM/CMC'),
+            WorkflowStage::DeputyGeneralManager->value => $this->resolveDefaultAssignee(UserRole::DeputyGeneralManager, 'Dy. HOD/CMC'),
         ];
     }
 

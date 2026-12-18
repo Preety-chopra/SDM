@@ -28,7 +28,7 @@ class CmcTeamLeadSidebarTest extends TestCase
             'SDMs Pending for CMC Staff Assignment',
             'SDMs assigned to CMC staff',
             'SDMs Processed by CMC Staff',
-            'SDMs Approved by DGM/CMC',
+            'SDMs Approved by Dy. HOD/CMC',
             'Reverted SDMs',
         ], $links->map(fn ($link): string => trim($link->textContent))->all());
         $this->assertSame([
@@ -44,7 +44,7 @@ class CmcTeamLeadSidebarTest extends TestCase
     #[TestWith(['pending_cmc_staff_assignment', null, 'SDMs Pending for CMC Staff Assignment'])]
     #[TestWith(['assigned_to_cmc_staff', null, 'SDMs assigned to CMC staff'])]
     #[TestWith(['processed_by_cmc_staff', null, 'SDMs Processed by CMC Staff'])]
-    #[TestWith(['approved_by_dgm_cmc', null, 'SDMs Approved by DGM/CMC'])]
+    #[TestWith(['approved_by_dgm_cmc', null, 'SDMs Approved by Dy. HOD/CMC'])]
     #[TestWith(['reverted', null, 'Reverted SDMs'])]
     #[TestWith(['received_from_lines', 'pending', 'SDMs Pending for CMC Staff Assignment'])]
     #[TestWith([null, null, null])]

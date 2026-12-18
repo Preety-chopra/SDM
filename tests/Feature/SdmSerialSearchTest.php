@@ -160,7 +160,7 @@ class SdmSerialSearchTest extends TestCase
             'AM/Manager CMC' => [UserRole::ManagerOperations, WorkflowStepType::AmCmcToScrutiny, 'workflowRoleDashboard'],
             'CMC SM' => [UserRole::CmcTeamLead, WorkflowStepType::CmcAssignment, 'workflowRoleDashboard'],
             'CMC staff' => [UserRole::CmcStaff, WorkflowStepType::CmcAssessment, 'workflowRoleDashboard'],
-            'DGM CMC' => [UserRole::DeputyGeneralManager, WorkflowStepType::DgmApproval, 'workflowRoleDashboard'],
+            'Dy. HOD/CMC' => [UserRole::DeputyGeneralManager, WorkflowStepType::DgmApproval, 'workflowRoleDashboard'],
         ];
     }
 

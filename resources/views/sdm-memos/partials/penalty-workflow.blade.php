@@ -54,7 +54,7 @@
         ],
         ['label' => 'Proposed penalty amount', 'name' => 'proposed_total', 'format' => 'rupees'],
         ...($isStationManagerConfirmation ? [] : [
-            ['label' => 'Negative points', 'name' => 'negative_points'],
+            ...($lineReviewStage ? [] : [['label' => 'Negative points', 'name' => 'negative_points']]),
             ['label' => 'Staff action', 'name' => 'staff_action'],
             ['label' => 'Bill month', 'name' => 'bill_month'],
             ['label' => 'Monthly bill value', 'name' => 'monthly_bill_value'],
@@ -76,7 +76,7 @@
                 <svg aria-hidden="true" class="h-5 w-5 text-emerald-700 dark:text-emerald-400" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.78-9.72a.75.75 0 0 0-1.06-1.06L9 10.94 7.28 9.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.06 0l4.25-4.25Z" clip-rule="evenodd" />
                 </svg>
-                Approved by DGM/CMC
+                Approved by Dy. HOD/CMC
             </h4>
             <dl class="grid gap-3 border-t border-emerald-200 pt-3 text-sm dark:border-emerald-800 md:grid-cols-3">
                 <div>
@@ -150,15 +150,17 @@
                                 </span>
                             </div>
 
-                            <!-- Proposed Action Box -->
-                            <div class="flex flex-col justify-center rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 shadow-sm dark:border-amber-900/50 dark:bg-amber-950/40">
-                                <span class="text-xs font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                                    Proposed Action
-                                </span>
-                                <span class="mt-0.5 text-lg font-bold text-amber-900 dark:text-amber-100">
-                                    {{ str($assessment->staff_action)->headline() }}
-                                </span>
-                            </div>
+                            @if($assessment->source_stage !== \App\Enums\WorkflowStepType::LineReview->value)
+                                <!-- Proposed Action Box -->
+                                <div class="flex flex-col justify-center rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 shadow-sm dark:border-amber-900/50 dark:bg-amber-950/40">
+                                    <span class="text-xs font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                                        Proposed Action
+                                    </span>
+                                    <span class="mt-0.5 text-lg font-bold text-amber-900 dark:text-amber-100">
+                                        {{ str($assessment->staff_action)->headline() }}
+                                    </span>
+                                </div>
+                            @endif
                         </div>
                     @endif
 
@@ -408,8 +410,9 @@
             @if($cmcStage)
                 <div class="grid gap-4 md:grid-cols-3">
                     <div>
-                        <x-input-label value="Total proposed amount" required/>
-                        <input name="proposed_total" type="number" min="0" step="1" value="{{ old('proposed_total', $wholeAmountInput($latestAssessment?->proposed_total)) }}" x-model="proposedTotal" class="{{ $inputClass }}" required>
+                        <x-input-label for="assessment-proposed-total" value="Total proposed amount" required/>
+                        <input id="assessment-proposed-total" name="proposed_total" type="number" min="0" step="1" value="{{ old('proposed_total', $wholeAmountInput($latestAssessment?->proposed_total)) }}" x-model="proposedTotal" @input="updateProposedTotalInput($event.target.value, $event.target.validity.badInput)" x-effect="$el.setCustomValidity(proposedTotalError)" :aria-invalid="!!proposedTotalError" aria-describedby="assessment-proposed-total-error" class="{{ $inputClass }} penalty-amount-input" required>
+                        <p id="assessment-proposed-total-error" x-cloak x-show="proposedTotalError" x-text="proposedTotalError" role="status" class="mt-2 text-sm text-red-600 dark:text-red-400"></p>
                         <x-input-error :messages="$errors->get('proposed_total')" class="mt-2"/>
                     </div>
                     <div><x-input-label value="Negative points" required/><input name="negative_points" type="number" min="0" value="{{ old('negative_points', $negativePointsPrefill) }}" x-model="negativePoints" class="{{ $inputClass }}" required></div>
@@ -478,13 +481,13 @@
                     <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to AM/Manager CMC</button>
                 @elseif($amCmcToDgmStage)
                     <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Revert to SM/CMC for rechecking</button>
-                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to DGM/CMC</button>
+                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to Dy. HOD/CMC</button>
                 @elseif($dgmStage)
                     <button name="action" value="return" class="rounded-lg border border-amber-600 px-5 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">Revert to AM/Manager CMC</button>
                     <button name="action" value="cancel" data-sdm-confirm data-confirmation-action="Cancel SDM" class="rounded-lg bg-rose-700 px-5 py-2.5 text-sm font-semibold text-white">Cancel</button>
                     <button name="action" value="approve" data-sdm-confirm data-confirmation-action="Approve assessment" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Approve assessment</button>
                 @elseif($currentStep->stage === \App\Enums\WorkflowStepType::DgmAftReview)
-                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to DGM/CMC</button>
+                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to Dy. HOD/CMC</button>
                 @elseif($currentStep->stage === \App\Enums\WorkflowStepType::DgmCmcToReview)
                     <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to AM CMC for review</button>
                 @else

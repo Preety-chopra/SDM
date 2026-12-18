@@ -50,7 +50,7 @@ class AftCashCheckReportController extends Controller
         $report = $this->reports->save(null, $request->user(), $request->validated());
 
         return to_route('aft-cash-check-reports.'.($report->status === 'draft' ? 'edit' : 'show'), $report)
-            ->with('status', $report->status === 'draft' ? 'Cash-check report draft saved.' : 'Cash-check report submitted to DGM AFT.');
+            ->with('status', $report->status === 'draft' ? 'Cash-check report draft saved.' : 'Cash-check report submitted to Dy. HOD/AFT.');
     }
 
     public function edit(AftCashCheckReport $aftCashCheckReport): View
@@ -74,14 +74,14 @@ class AftCashCheckReportController extends Controller
     {
         $report = $this->reports->save($aftCashCheckReport, $request->user(), $request->validated());
 
-        return to_route('aft-cash-check-reports.show', $report)->with('status', $report->status === 'draft' ? 'Cash-check report draft saved.' : 'Cash-check report submitted to DGM AFT.');
+        return to_route('aft-cash-check-reports.show', $report)->with('status', $report->status === 'draft' ? 'Cash-check report draft saved.' : 'Cash-check report submitted to Dy. HOD/AFT.');
     }
 
     public function submit(SubmitAftCashCheckReportRequest $request, AftCashCheckReport $aftCashCheckReport): RedirectResponse
     {
         $report = $this->reports->save($aftCashCheckReport, $request->user(), $request->validated());
 
-        return to_route('aft-cash-check-reports.show', $report)->with('status', 'Cash-check report submitted to DGM AFT.');
+        return to_route('aft-cash-check-reports.show', $report)->with('status', 'Cash-check report submitted to Dy. HOD/AFT.');
     }
 
     public function show(AftCashCheckReport $aftCashCheckReport): View

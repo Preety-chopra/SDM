@@ -28,7 +28,7 @@
                 </p>
                 <div>
                     <x-input-label :for="$prefix.'-proposed-amount'" value="Proposed amount" required/>
-                    <input id="{{ $prefix }}-proposed-amount" type="number" min="0" step="1" x-model="clauseAmounts['{{ $clause->id }}']" @input="updateClauseAmount('{{ $clause->id }}', $event.target.value)" :max="clauseMaximum('{{ $clause->id }}')" :aria-invalid="!!clauseAmountError('{{ $clause->id }}')" aria-describedby="{{ $prefix }}-proposed-amount-error" required class="{{ $inputClass }}">
+                    <input id="{{ $prefix }}-proposed-amount" type="number" min="0" step="1" x-model="clauseAmounts['{{ $clause->id }}']" @input="updateClauseAmount('{{ $clause->id }}', $event.target.value, $event.target.validity.badInput)" :max="clauseMaximum('{{ $clause->id }}')" x-effect="$el.setCustomValidity(clauseAmountError('{{ $clause->id }}'))" :aria-invalid="!!clauseAmountError('{{ $clause->id }}')" aria-describedby="{{ $prefix }}-proposed-amount-error" required class="{{ $inputClass }} penalty-amount-input">
                     <x-penalty-amount-error :clause-id="$clause->id" :id="$prefix.'-proposed-amount-error'" />
                 </div>
             @endif

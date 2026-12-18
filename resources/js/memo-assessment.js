@@ -3,7 +3,9 @@ export function createMemoAssessment(selectedClauses = []) {
         selectedClauses,
         showAllClauses: false,
         clauseAmounts: {},
+        clauseBadInputs: {},
         proposedTotal: '',
+        proposedTotalBadInput: false,
         deficiencyOptions: [],
         clauses: {},
         additionalDeficiencies: {},
@@ -115,6 +117,7 @@ export function createMemoAssessment(selectedClauses = []) {
                 const delay = (minutes(details.actual_reporting_time) - minutes(details.booked_shift_from) + 1440) % 1440;
                 const amount = delay <= 10 ? 0 : delay <= 30 ? 100 : delay <= 60 ? 200 : delay <= 120 ? 300 : 500;
                 this.clauseAmounts[id] = Math.min(amount, clause?.maximum ?? amount);
+                this.clauseBadInputs[id] = false;
             }
             if (type === 'cash_check' && clause && (details.amount || details.hidden_cash_amount)) {
                 const mismatch = Number(details.amount || 0);
@@ -122,6 +125,7 @@ export function createMemoAssessment(selectedClauses = []) {
                 const amounts = clause.cash_amounts || [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000];
                 const amount = Number(amounts[limits.findIndex((limit) => mismatch <= limit)]);
                 this.clauseAmounts[id] = Math.min(amount, clause.maximum ?? amount);
+                this.clauseBadInputs[id] = false;
             }
             this.updateNegativePoints();
             this.updateProposedTotal();
@@ -134,21 +138,72 @@ export function createMemoAssessment(selectedClauses = []) {
         },
 
         clauseAmountError(id) {
-            const maximum = this.clauseMaximum(id);
+            const value = this.clauseAmounts[id];
+            if (value === undefined) return '';
 
-            return maximum !== null && Number(this.clauseAmounts[id]) > maximum
-                ? `Proposed amount cannot exceed ₹${Number(maximum).toLocaleString('en-IN')}.`
+            const error = this.penaltyAmountError(value, 'Proposed amount', this.clauseBadInputs[id]);
+            if (error) return error;
+
+            const maximum = this.clauseMaximum(id);
+            if (maximum !== null && Number(value) > maximum) {
+                return `Proposed amount cannot exceed ₹${Number(maximum).toLocaleString('en-IN')}.`;
+            }
+
+            const expected = this.calculatedClauseAmount(id);
+
+            return expected !== null && Number(value) !== expected
+                ? `Proposed amount must use the contractual calculation of ₹${expected.toLocaleString('en-IN')}.`
                 : '';
         },
 
-        updateClauseAmount(id, value) {
+        penaltyAmountError(value, label, badInput = false) {
+            const name = label.toLowerCase();
+            const text = String(value ?? '').trim();
+            if (badInput) return `Enter a numeric ${name}.`;
+            if (text === '') return `${label} is required.`;
+            if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text) || !Number.isFinite(Number(text))) {
+                return `Enter a numeric ${name}.`;
+            }
+            if (Number(text) < 0) return `${label} cannot be negative.`;
+            if (!Number.isInteger(Number(text))) return `Enter the ${name} in whole rupees.`;
+
+            return '';
+        },
+
+        calculatedClauseAmount(id) {
+            const clause = this.clauses[id];
+            if (!['fixed', 'per_day_per_worker', 'fixed_plus_cost'].includes(clause?.calculation_type)) return null;
+            if (clause.calculated_amount != null) return Math.round(Number(clause.calculated_amount));
+            if (clause?.base_amount == null) return null;
+            const base = Number(clause.base_amount);
+            const inputs = clause.inputs || {};
+            switch (clause.calculation_type) {
+                case 'fixed': return Math.round(base);
+                case 'per_day_per_worker': return Math.round(base * Number(inputs.days || 0) * Number(inputs.workers || 0));
+                case 'fixed_plus_cost': return Math.round(base + Number(inputs.additional_cost || 0));
+                default: return null;
+            }
+        },
+
+        get proposedTotalError() {
+            return this.penaltyAmountError(this.proposedTotal, 'Total proposed amount', this.proposedTotalBadInput);
+        },
+
+        updateProposedTotalInput(value, badInput = false) {
+            this.proposedTotal = value;
+            this.proposedTotalBadInput = badInput;
+        },
+
+        updateClauseAmount(id, value, badInput = false) {
             this.clauseAmounts[id] = value;
+            this.clauseBadInputs[id] = badInput;
             this.updateProposedTotal();
         },
 
         updateCalculation(id, field, value) {
             const clause = this.clauses[id];
             if (!clause) return;
+            this.clauseBadInputs[id] = false;
             clause.inputs = { ...clause.inputs, [field]: value };
             if (clause.calculation_type === 'per_day_per_worker') {
                 this.clauseAmounts[id] = Math.round(Number(clause.base_amount) * Number(clause.inputs.days || 0) * Number(clause.inputs.workers || 0));
@@ -171,6 +226,7 @@ export function createMemoAssessment(selectedClauses = []) {
         },
 
         updateProposedTotal() {
+            this.proposedTotalBadInput = false;
             this.proposedTotal = this.selectedClauses.reduce(
                 (total, id) => total + (Number(this.clauseAmounts[id]) || 0),
                 0,

@@ -88,7 +88,7 @@ class CmcStaffInitiatedWorkflowTest extends TestCase
         $this->forwardSm($context, $memo);
         $this->assertSame($context['manager']->id, $memo->fresh()->currentWorkflowStep->assigned_to);
         $this->actingAs($context['manager'])->get(route('sdm-memos.show', $memo))->assertOk()
-            ->assertSee('Forward to DGM/CMC')->assertSee('Revert to SM/CMC')
+            ->assertSee('Forward to Dy. HOD/CMC')->assertSee('Revert to SM/CMC')
             ->assertDontSee('Revert to AM/Manager (Line)');
         $this->post(route('sdm-memos.workflow.store', $memo), ['action' => 'return_to_line', 'remarks' => 'No line route.'])->assertForbidden();
         $this->post(route('sdm-memos.workflow.store', $memo), ['action' => 'return', 'remarks' => 'Review the proposal.'])

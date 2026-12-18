@@ -61,7 +61,7 @@ class AftWorkflowTest extends TestCase
         $this->actingAs($this->users['aft'])->get(route('sdm-memos.index'))
             ->assertOk()->assertSee($memo->serial_number);
         $this->actingAs($this->users['dgm_aft'])->get(route('dashboard'))
-            ->assertOk()->assertSee('DGM AFT Dashboard')
+            ->assertOk()->assertSee('Dy. HOD/AFT Dashboard')
             ->assertDontSee($memo->serial_number);
         $this->assertSame([
             'dgm_aft_review', 'dgm_cmc_to_review', 'am_cmc_to_scrutiny', 'cmc_assignment',

@@ -66,9 +66,9 @@ final class CmcSdmSummaryWorkbook
             }
             $notes = [
                 'Raised month uses the first submission date. Counts show the current workflow position, not a historical month-end snapshot.',
-                'Processed = SDMs with any recorded DGM CMC action, counted once, including returned, forwarded, approved or cancelled SDMs.',
+                'Processed = SDMs with any recorded Dy. HOD/CMC action, counted once, including returned, forwarded, approved or cancelled SDMs.',
                 'Total SDM = all pending columns + processed. Drafts and deleted SDMs are excluded.',
-                'Cancelled before DGM CMC action: '.$report['totals']['excluded_cancelled'].' (excluded from pending and total).',
+                'Cancelled before Dy. HOD/CMC action: '.$report['totals']['excluded_cancelled'].' (excluded from pending and total).',
             ];
             foreach ($notes as $note) {
                 $row++;

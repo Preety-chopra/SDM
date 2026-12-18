@@ -670,7 +670,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertDontSee('SM CMC – Review')
             ->assertDontSee('CMC Staff – Review and Assessment')
             ->assertDontSee('AM/Manager CMC – Final Review')
-            ->assertDontSee('DGM/CMC – Final Approval');
+            ->assertDontSee('Dy. HOD/CMC – Final Approval');
         $this->actingAs($stationManager)->get(route('sdm-memos.show', $memo))
             ->assertOk()
             ->assertDontSee('Contract assessment')
@@ -681,7 +681,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertDontSee('SM CMC – Review')
             ->assertDontSee('CMC Staff – Review and Assessment')
             ->assertDontSee('AM/Manager CMC – Final Review')
-            ->assertDontSee('DGM/CMC – Final Approval')
+            ->assertDontSee('Dy. HOD/CMC – Final Approval')
             ->assertSee('Remarks (optional)')
             ->assertDontSee('value="cancel"', false)
             ->assertDontSee('Cancel SDM')
@@ -743,7 +743,7 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertSee('data-timeline-state="forwarded"', false)
             ->assertSee('data-timeline-state="current"', false)
             ->assertDontSee('AM/Manager CMC – Initial Review')
-            ->assertDontSee('DGM/CMC – Final Approval')
+            ->assertDontSee('Dy. HOD/CMC – Final Approval')
             ->assertDontSee('value="cancel"', false)
             ->assertDontSee('Cancel SDM')
             ->assertSee('name="action" value="cancel_after_counselling" data-sdm-confirm data-confirmation-action="Cancel after counselling"', false)
@@ -869,7 +869,7 @@ class ContractPenaltyWorkflowTest extends TestCase
         $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
             ->assertSeeTextInOrder([
-                'Contract assessment', 'Approved by DGM/CMC',
+                'Contract assessment', 'Approved by Dy. HOD/CMC',
                 'Approved Penalty Amount', '₹175', 'Approved Negative Points', '2', 'Action', 'Warning',
                 'AM/Manager (Line) Review 1',
             ])
@@ -2084,6 +2084,22 @@ class ContractPenaltyWorkflowTest extends TestCase
         $this->assertSame(CashMismatchPenalty::defaultAmounts(), PenaltyClauseTemplates::for(SdmType::Ticketing)[9]['parameters']['cash_mismatch_penalty_amounts']);
     }
 
+    public function test_penalty_input_options_use_the_recorded_cash_calculation(): void
+    {
+        $cmcStaff = $this->user(UserRole::CmcStaff);
+        $contractor = Contractor::factory()->create();
+        $contract = $this->contract($contractor, $cmcStaff, SdmType::Ticketing, 'TVS/FRONTEND');
+        $clause = $contract->penaltyClauses()->where('serial_number', 10)->sole();
+        $memo = ServiceDeficiencyMemo::factory()->create(['service_contract_id' => $contract->id]);
+        $memo->deficiencies()->create(['type' => DeficiencyType::CashCheck->value]);
+        $memo->cashCheck()->create(['difference_amount' => '-12.00']);
+
+        $options = app(MemoAssessmentService::class)->clauseInputOptions($memo->fresh());
+
+        $this->assertSame(100.0, $options[$clause->id]['calculated_amount']);
+        $this->assertNull($options[$contract->penaltyClauses()->where('serial_number', 1)->sole()->id]['calculated_amount']);
+    }
+
     public function test_create_form_keeps_active_contract_resolution_in_the_backend(): void
     {
         [$stationUser] = $this->workflowUsers();
@@ -2173,8 +2189,13 @@ class ContractPenaltyWorkflowTest extends TestCase
         }
 
         if ($stage === WorkflowStepType::LineReview->value) {
+            $this->assertNotContains('Negative points', array_column($fields, 'label'));
             $this->assertSame('proposed_total', collect($fields)->firstWhere('label', 'Proposed penalty amount')['name']);
             $this->assertSame(1, $xpath->query('.//input[@name="proposed_total" and @x-model="proposedTotal"]', $form)->length);
+        }
+
+        if ($stage === WorkflowStepType::CmcAssessment->value) {
+            $this->assertContains(['label' => 'Negative points', 'name' => 'negative_points'], $fields);
         }
     }
 

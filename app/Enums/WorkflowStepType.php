@@ -25,9 +25,9 @@ enum WorkflowStepType: string
             self::CmcAssessment => 'CMC Staff – Review and Assessment',
             self::CmcVerification => 'SM CMC – Assessment Verification',
             self::AmCmcToDgm => 'AM/Manager CMC – Final Review',
-            self::DgmApproval => 'DGM/CMC – Final Approval',
-            self::DgmAftReview => 'DGM AFT inspection report review',
-            self::DgmCmcToReview => 'DGM/CMC forwarding inspection report to AM CMC',
+            self::DgmApproval => 'Dy. HOD/CMC – Final Approval',
+            self::DgmAftReview => 'Dy. HOD/AFT inspection report review',
+            self::DgmCmcToReview => 'Dy. HOD/CMC forwarding inspection report to AM CMC',
         };
     }
 

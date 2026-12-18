@@ -86,7 +86,7 @@ class AftCashCheckReportTest extends TestCase
 
         $this->actingAs($reviewers['dgm_aft'])->withSession(['pending_sdm_summary' => ['total' => 1, 'urgent' => 1]])
             ->get(route('dashboard'))
-            ->assertOk()->assertSee('DGM AFT Dashboard')->assertSee($report->report_number)
+            ->assertOk()->assertSee('Dy. HOD/AFT Dashboard')->assertSee($report->report_number)
             ->assertSee('Pending with me')->assertSee('AFT cash checks')
             ->assertDontSee('Service Deficiency Memo (SDM)')
             ->assertDontSee('Current workflow status')
@@ -130,7 +130,7 @@ class AftCashCheckReportTest extends TestCase
         $report = $this->submit($aft, $this->station());
 
         $this->actingAs($reviewers['dgm_aft'])->get(route('aft-cash-check-reports.show', $report))
-            ->assertOk()->assertSee('SARTAJ AHAMAD')->assertSee('Forward to DGM CMC')
+            ->assertOk()->assertSee('SARTAJ AHAMAD')->assertSee('Forward to Dy. HOD/CMC')
             ->assertDontSee('Service Deficiency Memo (SDM)');
         $this->post(route('aft-cash-check-reports.workflow', $report), [
             'action' => 'forward', 'remarks' => 'Cash-check report checked.',

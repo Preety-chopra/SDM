@@ -41,6 +41,11 @@
 }
 
 @layer components {
+    .penalty-amount-input[aria-invalid='true'],
+    .penalty-amount-input[aria-invalid='true']:focus {
+        @apply border-red-600 ring-red-600 dark:border-red-400 dark:ring-red-400 !important;
+    }
+
     .table-column-options {
         max-width: calc(100vw - 2rem);
         max-height: calc(100dvh - 2rem);

@@ -31,8 +31,8 @@ enum MemoStatus: string
             self::CmcAssignment => 'CMC Assignment',
             self::CmcScrutiny => 'CMC Scrutiny',
             self::DgmApproval => 'DGM Approval',
-            self::DgmAftReview => 'DGM AFT Review',
-            self::DgmCmcReview => 'DGM CMC Inspection Review',
+            self::DgmAftReview => 'Dy. HOD/AFT Review',
+            self::DgmCmcReview => 'Dy. HOD/CMC Inspection Review',
             default => Str::headline($this->value),
         };
     }

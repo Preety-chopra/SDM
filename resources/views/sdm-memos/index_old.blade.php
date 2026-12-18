@@ -243,7 +243,7 @@
                             <x-input-label for="bulk_cmc_action" value="Action" />
                             <select id="bulk_cmc_action" name="action" x-model="action" class="mt-1 block w-full rounded-lg border-emerald-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-emerald-800 dark:bg-gray-900 dark:text-gray-100">
                                 @if($bulkAmCmcReview)
-                                    <option value="forward">Send to DGM/CMC for approval</option>
+                                    <option value="forward">Send to Dy. HOD/CMC for approval</option>
                                     <option value="return">Revert to SM/CMC for rechecking</option>
                                 @else
                                     <option value="forward">Forward to AM/Manager CMC</option>

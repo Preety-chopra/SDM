@@ -38,7 +38,7 @@ class StaffRecallWarningTest extends TestCase
 
         $this->actingAs($viewer)->get(route('sdm-memos.show', $current))->assertOk()
             ->assertSee('Staff is already recalled')
-            ->assertSee('A recall for this staff member has already been approved by DGM/CMC.');
+            ->assertSee('A recall for this staff member has already been approved by Dy. HOD/CMC.');
     }
 
     #[TestWith(['proposed', 'recall'])]

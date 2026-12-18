@@ -71,7 +71,7 @@ class LineManagerStatusVisibilityTest extends TestCase
             };
             $this->get(route('sdm-memos.show', $memo))->assertOk()
                 ->assertSeeText($label)
-                ->assertDontSeeText('DGM/CMC – Final Approval')
+                ->assertDontSeeText('Dy. HOD/CMC – Final Approval')
                 ->assertDontSeeText('DGM/O')
                 ->assertDontSeeText('DOWNSTREAM-ONLY-REMARKS')
                 ->assertDontSeeText('CMC Staff – Review and Assessment');

@@ -25,9 +25,9 @@ enum UserRole: string
             self::ManagerOperations => 'AM/AM/Manager CMC',
             self::CmcTeamLead => 'CMC SM',
             self::CmcStaff => 'CMC Staff',
-            self::DeputyGeneralManager => 'DGM/CMC',
+            self::DeputyGeneralManager => 'Dy. HOD/CMC',
             self::Aft => 'AFT (Anti Fraud Team)',
-            self::DgmAft => 'DGM AFT',
+            self::DgmAft => 'Dy. HOD/AFT',
         };
     }
 
@@ -43,7 +43,7 @@ enum UserRole: string
             self::CmcStaff => 'CMC Staff Users',
             self::DeputyGeneralManager => 'DGM/O Users',
             self::Aft => 'AFT Users',
-            self::DgmAft => 'DGM AFT Users',
+            self::DgmAft => 'Dy. HOD/AFT Users',
         };
     }
 

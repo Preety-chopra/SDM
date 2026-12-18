@@ -97,12 +97,15 @@ final class MemoAssessmentService
 
     public function clauseInputOptions(ServiceDeficiencyMemo $memo): array
     {
+        $memo->loadMissing(['deficiencies.lateReporting', 'cashCheck']);
+
         return $memo->serviceContract?->penaltyClauses->mapWithKeys(fn (ContractPenaltyClause $clause): array => [
             $clause->id => [
                 'amount' => $clause->wholeRupeeMaximum() ?? $clause->suggestedAmount([]),
                 'maximum' => $clause->wholeRupeeMaximum(),
                 'base_amount' => $clause->base_amount,
                 'calculation_type' => $clause->calculation_type->value,
+                'calculated_amount' => $this->lateReportingPenalty($memo, $clause) ?? $this->cashMismatchPenalty($memo, $clause),
                 'inputs' => [],
                 'cash_amounts' => $clause->parameters['cash_mismatch_penalty_amounts'] ?? CashMismatchPenalty::defaultAmounts(),
             ],

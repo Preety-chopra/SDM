@@ -95,9 +95,9 @@ final class WorkflowRoleDashboardService
     {
         return match ($role) {
             UserRole::DgmAft => [
-                'title' => 'DGM AFT Dashboard',
+                'title' => 'Dy. HOD/AFT Dashboard',
                 // 'eyebrow' => 'Anti Fraud Team inspections',
-                'description' => 'Review inspection reports and forward them to DGM CMC.',
+                'description' => 'Review inspection reports and forward them to Dy. HOD/CMC.',
                 'completed_label' => 'Reports forwarded',
             ],
             UserRole::ManagerOperations => [
@@ -119,7 +119,7 @@ final class WorkflowRoleDashboardService
                 'completed_label' => 'Assessment completed',
             ],
             UserRole::DeputyGeneralManager => [
-                'title' => 'DGM/CMC Dashboard',
+                'title' => 'Dy. HOD/CMC Dashboard',
                 // 'eyebrow' => 'My approval portfolio',
                 'description' => 'Track SDMs routed to you for final CMC approval.',
                 'completed_label' => 'Decisions completed',

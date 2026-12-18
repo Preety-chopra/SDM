@@ -26,7 +26,7 @@ class ManagerCmcSidebarTest extends TestCase
             'SDMs Received From Line Managers',
             'SDMs forwarded to SM CMC',
             'SDMs Processed By CMC',
-            'SDMs Approved By DGM/CMC',
+            'SDMs Approved By Dy. HOD/CMC',
             'Reverted SDMs',
         ], collect($links)->map(fn (\DOMElement $link): string => trim($link->textContent))->all());
         $this->assertSame([
@@ -44,7 +44,7 @@ class ManagerCmcSidebarTest extends TestCase
     #[TestWith(['received_from_lines', 'SDMs Received From Line Managers'])]
     #[TestWith(['forwarded_to_sm_cmc', 'SDMs forwarded to SM CMC'])]
     #[TestWith(['processed_by_cmc', 'SDMs Processed By CMC'])]
-    #[TestWith(['approved_by_dgm_cmc', 'SDMs Approved By DGM/CMC'])]
+    #[TestWith(['approved_by_dgm_cmc', 'SDMs Approved By Dy. HOD/CMC'])]
     #[TestWith(['reverted', 'Reverted SDMs'])]
     public function test_manager_cmc_sidebar_marks_only_the_open_sdm_view_as_current(?string $category, string $label): void
     {
@@ -77,7 +77,7 @@ class ManagerCmcSidebarTest extends TestCase
                 ->assertDontSee('title="SDMs Received From Line Managers"', false)
                 ->assertDontSee('title="SDMs forwarded to SM CMC"', false)
                 ->assertDontSee('title="SDMs Processed By CMC"', false)
-                ->assertDontSee('title="SDMs Approved By DGM/CMC"', false);
+                ->assertDontSee('title="SDMs Approved By Dy. HOD/CMC"', false);
         }
     }
 

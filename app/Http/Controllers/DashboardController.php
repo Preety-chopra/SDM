@@ -59,7 +59,7 @@ class DashboardController extends Controller
             Gate::authorize('viewAny', AftCashCheckReport::class);
 
             return view('aft-cash-check-reports.index', [
-                'title' => 'DGM AFT Dashboard',
+                'title' => 'Dy. HOD/AFT Dashboard',
                 'reports' => $this->cashChecks->paginateFor($request->user(), pending: true),
                 'pending' => true,
                 'sdmChart' => $sdmChart,

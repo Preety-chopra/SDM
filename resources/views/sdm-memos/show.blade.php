@@ -49,7 +49,7 @@
             @if($showStaffRecallWarning)
                 <div role="alert" class="flex flex-col gap-1 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
                     <p class="font-semibold">Staff is already recalled</p>
-                    <p class="text-sm">A recall for this staff member has already been approved by DGM/CMC.</p>
+                    <p class="text-sm">A recall for this staff member has already been approved by Dy. HOD/CMC.</p>
                 </div>
             @endif
             {{-- @can('viewEmployeeHistory', \App\Models\ServiceDeficiencyMemo::class)

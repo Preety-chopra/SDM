@@ -210,11 +210,11 @@ class WorkflowRoleDashboardTest extends TestCase
         $this->actingAs($dgm)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertViewHas('workflowRoleDashboard', fn (array $dashboard): bool => $dashboard['title'] === 'DGM/CMC Dashboard'
+            ->assertViewHas('workflowRoleDashboard', fn (array $dashboard): bool => $dashboard['title'] === 'Dy. HOD/CMC Dashboard'
                 && $dashboard['total_received'] === 2
                 && $dashboard['pending_count'] === 1
                 && $dashboard['completed_count'] === 1)
-            ->assertSee('DGM/CMC Dashboard')
+            ->assertSee('Dy. HOD/CMC Dashboard')
             ->assertDontSee('OTHER-DGM')
             ->assertViewHas('workflowRoleDashboard', fn (array $dashboard): bool => $dashboard['recent_sdms']->modelKeys() === [$approved->id, $pending->id]);
     }

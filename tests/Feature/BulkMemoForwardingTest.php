@@ -250,7 +250,7 @@ class BulkMemoForwardingTest extends TestCase
 
         $this->actingAs($amCmc)->get($queue)
             ->assertOk()->assertSee('name="memo_ids[]"', false)
-            ->assertSee('Send to DGM/CMC for approval')->assertSee('Revert to SM/CMC for rechecking');
+            ->assertSee('Send to Dy. HOD/CMC for approval')->assertSee('Revert to SM/CMC for rechecking');
 
         $this->post($bulkAction, [...$category, 'action' => 'forward', 'memo_ids' => $forward->pluck('id')->all()])
             ->assertRedirect($queue)->assertSessionHasNoErrors();

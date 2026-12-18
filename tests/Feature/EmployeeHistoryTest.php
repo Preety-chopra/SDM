@@ -76,7 +76,7 @@ class EmployeeHistoryTest extends TestCase
             'SM CMC' => [UserRole::CmcTeamLead],
             'AM CMC' => [UserRole::ManagerOperations],
             'CMC Staff' => [UserRole::CmcStaff],
-            'DGM CMC' => [UserRole::DeputyGeneralManager],
+            'Dy. HOD/CMC' => [UserRole::DeputyGeneralManager],
         ];
     }
 

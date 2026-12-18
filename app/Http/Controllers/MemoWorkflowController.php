@@ -109,7 +109,7 @@ class MemoWorkflowController extends Controller
         );
         $label = $destination === WorkflowStepType::AmCmcToScrutiny
             ? 'CMC Team SM for scrutiny'
-            : 'DGM/CMC';
+            : 'Dy. HOD/CMC';
 
         $memoLabel = $count === 1 ? 'SDM' : 'SDMs';
 
@@ -137,7 +137,7 @@ class MemoWorkflowController extends Controller
         );
         $label = match ($action) {
             'assign' => 'assigned to CMC Staff',
-            'forward' => $amCmcReview ? 'sent to DGM/CMC for approval' : 'forwarded to AM/Manager CMC',
+            'forward' => $amCmcReview ? 'sent to Dy. HOD/CMC for approval' : 'forwarded to AM/Manager CMC',
             'return' => $amCmcReview ? 'reverted to SM/CMC for rechecking' : 'reverted for rechecking',
         };
 

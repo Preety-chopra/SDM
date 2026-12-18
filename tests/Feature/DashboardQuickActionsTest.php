@@ -19,9 +19,9 @@ class DashboardQuickActionsTest extends TestCase
     #[TestWith([UserRole::ManagerOperations, 'AM/Manager CMC Dashboard'])]
     #[TestWith([UserRole::CmcTeamLead, 'CMC SM Dashboard'])]
     #[TestWith([UserRole::CmcStaff, 'CMC Staff Dashboard'])]
-    #[TestWith([UserRole::DeputyGeneralManager, 'DGM/CMC Dashboard'])]
+    #[TestWith([UserRole::DeputyGeneralManager, 'Dy. HOD/CMC Dashboard'])]
     #[TestWith([UserRole::Aft, 'AFT Dashboard'])]
-    #[TestWith([UserRole::DgmAft, 'DGM AFT Dashboard'])]
+    #[TestWith([UserRole::DgmAft, 'Dy. HOD/AFT Dashboard'])]
     public function test_dashboards_display_the_role_title_in_the_top_bar_without_a_description(UserRole $role, string $title): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
@@ -37,7 +37,7 @@ class DashboardQuickActionsTest extends TestCase
             'Track SDMs routed to you for assignment to CMC staff.',
             'Track your assigned scrutiny work and the subsequent penalty lifecycle.',
             'Track SDMs routed to you for final CMC approval.',
-            'Review inspection reports and forward them to DGM CMC.',
+            'Review inspection reports and forward them to Dy. HOD/CMC.',
         ]);
 
         $document = new \DOMDocument;

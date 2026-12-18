@@ -22,9 +22,9 @@ final class CmcSdmSummaryService
         $columns = [
             'station_controller' => 'Station Controller', 'station_manager' => 'Station Manager (Line)',
             'line_manager' => 'Line Manager', 'cmc_manager' => 'CMC Manager',
-            'cmc_sm' => 'SM CMC', 'cmc_staff' => 'CMC Staff', 'dgm_cmc' => 'DGM CMC',
+            'cmc_sm' => 'SM CMC', 'cmc_staff' => 'CMC Staff', 'dgm_cmc' => 'Dy. HOD/CMC',
         ];
-        foreach (['dgm_aft' => 'DGM AFT', 'unclassified' => 'Unclassified stage'] as $key => $label) {
+        foreach (['dgm_aft' => 'Dy. HOD/AFT', 'unclassified' => 'Unclassified stage'] as $key => $label) {
             if ($counts->contains('bucket', $key)) {
                 $columns[$key] = $label;
             }

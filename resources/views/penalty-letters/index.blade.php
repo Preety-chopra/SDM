@@ -2,7 +2,7 @@
     <x-slot name="header">
         <h2 class="text-xl font-semibold text-gray-900 dark:text-white">Generate Penalty Letter</h2>
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">
-            Open a DGM/CMC-approved memo in a new tab to view its letter or issue a signed letter for an SDM assigned to you.
+            Open a Dy. HOD/CMC-approved memo in a new tab to view its letter or issue a signed letter for an SDM assigned to you.
         </p>
     </x-slot>
 
@@ -102,7 +102,7 @@
 
         <x-scrollable-table :label="$tabs[$tab]">
             <table x-ref="table" data-table-output-ignore data-server-paginated class="w-full text-left">
-                <caption class="sr-only">{{ $tabs[$tab] }} approved by DGM/CMC</caption>
+                <caption class="sr-only">{{ $tabs[$tab] }} approved by Dy. HOD/CMC</caption>
                 <thead>
                     <tr>
                         @foreach($columns as $key => $label)

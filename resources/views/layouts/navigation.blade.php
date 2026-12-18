@@ -68,7 +68,7 @@
                         \App\Enums\AmCmcMemoCategory::ReceivedFromLines->value => 'SDMs Received From Line Managers',
                         \App\Enums\AmCmcMemoCategory::ForwardedToSmCmc->value => \App\Enums\AmCmcMemoCategory::ForwardedToSmCmc->label(),
                         \App\Enums\AmCmcMemoCategory::ProcessedByCmc->value => 'SDMs Processed By CMC',
-                        \App\Enums\AmCmcMemoCategory::ApprovedByDgmCmc->value => 'SDMs Approved By DGM/CMC',
+                        \App\Enums\AmCmcMemoCategory::ApprovedByDgmCmc->value => 'SDMs Approved By Dy. HOD/CMC',
                     ],
                     Auth::user()->hasRole(\App\Enums\UserRole::CmcTeamLead) => [
                         \App\Enums\CmcTeamLeadMemoCategory::PendingStaffAssignment->value => \App\Enums\CmcTeamLeadMemoCategory::PendingStaffAssignment->label(),

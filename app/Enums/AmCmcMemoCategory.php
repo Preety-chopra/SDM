@@ -15,7 +15,7 @@ enum AmCmcMemoCategory: string
             self::ReceivedFromLines => 'SDMs Received from Line Managers',
             self::ForwardedToSmCmc => 'SDMs forwarded to SM CMC',
             self::ProcessedByCmc => 'SDMs Processed by CMC',
-            self::ApprovedByDgmCmc => 'SDMs Approved by DGM/CMC',
+            self::ApprovedByDgmCmc => 'SDMs Approved by Dy. HOD/CMC',
         };
     }
 }

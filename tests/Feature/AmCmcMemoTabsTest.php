@@ -71,7 +71,7 @@ class AmCmcMemoTabsTest extends TestCase
 
         $this->actingAs($manager)->get(route('sdm-memos.index'))
             ->assertOk()
-            ->assertSeeInOrder(['All SDMs', 'SDMs Received from Line Managers', 'SDMs Processed by CMC', 'SDMs Approved by DGM/CMC'])
+            ->assertSeeInOrder(['All SDMs', 'SDMs Received from Line Managers', 'SDMs Processed by CMC', 'SDMs Approved by Dy. HOD/CMC'])
             ->assertDontSee('Pending SDMs');
 
         $this->get(route('sdm-memos.index', ['category' => 'received_from_lines', 'line_code' => 'YL']))

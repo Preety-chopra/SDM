@@ -23,7 +23,7 @@
         <x-auth-session-status :status="session('status')" />
         <x-input-error :messages="$errors->all()" />
         <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
-            Enter values directly in the table, with one row for each cash check. Use Tab to move between cells and scroll horizontally for more columns. Save an unfinished report as a draft, or complete the starred fields and submit it to DGM AFT. Difference, status and cash deposit are calculated automatically. CMC remarks, cumulative negative points and penalty amounts will be completed by CMC Staff during review.
+            Enter values directly in the table, with one row for each cash check. Use Tab to move between cells and scroll horizontally for more columns. Save an unfinished report as a draft, or complete the starred fields and submit it to Dy. HOD/AFT. Difference, status and cash deposit are calculated automatically. CMC remarks, cumulative negative points and penalty amounts will be completed by CMC Staff during review.
         </div>
         <form method="POST" action="{{ $report->exists ? route('aft-cash-check-reports.update', $report) : route('aft-cash-check-reports.store') }}" x-data="aftCashCheckForm" data-entries="{{ json_encode($initialEntries) }}" data-stations="{{ $stationOptions->toJson() }}" data-lines="{{ $lineOptions->toJson() }}" data-operator-url="{{ route('aft-cash-check-reports.operator-suggestions') }}" data-today="{{ now()->toDateString() }}" class="flex flex-col gap-5">
             @csrf
@@ -140,7 +140,7 @@
                 <button type="button" @click="add()" :disabled="entries.length >= 100" class="rounded-lg border border-emerald-600 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-40 dark:text-emerald-300 dark:hover:bg-emerald-950">Add cash check</button>
                 <div class="flex flex-wrap gap-3">
                     <button name="action" value="save" formnovalidate class="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">Save draft</button>
-                    <button name="action" value="submit" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2">Submit to DGM AFT</button>
+                    <button name="action" value="submit" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2">Submit to Dy. HOD/AFT</button>
                 </div>
             </div>
         </form>
