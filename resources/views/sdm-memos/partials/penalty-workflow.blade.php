@@ -70,30 +70,7 @@
         @if($currentStep)<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Current: {{ $isLineManagerViewer ? $memoStatusLabel : $memo->currentWorkflowStageLabel(auth()->user()) }}</span>@endif
     </div>
 
-    @if($approvedAssessment && ! $isLineManagerViewer)
-        <div class="mt-5 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
-            <h4 class="flex items-center gap-2 font-semibold">
-                <svg aria-hidden="true" class="h-5 w-5 text-emerald-700 dark:text-emerald-400" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.78-9.72a.75.75 0 0 0-1.06-1.06L9 10.94 7.28 9.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.06 0l4.25-4.25Z" clip-rule="evenodd" />
-                </svg>
-                Approved by Dy. HOD/CMC
-            </h4>
-            <dl class="grid gap-3 border-t border-emerald-200 pt-3 text-sm dark:border-emerald-800 md:grid-cols-3">
-                <div>
-                    <dt>Approved Penalty Amount</dt>
-                    <dd class="text-lg font-bold tabular-nums">₹{{ \App\Support\WholeRupees::format($approvedTotal) }}</dd>
-                </div>
-                <div>
-                    <dt>Approved Negative Points</dt>
-                    <dd class="text-lg font-bold tabular-nums">{{ $approvedAssessment->negative_points ?? '—' }}</dd>
-                </div>
-                <div>
-                    <dt>Action</dt>
-                    <dd class="text-lg font-bold">{{ filled($approvedAssessment->staff_action) ? str($approvedAssessment->staff_action)->headline() : '—' }}</dd>
-                </div>
-            </dl>
-        </div>
-    @endif
+    
 
     @if($visibleAssessments->isNotEmpty())
         @php
@@ -170,6 +147,30 @@
             @endforeach
         </div>
     @else<p class="mt-4 text-sm text-gray-500">No penalty proposal has been recorded yet.</p>@endif
+    @if($approvedAssessment && ! $isLineManagerViewer)
+        <div class="mt-5 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
+            <h4 class="flex items-center gap-2 font-semibold">
+                <svg aria-hidden="true" class="h-5 w-5 text-emerald-700 dark:text-emerald-400" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.78-9.72a.75.75 0 0 0-1.06-1.06L9 10.94 7.28 9.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.06 0l4.25-4.25Z" clip-rule="evenodd" />
+                </svg>
+                Approved by Dy. HOD/CMC
+            </h4>
+            <dl class="grid gap-3 border-t border-emerald-200 pt-3 text-sm dark:border-emerald-800 md:grid-cols-3">
+                <div>
+                    <dt>Approved Penalty Amount</dt>
+                    <dd class="text-lg font-bold tabular-nums">₹{{ \App\Support\WholeRupees::format($approvedTotal) }}</dd>
+                </div>
+                <div>
+                    <dt>Approved Negative Points</dt>
+                    <dd class="text-lg font-bold tabular-nums">{{ $approvedAssessment->negative_points ?? '—' }}</dd>
+                </div>
+                <div>
+                    <dt>Action</dt>
+                    <dd class="text-lg font-bold">{{ filled($approvedAssessment->staff_action) ? str($approvedAssessment->staff_action)->headline() : '—' }}</dd>
+                </div>
+            </dl>
+        </div>
+    @endif
     {{-- @if($showCmcStaffDetails)
     <div class="mt-5 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
         <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Memo CMC Staff</p>
