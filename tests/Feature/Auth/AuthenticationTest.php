@@ -628,13 +628,18 @@ class AuthenticationTest extends TestCase
         ]);
         $movedMemo->update(['current_workflow_step_id' => $nextStep->id]);
 
+        $expectedSummary = ['total' => 2, 'urgent' => 1];
+        if ($user->hasRole(UserRole::StationManager)) {
+            $expectedSummary += ['transferred' => 0, 'reverted' => 0];
+        }
+
         $this->post(route('login'), [
             'username' => $user->name,
             'password' => 'password',
             'station_id' => $station->id,
         ])
             ->assertRedirect(route('dashboard', absolute: false))
-            ->assertSessionHas('pending_sdm_summary', ['total' => 2, 'urgent' => 1]);
+            ->assertSessionHas('pending_sdm_summary', $expectedSummary);
     }
 
     #[TestWith(['administrator', 'dashboard'])]
@@ -699,11 +704,13 @@ class AuthenticationTest extends TestCase
             'station_id' => $station->id,
         ])
             ->assertRedirect()
-            ->assertSessionHas('pending_sdm_summary', ['total' => 0, 'urgent' => 0]);
+            ->assertSessionHas('pending_sdm_summary', $showsUrgent
+                ? ['total' => 0, 'urgent' => 0]
+                : ['total' => 0, 'urgent' => 0, 'transferred' => 0, 'reverted' => 0]);
 
         $dashboard = $this->get($response->headers->get('Location'))
             ->assertOk()
-            ->assertSee('Pending SDMs awaiting your action')
+            ->assertSee($showsUrgent ? 'Pending SDMs awaiting your action' : 'Your SDM summary')
             ->assertSee('Pending SDMs');
 
         $this->assertSame($showsUrgent, str_contains($dashboard->getContent(), 'Urgent SDMs'));

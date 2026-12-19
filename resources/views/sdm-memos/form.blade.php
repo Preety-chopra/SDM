@@ -25,6 +25,7 @@
         ? 'SM employee number'
         : 'Manager/Assistant Manager (O)-Line employee number';
     $confirmationPreview = [];
+    $isStationManagerConfirmation = request()->user()->hasRole(\App\Enums\UserRole::StationManager->value);
     $displayLineCode = \App\Support\LineCode::display($memo?->line_code ?? $station?->operationalLineCode());
     $displayLineName = $memo?->line_name ?? $station?->operationalLineName();
     $confirmationFields = [
@@ -40,10 +41,10 @@
         ['label' => 'Staff name', 'name' => 'staff_name', 'highlight' => true],
         ['label' => 'Staff employee number', 'name' => 'employee_number', 'highlight' => true],
         ['label' => 'Deficiencies', 'name' => 'deficiencies[]'],
-        ['label' => 'Number of staff shortfalls', 'name' => 'shortfall_count'],
+        ...($isStationManagerConfirmation ? [] : [['label' => 'Number of staff shortfalls', 'name' => 'shortfall_count']]),
         ['label' => 'Incident date', 'name' => 'incident_date'],
-        ['label' => 'Incident time', 'name' => 'incident_time'],
-        ...($showUrgentOption ? [['label' => 'Priority', 'name' => 'is_urgent', 'emptyValue' => 'Normal']] : []),
+        ...($isStationManagerConfirmation ? [] : [['label' => 'Incident time', 'name' => 'incident_time']]),
+        ...($showUrgentOption && ! $isStationManagerConfirmation ? [['label' => 'Priority', 'name' => 'is_urgent', 'emptyValue' => 'Normal']] : []),
         ...($requiresForwarding ? [['label' => 'Forward to', 'name' => $forwardingField]] : []),
         ...(! $requiresForwarding && $automaticSubmissionRecipient ? [[
             'label' => 'Forward to',

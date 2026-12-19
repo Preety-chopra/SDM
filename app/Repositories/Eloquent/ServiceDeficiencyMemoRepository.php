@@ -15,6 +15,7 @@ use App\Enums\StationManagerMemoStatus;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
 use App\Enums\WorkflowStepType;
+use App\Models\AuditLog;
 use App\Models\MemoApproval;
 use App\Models\MemoApprovalAttachment;
 use App\Models\MemoAssessment;
@@ -35,6 +36,52 @@ use Illuminate\Support\Collection;
 final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepositoryInterface
 {
     public function __construct(private TablePagination $pagination, private TableDateSorting $sorting) {}
+
+    public function unreadCountsFor(User $user): array
+    {
+        $counts = [];
+
+        foreach (['', 'pending', 'transferred', 'reverted'] as $category) {
+            $counts[$category] = $this->scopeToList($this->unreadQuery($user), $user, [], null, $category ?: null, null, null)->count();
+        }
+
+        return $counts;
+    }
+
+    public function isUnreadFor(ServiceDeficiencyMemo $memo, User $user): bool
+    {
+        return $this->unreadQuery($user)->whereKey($memo->id)->exists();
+    }
+
+    private function unreadQuery(User $user): Builder
+    {
+        $prefix = $user->hasRole(UserRole::StationManager) ? 'station_manager' : 'line_manager';
+        $readEvents = ['memo.inbox.opened', 'memo.'.$prefix.'.opened', 'memo.handover.opened'];
+
+        return $this->pendingActionQuery($user)
+            ->whereNotIn('status', [MemoStatus::Draft->value, MemoStatus::Closed->value, MemoStatus::Cancelled->value])
+            ->whereNotNull('submitted_at')
+            ->where(function (Builder $query) use ($user, $prefix, $readEvents): void {
+                $query->where(fn (Builder $query) => $query
+                    ->whereNull($prefix.'_opened_at')
+                    ->whereDoesntHave('auditLogs', fn (Builder $read) => $read
+                        ->where('actor_id', $user->id)->whereIn('event', $readEvents)))
+                    ->orWhereHas('auditLogs', fn (Builder $received) => $received
+                        ->where(fn (Builder $received) => $received
+                            ->where(fn (Builder $handover) => $handover
+                                ->whereIn('event', ['memo.'.$prefix.'.handed_over', 'memo.'.$prefix.'.reassigned'])
+                                ->where('after_values->'.$prefix.'_id', $user->id))
+                            ->orWhere(fn (Builder $returned) => $returned
+                                ->where('event', 'memo.workflow.return')
+                                ->where('after_values->returned_to', $user->id)))
+                        ->whereNotExists(AuditLog::query()->from('audit_logs as inbox_reads')->selectRaw('1')
+                            ->whereColumn('inbox_reads.auditable_type', 'audit_logs.auditable_type')
+                            ->whereColumn('inbox_reads.auditable_id', 'audit_logs.auditable_id')
+                            ->whereColumn('inbox_reads.id', '>', 'audit_logs.id')
+                            ->where('inbox_reads.actor_id', $user->id)
+                            ->whereIn('inbox_reads.event', $readEvents)));
+            });
+    }
 
     public function countAttachments(ServiceDeficiencyMemo $memo): int
     {
@@ -759,7 +806,17 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->selectRaw('COUNT(*) as total, COUNT(CASE WHEN is_urgent = ? THEN 1 END) as urgent', [true])
             ->first();
 
-        return ['total' => (int) $counts->total, 'urgent' => (int) $counts->urgent];
+        $summary = ['total' => (int) $counts->total, 'urgent' => (int) $counts->urgent];
+
+        if ($user->hasRole(UserRole::StationManager)) {
+            foreach (['transferred', 'reverted'] as $category) {
+                $summary[$category] = $this->scopeToList(
+                    ServiceDeficiencyMemo::query(), $user, [], null, $category, null, null,
+                )->count();
+            }
+        }
+
+        return $summary;
     }
 
     private function pendingActionQuery(User $user): Builder

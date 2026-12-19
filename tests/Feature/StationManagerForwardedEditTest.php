@@ -731,6 +731,38 @@ class StationManagerForwardedEditTest extends TestCase
         $this->actingAs($sm)->post(route('sdm-memos.update', $memo), $this->editData())->assertForbidden();
     }
 
+    #[TestWith([1, 'create'])]
+    #[TestWith([1, 'edit'])]
+    #[TestWith([2, 'edit'])]
+    #[TestWith([1, 'show'])]
+    #[TestWith([2, 'show'])]
+    public function test_sm_confirmation_displays_only_memo_details_and_forwarding_recipient(int $version, string $page): void
+    {
+        [$memo, $sm] = $this->memoAwaitingStationManager($version);
+        $this->withSession(['auth.station_id' => $memo->station_id]);
+
+        $response = $this->actingAs($sm)->get($page === 'create'
+            ? route('sdm-memos.create')
+            : route('sdm-memos.'.$page, $memo))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $form = (new \DOMXPath($document))->query('//form[@data-confirmation-preview]')->item(0);
+        $preview = json_decode($form->getAttribute('data-confirmation-preview'), true);
+        $fields = json_decode($form->getAttribute('data-confirmation-fields'), true);
+
+        $this->assertSame('false', $form->getAttribute('data-confirmation-show-action'));
+        $expectedLabels = [
+            'Line', 'Station', 'Incident date', 'SDM type', 'Deficiencies',
+            'Staff name', 'Staff employee number',
+            ...($page === 'edit' ? [] : ['Forward to']),
+        ];
+        $actualLabels = array_column([...$preview, ...$fields], 'label');
+        sort($expectedLabels);
+        sort($actualLabels);
+
+        $this->assertSame($expectedLabels, $actualLabels);
+    }
+
     /** @return array{ServiceDeficiencyMemo, User, User, User} */
     private function memoAwaitingStationManager(int $version): array
     {

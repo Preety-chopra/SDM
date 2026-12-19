@@ -163,7 +163,21 @@ final class ServiceDeficiencyMemoService
         return $this->memos->pendingActionCount($user);
     }
 
-    /** @return array{total: int, urgent: int} */
+    /** @return array<string, int> */
+    public function unreadCountsFor(User $user): array
+    {
+        return $user->hasAnyRole([UserRole::StationManager, UserRole::AssistantManager])
+            ? $this->memos->unreadCountsFor($user) : [];
+    }
+
+    private function recordInboxOpen(ServiceDeficiencyMemo $memo, User $user): void
+    {
+        if ($this->memos->isUnreadFor($memo, $user)) {
+            $this->audit->record($memo, $user, 'memo.inbox.opened');
+        }
+    }
+
+    /** @return array{total: int, urgent: int, transferred?: int, reverted?: int} */
     public function pendingActionSummary(User $user): array
     {
         return $this->memos->pendingActionSummary($user);
@@ -247,6 +261,7 @@ final class ServiceDeficiencyMemoService
         return DB::transaction(function () use ($memo, $user): ServiceDeficiencyMemo {
             $lockedMemo = $this->memos->findForUpdate($memo->id);
 
+            $this->recordInboxOpen($lockedMemo, $user);
             $this->markStationManagerOpenedIfPending($lockedMemo, $user);
             $this->recordHandoverOpen($lockedMemo, $user);
 
@@ -262,6 +277,8 @@ final class ServiceDeficiencyMemoService
 
         return DB::transaction(function () use ($memo, $user): ServiceDeficiencyMemo {
             $lockedMemo = $this->memos->findForUpdate($memo->id);
+
+            $this->recordInboxOpen($lockedMemo, $user);
 
             if ($lockedMemo->line_manager_opened_at === null && Gate::forUser($user)->allows('handoverLineManager', $lockedMemo)) {
                 $this->memos->markOpenedByLineManager($lockedMemo);

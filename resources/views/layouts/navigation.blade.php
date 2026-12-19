@@ -63,6 +63,11 @@
             </a>
             @php
                 $sdmSubmenus = match (true) {
+                    Auth::user()->hasAnyRole([\App\Enums\UserRole::StationManager, \App\Enums\UserRole::AssistantManager]) => [
+                        '' => 'All SDMs',
+                        'pending' => 'Pending SDMs',
+                        'transferred' => 'Transferred SDMs',
+                    ],
                     Auth::user()->hasRole(\App\Enums\UserRole::ManagerOperations) => [
                         '' => 'All SDMs',
                         \App\Enums\AmCmcMemoCategory::ReceivedFromLines->value => 'SDMs Received From Line Managers',
@@ -106,7 +111,20 @@
                                 title="{{ $memoLabel }}"
                                 @if ($isCurrentMemoCategory) aria-current="page" @endif
                                 class="{{ $baseClasses }} {{ $isCurrentMemoCategory ? $activeClasses : $idleClasses }}"
-                            >{{ $memoLabel }}</a>
+                            >
+                                <span class="flex-1">{{ $memoLabel }}</span>
+                                @if (array_key_exists($memoCategory, $unreadMemoCounts))
+                                    <span
+                                        data-sdm-unread-count="{{ $unreadMemoCounts[$memoCategory] }}"
+                                        aria-label="{{ $unreadMemoCounts[$memoCategory] }} unread SDMs at your level"
+                                        @class([
+                                            'inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold leading-none',
+                                            'bg-red-600 text-white' => $unreadMemoCounts[$memoCategory] > 0,
+                                            'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => $unreadMemoCounts[$memoCategory] === 0,
+                                        ])
+                                    >{{ $unreadMemoCounts[$memoCategory] }}</span>
+                                @endif
+                            </a>
                         </li>
                     @endforeach
                 </ul>

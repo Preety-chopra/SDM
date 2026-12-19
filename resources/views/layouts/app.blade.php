@@ -58,31 +58,25 @@
                     default => ['category' => 'pending_action'],
                 };
             @endphp
-            <x-modal name="pending-sdm-summary" :show="true" maxWidth="lg" focusable>
+            <x-modal name="pending-sdm-summary" :show="true" :maxWidth="$showUrgentSdmCount ? 'lg' : '2xl'" focusable>
                 <section role="dialog" aria-modal="true" aria-labelledby="pending-sdm-title" aria-describedby="pending-sdm-description" class="p-6 sm:p-7">
                     <div class="flex items-start justify-between gap-4">
                         <div class="min-w-0">
-                            <p class="text-xs font-bold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-400">Your pending queue</p>
-                            <h2 id="pending-sdm-title" class="mt-1 text-xl font-black text-gray-950 dark:text-white">Pending SDMs awaiting your action</h2>
-                            <p id="pending-sdm-description" class="mt-1 text-sm text-gray-600 dark:text-gray-300">Only SDMs pending at your level.@if($showUrgentSdmCount) Urgent SDMs are included in the total.@endif</p>
+                            <p class="text-xs font-bold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-400">{{ $showUrgentSdmCount ? 'Your pending queue' : 'Station Manager (Line)' }}</p>
+                            <h2 id="pending-sdm-title" class="mt-1 text-xl font-black text-gray-950 dark:text-white">{{ $showUrgentSdmCount ? 'Pending SDMs awaiting your action' : 'Your SDM summary' }}</h2>
+                            <p id="pending-sdm-description" class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ $showUrgentSdmCount ? 'Only SDMs pending at your level. Urgent SDMs are included in the total.' : 'Pending SDMs include reverted SDMs awaiting your action.' }}</p>
                         </div>
                         <button type="button" x-on:click="$dispatch('close')" aria-label="Close pending SDMs" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 text-xl font-bold text-gray-600 transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">&times;</button>
                     </div>
 
-                    <div @class(['mt-5 grid grid-cols-1 gap-4', 'sm:grid-cols-2' => $showUrgentSdmCount])>
-                        <a href="{{ route('sdm-memos.index', $pendingSdmParameters) }}" class="block rounded-xl border border-gray-200 bg-gray-50 p-4 transition hover:border-emerald-400 hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-emerald-600 dark:hover:bg-emerald-950 dark:focus:ring-offset-gray-800">
-                            <dl>
-                                <dt class="text-sm font-semibold text-gray-600 dark:text-gray-300">Pending SDMs</dt>
-                                <dd class="mt-2 text-3xl font-black text-gray-950 dark:text-white">{{ session('pending_sdm_summary.total') }}</dd>
-                            </dl>
-                        </a>
+                    <div @class(['mt-5 grid grid-cols-1 gap-4', 'sm:grid-cols-2' => $showUrgentSdmCount, 'sm:grid-cols-3' => ! $showUrgentSdmCount])>
+                        <x-sdm-summary-card label="Pending SDMs" :count="session('pending_sdm_summary.total')" :parameters="$pendingSdmParameters" />
                         @if($showUrgentSdmCount)
-                            <a href="{{ route('sdm-memos.index', ['category' => 'urgent_pending_action']) }}" class="block rounded-xl border border-red-200 bg-red-50 p-4 transition hover:border-red-400 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:border-red-900 dark:bg-red-950/40 dark:hover:border-red-700 dark:hover:bg-red-950 dark:focus:ring-offset-gray-800">
-                                <dl>
-                                    <dt class="text-sm font-semibold text-red-700 dark:text-red-300">Urgent SDMs</dt>
-                                    <dd class="mt-2 text-3xl font-black text-red-700 dark:text-red-300">{{ session('pending_sdm_summary.urgent') }}</dd>
-                                </dl>
-                            </a>
+                            <x-sdm-summary-card label="Urgent SDMs" :count="session('pending_sdm_summary.urgent')" :parameters="['category' => 'urgent_pending_action']" urgent />
+                        @else
+                            @foreach(['transferred' => 'Transferred SDMs', 'reverted' => 'Reverted SDMs'] as $category => $label)
+                                <x-sdm-summary-card :label="$label" :count="session('pending_sdm_summary.'.$category, 0)" :parameters="['category' => $category]" />
+                            @endforeach
                         @endif
                     </div>
 

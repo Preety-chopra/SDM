@@ -52,8 +52,8 @@
             },
             'actions' => ['forward', 'request_cancellation', 'assign'],
         ],
-        ['label' => 'Proposed penalty amount', 'name' => 'proposed_total', 'format' => 'rupees'],
         ...($isStationManagerConfirmation ? [] : [
+            ['label' => 'Proposed penalty amount', 'name' => 'proposed_total', 'format' => 'rupees'],
             ...($lineReviewStage ? [] : [['label' => 'Negative points', 'name' => 'negative_points']]),
             ['label' => 'Staff action', 'name' => 'staff_action'],
             ['label' => 'Bill month', 'name' => 'bill_month'],

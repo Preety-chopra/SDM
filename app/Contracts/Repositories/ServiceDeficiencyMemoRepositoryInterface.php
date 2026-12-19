@@ -18,6 +18,11 @@ use Illuminate\Support\Collection;
 
 interface ServiceDeficiencyMemoRepositoryInterface
 {
+    /** @return array<string, int> */
+    public function unreadCountsFor(User $user): array;
+
+    public function isUnreadFor(ServiceDeficiencyMemo $memo, User $user): bool;
+
     public function countAttachments(ServiceDeficiencyMemo $memo): int;
 
     /** @param array<string, mixed> $attributes */
@@ -84,7 +89,7 @@ interface ServiceDeficiencyMemoRepositoryInterface
 
     public function pendingActionCount(User $user): int;
 
-    /** @return array{total: int, urgent: int} */
+    /** @return array{total: int, urgent: int, transferred?: int, reverted?: int} */
     public function pendingActionSummary(User $user): array;
 
     /** @return Collection<int, ServiceDeficiencyMemo> */

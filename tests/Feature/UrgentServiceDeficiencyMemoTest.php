@@ -162,11 +162,11 @@ class UrgentServiceDeficiencyMemoTest extends TestCase
             'station_id' => $station->id,
         ])
             ->assertRedirect()
-            ->assertSessionHas('pending_sdm_summary', ['total' => 1, 'urgent' => 1]);
+            ->assertSessionHas('pending_sdm_summary', ['total' => 1, 'urgent' => 1, 'transferred' => 0, 'reverted' => 0]);
 
         $this->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Pending SDMs awaiting your action')
+            ->assertSee('Your SDM summary')
             ->assertSee('Pending SDMs')
             ->assertDontSee('Urgent SDMs');
     }
@@ -193,7 +193,7 @@ class UrgentServiceDeficiencyMemoTest extends TestCase
             'station_id' => $station->id,
         ])
             ->assertRedirect()
-            ->assertSessionHas('pending_sdm_summary', ['total' => 0, 'urgent' => 0]);
+            ->assertSessionHas('pending_sdm_summary', ['total' => 0, 'urgent' => 0, 'transferred' => 0, 'reverted' => 0]);
     }
 
     public function test_login_modal_counts_non_urgent_memos_awaiting_the_user(): void
@@ -220,7 +220,7 @@ class UrgentServiceDeficiencyMemoTest extends TestCase
             'station_id' => $station->id,
         ])
             ->assertRedirect()
-            ->assertSessionHas('pending_sdm_summary', ['total' => 1, 'urgent' => 0]);
+            ->assertSessionHas('pending_sdm_summary', ['total' => 1, 'urgent' => 0, 'transferred' => 0, 'reverted' => 0]);
     }
 
     /** @return array{User, Station} */

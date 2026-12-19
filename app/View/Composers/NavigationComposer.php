@@ -4,6 +4,7 @@ namespace App\View\Composers;
 
 use App\Enums\UserPermission;
 use App\Models\AftCashCheckReport;
+use App\Models\ServiceDeficiencyMemo;
 use App\Services\AftCashCheckReportService;
 use App\Services\FeedbackService;
 use App\Services\RoleService;
@@ -29,6 +30,8 @@ final class NavigationComposer
 
         $view->with([
             'navigationRoles' => $this->roles->managedRoles(),
+            'unreadMemoCounts' => $user?->can('viewAny', ServiceDeficiencyMemo::class)
+                ? $this->memos->unreadCountsFor($user) : [],
             'feedbackInboxUrl' => $feedbackInboxUrl,
             'unreadFeedbackReplyCount' => $user && $feedbackInboxUrl ? $this->feedback->unreadReplyCount($user) : 0,
             'pendingCashCheckCount' => $user?->can('viewAny', AftCashCheckReport::class)
