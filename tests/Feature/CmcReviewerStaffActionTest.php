@@ -253,6 +253,21 @@ class CmcReviewerStaffActionTest extends TestCase
         $this->assertSame('recall', $xpath->query('//select[@name="staff_action"]/option[@selected]')->item(0)?->getAttribute('value'));
     }
 
+    public function test_legacy_cmc_reviews_show_unavailable_history_instead_of_current_totals(): void
+    {
+        [$memo, $actors] = $this->reviewMemo(WorkflowStepType::CmcVerification);
+
+        $response = $this->actingAs($actors[WorkflowStepType::CmcVerification->value])
+            ->get(route('sdm-memos.show', $memo))->assertOk();
+
+        $document = new DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new DOMXPath($document);
+        foreach (['Cumulative Negative Points', 'Previous final warnings'] as $label) {
+            $this->assertSame('Unavailable', trim($xpath->evaluate('string(//article//dt[normalize-space(.)="'.$label.'"]/following-sibling::dd[1])')));
+        }
+    }
+
     private function reviewMemo(WorkflowStepType $stage, string $staffAction = 'warning'): array
     {
         $this->travelTo('2026-12-17 09:00:00');

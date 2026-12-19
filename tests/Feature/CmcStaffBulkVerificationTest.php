@@ -9,6 +9,8 @@ use App\Enums\SdmType;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStepType;
 use App\Models\Contractor;
+use App\Models\HistoricalSdm;
+use App\Models\HistoricalSdmImport;
 use App\Models\Line;
 use App\Models\ServiceContract;
 use App\Models\ServiceDeficiencyMemo;
@@ -102,6 +104,98 @@ class CmcStaffBulkVerificationTest extends TestCase
 
         $this->post(route('sdm-memos.bulk-verify.store'), $payload)->assertSessionHasErrors('memo_ids');
         $this->assertSame(2, $first->assessments()->count());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_cmc_submission_snapshots_history_and_preserves_it_through_all_review_levels(bool $bulk): void
+    {
+        $memo = $this->memoWithApprovedHistory(101, 2);
+        $this->existingAssessment($memo);
+        $this->actingAs($this->cmcStaff)->get(route('sdm-memos.show', $memo))->assertOk();
+        // History received after opening the form must be included at submission.
+        $import = HistoricalSdmImport::query()->create([
+            'contractor_id' => $this->contract->contractor_id, 'source_file' => 'history.xlsx',
+            'source_sha256' => str_repeat('a', 64), 'source_sheet' => 'SDMs', 'row_count' => 1, 'summary' => [],
+        ]);
+        $history = HistoricalSdm::query()->create([
+            'import_id' => $import->id, 'contractor_id' => $this->contract->contractor_id,
+            'source_row' => 1, 'employee_number' => 'EMP-1', 'incident_date' => '2026-09-01',
+            'negative_points' => '2.50', 'recommended_action' => 'Final Warning 3', 'import_issues' => [],
+        ]);
+        $actors = [$this->cmcStaff, $this->cmcSm];
+        foreach ([WorkflowStepType::AmCmcToDgm, WorkflowStepType::DgmApproval] as $index => $stage) {
+            $actor = User::factory()->create();
+            $actor->assignRole($stage->role()->value);
+            $actors[] = $actor;
+            $memo->workflowSteps()->create([
+                'round' => 1, 'sequence' => $index + 3, 'stage' => $stage,
+                'role' => $stage->role()->value, 'assigned_to' => $actor->id,
+                'assigned_name' => $actor->name, 'decision' => 'pending',
+            ]);
+        }
+
+        if ($bulk) {
+            $this->post(route('sdm-memos.bulk-verify.store'), ['memo_ids' => [$memo->id]])
+                ->assertRedirect()->assertSessionHasNoErrors();
+        } else {
+            $this->post(route('sdm-memos.workflow.store', $memo), [
+                'action' => 'forward',
+                'items' => [['contract_penalty_clause_id' => $this->clauseId, 'proposed_amount' => 100]],
+                'proposed_total' => 100, 'negative_points' => 7, 'staff_action' => 'warning',
+                'cumulative_negative_points' => 999, 'previous_final_warning_count' => 999,
+            ])->assertRedirect()->assertSessionHasNoErrors();
+        }
+
+        $assessment = $memo->latestAssessment()->sole();
+        $this->assertSame('103.50', $assessment->cumulative_negative_points);
+        $this->assertSame(3, $assessment->previous_final_warning_count);
+        $audit = $memo->auditLogs()->where('event', 'memo.assessment.created')->sole();
+        $this->assertSame('103.50', $audit->after_values['cumulative_negative_points']);
+        $this->assertSame(3, $audit->after_values['previous_final_warning_count']);
+        $history->update(['negative_points' => 900, 'recommended_action' => 'Warning']);
+
+        foreach ($actors as $index => $actor) {
+            $response = $this->actingAs($actor)->get(route('sdm-memos.show', $memo))->assertOk();
+            $document = new \DOMDocument;
+            @$document->loadHTML($response->getContent());
+            $xpath = new \DOMXPath($document);
+            $article = '//article[.//p[normalize-space(.)="CMC Review 1"]]';
+            foreach (['Cumulative Negative Points' => '103.5', 'Previous final warnings' => '3'] as $label => $expected) {
+                $this->assertSame($expected, trim($xpath->evaluate('string('.$article.'//dt[normalize-space(.)="'.$label.'"]/following-sibling::dd[1])')));
+            }
+            $this->assertSame(0, $xpath->query($article.'//input | '.$article.'//select | '.$article.'//textarea')->length);
+            if ($index === 0) {
+                continue;
+            }
+            $this->post(route('sdm-memos.workflow.store', $memo), [
+                'action' => $index === 3 ? 'approve' : 'forward', 'staff_action' => 'recall',
+                'cumulative_negative_points' => 888, 'previous_final_warning_count' => 888,
+            ])->assertRedirect()->assertSessionHasNoErrors();
+        }
+
+        $this->assertSame('103.50', $assessment->fresh()->cumulative_negative_points);
+        $this->assertSame(3, $assessment->fresh()->previous_final_warning_count);
+        $this->assertSame('approved', $assessment->fresh()->status);
+    }
+
+    #[TestWith(['EMP-NO-HISTORY', '0.00', 0])]
+    #[TestWith([null, null, null])]
+    public function test_cmc_snapshot_distinguishes_zero_history_from_missing_employee_identity(?string $employee, ?string $points, ?int $warnings): void
+    {
+        $this->travelTo('2026-12-18 09:00:00');
+        $memo = $this->pendingMemo('SNAPSHOT-EMPTY');
+        $memo->update(['contractor_id' => $this->contract->contractor_id, 'employee_number' => $employee]);
+
+        $this->actingAs($this->cmcStaff)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'forward',
+            'items' => [['contract_penalty_clause_id' => $this->clauseId, 'proposed_amount' => 100]],
+            'proposed_total' => 100, 'negative_points' => 7, 'staff_action' => 'warning',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $assessment = $memo->latestAssessment()->sole();
+        $this->assertSame($points, $assessment->cumulative_negative_points);
+        $this->assertSame($warnings, $assessment->previous_final_warning_count);
     }
 
     public function test_bulk_verification_rejects_other_assignees_and_unauthorised_users(): void

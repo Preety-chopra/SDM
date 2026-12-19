@@ -137,6 +137,11 @@
                                         {{ str($assessment->staff_action)->headline() }}
                                     </span>
                                 </div>
+                                @if($assessment->source_stage === \App\Enums\WorkflowStepType::CmcAssessment->value)
+                                    @can('viewEmployeeHistory', \App\Models\ServiceDeficiencyMemo::class)
+                                        <x-memo-assessment-history :assessment="$assessment" />
+                                    @endcan
+                                @endif
                             @endif
                         </div>
                     @endif

@@ -530,6 +530,23 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             return $this->scopeToCmcVerificationTab($query, $user, $verificationTab ?? CmcVerificationSdmTab::Pending);
         }
 
+        if ($category === CmcTeamLeadMemoCategory::VerifiedByAmManagerCmc->value) {
+            return $query->where('workflow_version', '>=', 2)
+                ->whereHas('workflowSteps', fn (Builder $step) => $step
+                    ->where('stage', WorkflowStepType::CmcAssessment->value)
+                    ->where('role', UserRole::CmcStaff->value)
+                    ->where('decision', 'forwarded'))
+                ->whereHas('workflowSteps', fn (Builder $step) => $step
+                    ->where('stage', WorkflowStepType::CmcVerification->value)
+                    ->where('decision', 'forwarded'))
+                ->whereHas('workflowSteps', fn (Builder $step) => $step
+                    ->where('stage', WorkflowStepType::AmCmcToDgm->value)
+                    ->where('decision', 'forwarded'))
+                ->whereHas('currentWorkflowStep', fn (Builder $step) => $step
+                    ->where('stage', WorkflowStepType::DgmApproval->value)
+                    ->where('decision', 'pending'));
+        }
+
         if ($category === AmCmcMemoCategory::ReceivedFromLines->value) {
             return $this->scopeToLineReceipts($query, $receivedTab ?? AmCmcReceivedSdmTab::Pending);
         }
@@ -847,6 +864,14 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         $assessment->update(['staff_action' => $staffAction]);
 
         return $assessment;
+    }
+
+    public function createAssessment(ServiceDeficiencyMemo $memo, array $attributes, array $items): MemoAssessment
+    {
+        $assessment = $memo->assessments()->create($attributes);
+        $assessment->items()->createMany($items);
+
+        return $assessment->load('items');
     }
 
     public function staffHasApprovedRecall(ServiceDeficiencyMemo $memo): bool

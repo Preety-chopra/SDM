@@ -51,3 +51,12 @@ Names and identifying numbers are copied onto each memo as historical snapshots,
 while optional foreign keys link to the current contractor and employee master
 records. A serial number is unique within a service type. Cash difference uses a
 positive value for excess and a negative value for shortage.
+
+CMC reviews store `memo_assessments.cumulative_negative_points` and
+`previous_final_warning_count` when submitted, using the employee's prior awarded
+history. These read-only snapshots remain fixed through subsequent reviews and
+approval. Each new CMC assessment records its own snapshot; earlier assessments
+retain theirs. Legacy reviews and reviews without a contractor/employee identity
+keep these fields null and display "Unavailable" rather than current totals.
+Rolling back the snapshot migration removes these captured values while
+preserving the existing assessment records and proposals.

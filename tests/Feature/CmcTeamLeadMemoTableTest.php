@@ -329,6 +329,78 @@ class CmcTeamLeadMemoTableTest extends TestCase
             ->assertViewHas('memos', fn ($memos): bool => $memos->pluck('id')->sort()->values()->all() === [$approved->id, $legacyApproved->id]);
     }
 
+    public function test_cmc_sm_manager_verified_tab_lists_only_staff_processed_sdms_awaiting_dgm_approval(): void
+    {
+        $sm = $this->user(UserRole::CmcTeamLead, 'MANAGER-VERIFIED-SM');
+        $staff = $this->user(UserRole::CmcStaff, 'MANAGER-VERIFIED-STAFF');
+        $pending = $this->memoAtStage('MANAGER-VERIFIED-PENDING', $sm, WorkflowStepType::DgmApproval, $staff);
+        $pending->update(['status' => MemoStatus::DgmApproval]);
+        $this->memoAtStage('MANAGER-VERIFIED-ASSESSMENT', $sm, WorkflowStepType::CmcAssessment, $staff);
+        $this->memoAtStage('MANAGER-VERIFIED-VERIFICATION', $sm, WorkflowStepType::CmcVerification, $staff);
+        $this->memoAtStage('MANAGER-VERIFIED-MANAGER', $sm, WorkflowStepType::AmCmcToDgm, $staff);
+        $direct = $this->memoAtStage('MANAGER-VERIFIED-DIRECT', $sm, WorkflowStepType::DgmApproval);
+        $direct->workflowSteps()->where('stage', WorkflowStepType::CmcAssessment)->update([
+            'role' => UserRole::CmcTeamLead->value, 'assigned_to' => $sm->id,
+        ]);
+        $approved = $this->memoAtStage('MANAGER-VERIFIED-APPROVED', $sm, WorkflowStepType::DgmApproval, $staff);
+        $approved->currentWorkflowStep->update(['decision' => 'approved']);
+        $approved->update(['status' => MemoStatus::PendingPenaltyLetter, 'current_workflow_step_id' => null]);
+        $returned = $this->memoAtStage('MANAGER-VERIFIED-RETURNED', $sm, WorkflowStepType::DgmApproval, $staff);
+        $returned->currentWorkflowStep->update(['decision' => 'returned']);
+        $returned->update([
+            'status' => MemoStatus::AmCmcReview,
+            'current_workflow_step_id' => $returned->workflowSteps()->where('stage', WorkflowStepType::AmCmcToDgm)->value('id'),
+        ]);
+
+        $response = $this->actingAs($sm)->get(route('sdm-memos.index', ['category' => 'verified_by_am_manager_cmc']));
+
+        $response->assertOk()
+            ->assertSeeInOrder(['SDMs Processed by CMC Staff', 'SDMs Verified By AM/Manager CMC', 'SDMs Approved by Dy. HOD/CMC'])
+            ->assertSee('href="'.e(route('sdm-memos.index', ['category' => 'verified_by_am_manager_cmc'])).'"', false)
+            ->assertViewHas('memos', fn ($memos): bool => $memos->pluck('id')->all() === [$pending->id])
+            ->assertSee('name="category" value="verified_by_am_manager_cmc"', false)
+            ->assertDontSee('name="memo_ids[]"', false)
+            ->assertDontSee('id="bulk-cmc-form"', false);
+
+        $this->get(route('sdm-memos.index', [
+            'category' => 'verified_by_am_manager_cmc', 'serial_number' => $pending->serial_number,
+        ]))->assertOk()->assertViewHas('memos', fn ($memos): bool => $memos->pluck('id')->all() === [$pending->id]);
+        $this->get(route('sdm-memos.index', [
+            'category' => 'verified_by_am_manager_cmc', 'service_type' => SdmType::Ticketing->value,
+        ]))->assertOk()->assertViewHas('memos', fn ($memos): bool => $memos->isEmpty());
+    }
+
+    #[TestWith([WorkflowStepType::CmcAssessment, 'pending'])]
+    #[TestWith([WorkflowStepType::CmcAssessment, 'returned'])]
+    #[TestWith([WorkflowStepType::CmcVerification, 'pending'])]
+    #[TestWith([WorkflowStepType::CmcVerification, 'returned'])]
+    #[TestWith([WorkflowStepType::AmCmcToDgm, 'pending'])]
+    #[TestWith([WorkflowStepType::AmCmcToDgm, 'returned'])]
+    public function test_manager_verified_tab_requires_completed_staff_sm_and_manager_reviews(WorkflowStepType $stage, string $decision): void
+    {
+        $sm = $this->user(UserRole::CmcTeamLead, 'INCOMPLETE-REVIEW-SM');
+        $staff = $this->user(UserRole::CmcStaff, 'INCOMPLETE-REVIEW-STAFF');
+        $memo = $this->memoAtStage('INCOMPLETE-REVIEW', $sm, WorkflowStepType::DgmApproval, $staff);
+        $memo->workflowSteps()->where('stage', $stage)->update(['decision' => $decision]);
+
+        $this->actingAs($sm)->get(route('sdm-memos.index', ['category' => 'verified_by_am_manager_cmc']))
+            ->assertOk()->assertViewHas('memos', fn ($memos): bool => $memos->isEmpty());
+    }
+
+    #[TestWith([UserRole::CmcStaff])]
+    #[TestWith([UserRole::ManagerOperations])]
+    #[TestWith([UserRole::DeputyGeneralManager])]
+    public function test_manager_verified_tab_is_only_available_to_cmc_sm(UserRole $role): void
+    {
+        $user = $this->user($role, 'MANAGER-VERIFIED-OTHER-ROLE');
+
+        $this->actingAs($user)->get(route('sdm-memos.index'))->assertOk()
+            ->assertDontSee('SDMs Verified By AM/Manager CMC');
+        $this->from(route('sdm-memos.index'))
+            ->get(route('sdm-memos.index', ['category' => 'verified_by_am_manager_cmc']))
+            ->assertRedirect(route('sdm-memos.index'))->assertSessionHasErrors('category');
+    }
+
     public function test_cmc_sm_can_bulk_assign_selected_sdms_to_cmc_staff(): void
     {
         $cmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-02');

@@ -331,12 +331,18 @@ final class MemoAssessmentService
             $staffAction = $this->resolveStaffAction($memo, $staffAction);
         }
 
-        $assessment = $memo->assessments()->create([
+        $history = $stage === WorkflowStepType::CmcAssessment && $memo->contractor_id && filled($memo->employee_number)
+            ? $this->history->priorTotalsForMemo($memo->id)
+            : null;
+
+        return $this->memos->createAssessment($memo, [
             'round' => $round,
             'version' => $version,
             'source_stage' => $stage->value,
             'proposed_by' => $actor->id,
             'negative_points' => $data['negative_points'] ?? null,
+            'cumulative_negative_points' => $history['points'] ?? null,
+            'previous_final_warning_count' => $history['final_warnings'] ?? null,
             'staff_action' => $staffAction,
             'bill_month' => isset($data['bill_month']) ? Carbon::createFromFormat('Y-m', $data['bill_month'])->startOfMonth() : null,
             'monthly_bill_value' => $monthlyBill,
@@ -344,10 +350,7 @@ final class MemoAssessmentService
             'cap_percentage' => $capPercentage,
             'cap_warning' => $capPercentage !== null && $capPercentage >= 10,
             'status' => 'proposed',
-        ]);
-        $assessment->items()->createMany($prepared->all());
-
-        return $assessment->load('items');
+        ], $prepared->all());
     }
 
     private function lateReportingPenalty(ServiceDeficiencyMemo $memo, ContractPenaltyClause $clause): ?int
