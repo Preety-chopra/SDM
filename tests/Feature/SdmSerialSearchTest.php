@@ -62,13 +62,50 @@ class SdmSerialSearchTest extends TestCase
             ->assertForbidden();
     }
 
+    #[DataProvider('searchableRoles')]
+    public function test_each_role_can_search_a_substring_anywhere_in_the_serial_number(UserRole $role): void
+    {
+        $user = $this->user($role);
+        $match = $this->memo('SDM/CFA/2026/00001', $user);
+        $this->memo('SDM/TKT/2026/00002', $user);
+
+        $this->actingAs($user)->get(route('sdm-memos.index', ['serial_number' => 'CFA/2026']))
+            ->assertOk()
+            ->assertViewHas('memos', fn ($memos) => $memos->modelKeys() === [$match->id]);
+    }
+
+    #[TestWith(['SDM/'])]
+    #[TestWith(['CFA/2026'])]
+    #[TestWith(['00001'])]
+    #[TestWith(['cfa/2026'])]
+    public function test_partial_search_returns_every_matching_serial_number(string $term): void
+    {
+        $user = $this->user(UserRole::Administrator);
+        $first = $this->memo('SDM/CFA/2026/00001', $user);
+        $second = $this->memo('SDM/CFA/2026/00001-SECOND', $user);
+        $this->memo('OTHER-SERIAL', $user);
+
+        $this->actingAs($user)->get(route('sdm-memos.index', ['serial_number' => $term]))
+            ->assertOk()
+            ->assertViewHas('memos', fn ($memos) => $memos->pluck('id')->sort()->values()->all() === [$first->id, $second->id]);
+    }
+
+    public function test_partial_search_does_not_treat_sql_as_a_query(): void
+    {
+        $user = $this->user(UserRole::Administrator);
+        $this->memo('SDM/CFA/2026/00001', $user);
+
+        $this->actingAs($user)->get(route('sdm-memos.index', ['serial_number' => "' OR 1=1 --"]))
+            ->assertOk()->assertViewHas('memos', fn ($memos) => $memos->isEmpty());
+    }
+
     public function test_search_respects_station_manager_assignment_and_does_not_reveal_another_list(): void
     {
         $viewer = $this->user(UserRole::StationManager);
         $other = $this->user(UserRole::StationManager);
         $memo = $this->memo('PRIVATE-SDM', $other);
 
-        $this->actingAs($viewer)->get(route('sdm-memos.index', ['serial_number' => $memo->serial_number]))
+        $this->actingAs($viewer)->get(route('sdm-memos.index', ['serial_number' => 'PRIVATE']))
             ->assertOk()
             ->assertViewHas('memos', fn ($memos) => $memos->isEmpty())
             ->assertSee('No SDM found in this list');
@@ -80,7 +117,7 @@ class SdmSerialSearchTest extends TestCase
         $memo = $this->memo('WRONG-TYPE', $user);
 
         $this->actingAs($user)->get(route('sdm-memos.index', [
-            'serial_number' => $memo->serial_number, 'service_type' => SdmType::Ticketing->value,
+            'serial_number' => 'WRONG', 'service_type' => SdmType::Ticketing->value,
         ]))->assertOk()->assertViewHas('memos', fn ($memos) => $memos->isEmpty())
             ->assertSee('No SDM found in this list');
     }
@@ -91,7 +128,7 @@ class SdmSerialSearchTest extends TestCase
         $memo = $this->memo('WRONG-CATEGORY', $user);
 
         $this->actingAs($user)->get(route('sdm-memos.index', [
-            'category' => 'transferred', 'serial_number' => $memo->serial_number,
+            'category' => 'transferred', 'serial_number' => 'CATEGORY',
         ]))->assertOk()->assertViewHas('memos', fn ($memos) => $memos->isEmpty())
             ->assertSee('No SDM found in this list');
     }
@@ -135,7 +172,7 @@ class SdmSerialSearchTest extends TestCase
         $this->memo('STATION-OTHER', $user);
         $foreign = $this->memo('STATION-PRIVATE', $this->user(UserRole::Station));
 
-        $response = $this->actingAs($user)->get(route('sdm-memos.index', ['serial_number' => $match->serial_number]))
+        $response = $this->actingAs($user)->get(route('sdm-memos.index', ['serial_number' => 'MATCH']))
             ->assertOk()->assertSee('data-sdm-serial-search', false)
             ->assertViewHas('memos', fn ($memos) => $memos->modelKeys() === [$match->id]);
 
@@ -174,7 +211,7 @@ class SdmSerialSearchTest extends TestCase
             $memo->currentWorkflowStep->update(['stage' => $stage->value, 'role' => $role->value]);
         }
 
-        $response = $this->actingAs($user)->get(route('dashboard', ['serial_number' => $match->serial_number]))
+        $response = $this->actingAs($user)->get(route('dashboard', ['serial_number' => 'BOARD-MAT']))
             ->assertOk()
             ->assertViewHas($viewKey, fn ($dashboard) => $dashboard['recent_sdms']->pluck('id')->all() === [$match->id]);
 
@@ -196,11 +233,11 @@ class SdmSerialSearchTest extends TestCase
         $this->memo('CHART-OTHER', $user)->update(['cmc_staff_id' => $user->id]);
         $foreign = $this->memo('CHART-FOREIGN', $this->user(UserRole::CmcStaff));
 
-        $this->actingAs($user)->getJson(route('dashboard.chart-sdms', ['serial_number' => $match->serial_number]))
+        $this->actingAs($user)->getJson(route('dashboard.chart-sdms', ['serial_number' => 'MATCH']))
             ->assertOk()->assertJsonCount(1, 'memos')->assertJsonPath('memos.0.id', $match->id);
-        $this->getJson(route('dashboard.chart-sdms', ['serial_number' => $match->serial_number, 'service_type' => SdmType::Ticketing->value]))
+        $this->getJson(route('dashboard.chart-sdms', ['serial_number' => 'MATCH', 'service_type' => SdmType::Ticketing->value]))
             ->assertOk()->assertJsonCount(0, 'memos');
-        $this->getJson(route('dashboard.chart-sdms', ['serial_number' => $foreign->serial_number]))
+        $this->getJson(route('dashboard.chart-sdms', ['serial_number' => 'FOREIGN']))
             ->assertOk()->assertJsonCount(0, 'memos');
     }
 
@@ -213,9 +250,9 @@ class SdmSerialSearchTest extends TestCase
             $memo->currentWorkflowStep->update(['stage' => WorkflowStepType::LineReview->value, 'role' => UserRole::AssistantManager->value]);
         }
 
-        $this->actingAs($user)->getJson(route('dashboard.line-sdms', ['line_code' => 'SEARCH', 'serial_number' => $match->serial_number]))
+        $this->actingAs($user)->getJson(route('dashboard.line-sdms', ['line_code' => 'SEARCH', 'serial_number' => 'MATCH']))
             ->assertOk()->assertJsonCount(1, 'memos')->assertJsonPath('memos.0.id', $match->id);
-        $this->getJson(route('dashboard.line-sdms', ['line_code' => 'OTHER', 'serial_number' => $match->serial_number]))
+        $this->getJson(route('dashboard.line-sdms', ['line_code' => 'OTHER', 'serial_number' => 'MATCH']))
             ->assertOk()->assertJsonCount(0, 'memos');
     }
 
@@ -228,7 +265,7 @@ class SdmSerialSearchTest extends TestCase
         foreach ([$match, $other] as $memo) {
             $memo->update(['contractor_id' => $contractor->id, 'employee_number' => '0001']);
         }
-        $parameters = ['contractor_id' => $contractor->id, 'employee_number' => '0001', 'serial_number' => $match->serial_number];
+        $parameters = ['contractor_id' => $contractor->id, 'employee_number' => '0001', 'serial_number' => 'MATCH'];
 
         $response = $this->actingAs($user)->get(route('employee-history.index', $parameters))
             ->assertOk()->assertViewHas('records', fn ($records) => $records->pluck('memo')->all() === [$match->serial_number]);
@@ -241,7 +278,9 @@ class SdmSerialSearchTest extends TestCase
         $this->assertSearchesAreInColumnHeaders($response->getContent());
     }
 
-    public function test_imported_serial_search_preserves_leading_zeros_and_cumulative_history(): void
+    #[TestWith(['00047'])]
+    #[TestWith(['004'])]
+    public function test_imported_serial_search_preserves_leading_zeros_and_cumulative_history(string $term): void
     {
         $user = $this->user(UserRole::CmcStaff);
         $contractor = Contractor::factory()->create();
@@ -256,7 +295,7 @@ class SdmSerialSearchTest extends TestCase
                 'incident_date' => '2026-09-0'.($index + 1), 'negative_points' => 5, 'import_issues' => [],
             ]);
         }
-        $parameters = ['contractor_id' => $contractor->id, 'employee_number' => '0001', 'serial_number' => '00047'];
+        $parameters = ['contractor_id' => $contractor->id, 'employee_number' => '0001', 'serial_number' => $term];
 
         $this->actingAs($user)->get(route('employee-history.index', $parameters))
             ->assertOk()->assertViewHas('records', fn ($records) => $records->pluck('memo')->all() === ['00047']

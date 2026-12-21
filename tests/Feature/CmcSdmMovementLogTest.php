@@ -141,7 +141,9 @@ class CmcSdmMovementLogTest extends TestCase
         $this->assertSame($expected, $rows->pluck('serial_number')->all());
     }
 
-    public function test_log_respects_other_dashboard_filters_and_excludes_deleted_memos(): void
+    #[TestWith(['MATCH'])]
+    #[TestWith(['ATC'])]
+    public function test_log_respects_other_dashboard_filters_and_excludes_deleted_memos(string $term): void
     {
         $user = $this->user(UserRole::CmcStaff);
         $sender = $this->user(UserRole::CmcTeamLead);
@@ -154,7 +156,7 @@ class CmcSdmMovementLogTest extends TestCase
             }
         }
 
-        $rows = $this->actingAs($user)->get(route('dashboard', ['serial_number' => 'MATCH', 'service_type' => SdmType::Ticketing->value, 'status' => MemoStatus::CmcScrutiny->value]))
+        $rows = $this->actingAs($user)->get(route('dashboard', ['serial_number' => $term, 'service_type' => SdmType::Ticketing->value, 'status' => MemoStatus::CmcScrutiny->value]))
             ->assertOk()->viewData('cmcSdmMovementLog');
         $this->assertSame(['MATCH'], $rows->pluck('serial_number')->all());
         $this->get(route('dashboard', ['service_type' => SdmType::Cfs->value]))->assertOk()

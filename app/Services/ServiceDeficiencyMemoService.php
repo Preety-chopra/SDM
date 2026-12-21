@@ -947,6 +947,7 @@ final class ServiceDeficiencyMemoService
                     'remarks' => $deficiency->remarks,
                     'overcharge_amount' => $deficiency->overcharge_amount,
                     'shortfall_count' => $deficiency->shortfall_count,
+                    'number_of_days' => $deficiency->number_of_days,
                     'late_reporting' => $deficiency->lateReporting ? [
                         'booked_shift_from' => $deficiency->lateReporting->booked_shift_from,
                         'booked_shift_to' => $deficiency->lateReporting->booked_shift_to,
@@ -1054,6 +1055,9 @@ final class ServiceDeficiencyMemoService
                     : null,
                 'shortfall_count' => $type === DeficiencyType::ShortDeployment->value
                     ? (array_key_exists('shortfall_count', $data) ? $data['shortfall_count'] : $existingDeficiencies->get($type)?->shortfall_count)
+                    : null,
+                'number_of_days' => $type === DeficiencyType::ShortDeployment->value
+                    ? (array_key_exists('number_of_days', $data) ? $data['number_of_days'] : $existingDeficiencies->get($type)?->number_of_days)
                     : null,
             ]);
             if ($type === DeficiencyType::LateReporting->value && filled($data['late_reporting'] ?? null)) {

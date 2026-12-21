@@ -258,7 +258,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                     ->orWhereIn('id', $this->scopeToPendingAssignmentSource(
                         ServiceDeficiencyMemo::query(), 'handover', $user,
                     )->select('id'))))
-            ->when(isset($filters['serial_number']), fn (Builder $query) => $query->where('serial_number', $filters['serial_number']))
+            ->when(isset($filters['serial_number']), fn (Builder $query) => $query->whereLike('serial_number', '%'.$filters['serial_number'].'%'))
             ->when($filters['service_type'] ?? null, fn ($query, $serviceType) => $query->where('service_type', $serviceType))
             ->when($filters['deficiency_type'] ?? null, fn (Builder $query, string $type) => $query
                 ->whereHas('deficiencies', fn (Builder $query) => $query->where('type', $type)))
@@ -298,7 +298,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
     {
         return $this->scopeToOperatorFilters(ServiceDeficiencyMemo::query(), $filters)
             ->when($memoIds !== [], fn (Builder $query) => $query->whereKey($memoIds))
-            ->when(isset($filters['serial_number']), fn (Builder $query) => $query->where('serial_number', $filters['serial_number']))
+            ->when(isset($filters['serial_number']), fn (Builder $query) => $query->whereLike('serial_number', '%'.$filters['serial_number'].'%'))
             ->when($filters['service_type'] ?? null, fn (Builder $query, string $serviceType) => $query->where('service_type', $serviceType))
             ->when($filters['deficiency_type'] ?? null, fn (Builder $query, string $type) => $query
                 ->whereHas('deficiencies', fn (Builder $query) => $query->where('type', $type)))
@@ -465,7 +465,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->whereBelongsTo($user, 'creator')
             ->whereNotNull('submitted_at')
             ->when($category === 'reverted', fn (Builder $query) => $this->scopeToRevertedMemos($query, $user))
-            ->when(isset($filters['serial_number']), fn (Builder $query) => $query->where('serial_number', $filters['serial_number']))
+            ->when(isset($filters['serial_number']), fn (Builder $query) => $query->whereLike('serial_number', '%'.$filters['serial_number'].'%'))
             ->when($filters['deficiency_type'] ?? null, fn (Builder $query, string $type) => $query
                 ->whereHas('deficiencies', fn (Builder $query) => $query->where('type', $type)))
             ->when($filters['service_type'] ?? null, fn (Builder $query, string $type) => $query->where('service_type', $type))
@@ -777,7 +777,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
 
             $pending[$stage->value] = [
                 'memos' => (clone $query)
-                    ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+                    ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('serial_number', '%'.$serialNumber.'%'))
                     ->select(['id', 'serial_number', 'station_name', 'line_name', 'incident_date', 'current_stage', 'submitted_at'])
                     ->with(['approvals' => fn ($query) => $query
                         ->select(['id', 'memo_id', 'role', 'assigned_name'])
@@ -814,6 +814,8 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                     ServiceDeficiencyMemo::query(), $user, [], null, $category, null, null,
                 )->count();
             }
+        } elseif ($user->hasRole(UserRole::AssistantManager)) {
+            $summary['reverted'] = $this->scopeToRevertedMemos($this->pendingActionQuery($user), $user)->count();
         }
 
         return $summary;
@@ -872,7 +874,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         foreach (WorkflowStepType::cases() as $stage) {
             $query = ServiceDeficiencyMemo::query()->whereHas('currentWorkflowStep', fn ($query) => $query->where('stage', $stage->value)->where('decision', 'pending'));
             $pending[$stage->value] = [
-                'memos' => (clone $query)->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))->with('currentWorkflowStep:id,stage,assigned_name')->latest('submitted_at')->limit($limit)->get(),
+                'memos' => (clone $query)->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('serial_number', '%'.$serialNumber.'%'))->with('currentWorkflowStep:id,stage,assigned_name')->latest('submitted_at')->limit($limit)->get(),
                 'total' => (clone $query)->count(),
             ];
         }

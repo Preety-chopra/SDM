@@ -2189,6 +2189,8 @@ class ContractPenaltyWorkflowTest extends TestCase
         }
 
         if ($stage === WorkflowStepType::LineReview->value) {
+            $this->assertSame('line-manager', $form->getAttribute('data-confirmation-layout'));
+            $this->assertSame('false', $form->getAttribute('data-confirmation-show-action'));
             $this->assertNotContains('Negative points', array_column($fields, 'label'));
             $this->assertSame('proposed_total', collect($fields)->firstWhere('label', 'Proposed penalty amount')['name']);
             $this->assertSame(1, $xpath->query('.//input[@name="proposed_total" and @x-model="proposedTotal"]', $form)->length);

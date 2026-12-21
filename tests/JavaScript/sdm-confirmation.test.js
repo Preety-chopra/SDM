@@ -8,6 +8,102 @@ const confirmation = (overrides = {}) => Object.assign(createSdmConfirmation(), 
     ...overrides,
 });
 
+for (const source of ['saved memo', 'current form']) {
+    test(`SM confirmation displays ${source} details in the requested seven-field order`, () => {
+        const details = [
+            { label: 'Line', value: 'L-5 · Green Line' },
+            { label: 'Station', value: 'Paschim Vihar West' },
+            { label: 'Incident date', value: '19-08-2026' },
+            { label: 'SDM type', value: 'Ticket Vending Services' },
+            { label: 'Deficiencies', value: 'Poor dress code, Late reporting' },
+            { label: 'Staff name', value: 'Operator1', highlight: true },
+            { label: 'Staff employee number', value: '001234', highlight: true },
+            { label: 'Incident time', value: '10:30' },
+            { label: 'Priority', value: 'Urgent' },
+        ];
+        const controls = new Map(details.map((item) => [item.label, { value: item.value, type: 'text' }]));
+        controls.set('forward_to_employee_number', {
+            value: 'AM12345', type: 'text', dataset: { previewValue: 'am01(AM12345)' },
+        });
+        const form = {
+            dataset: {
+                confirmationLayout: 'station-manager',
+                confirmationShowAction: 'false',
+                confirmationPreview: JSON.stringify(source === 'saved memo' ? details : []),
+                confirmationFields: JSON.stringify([
+                    ...(source === 'current form' ? details.map(({ value, ...item }) => ({ ...item, name: item.label })) : []),
+                    { label: 'Forward to', name: 'forward_to_employee_number', actions: ['forward'] },
+                ]),
+            },
+            elements: { namedItem: (name) => controls.get(name) ?? null },
+        };
+
+        assert.deepEqual(confirmation().buildSdmPreview(form, { value: 'forward', dataset: {} }), [
+            { label: 'Line', value: 'L-5 · Green Line' },
+            { label: 'Station', value: 'Paschim Vihar West' },
+            { label: 'SDM type', value: 'Ticket Vending Services' },
+            { label: 'Deficiencies', value: 'Poor dress code, Late reporting' },
+            { label: 'Incident date', value: '19-08-2026' },
+            { label: 'Staff Details', value: 'Operator1 / 001234', highlight: true },
+            { label: 'Forward To', value: 'am01(AM12345)' },
+        ]);
+    });
+}
+
+for (const source of ['saved assessment', 'current assessment']) {
+    test(`line manager confirmation shows only the eight requested details using the ${source}`, () => {
+        const amount = { value: '2500', type: 'hidden' };
+        const form = {
+            dataset: {
+                confirmationLayout: 'line-manager',
+                confirmationPreview: JSON.stringify([
+                    { label: 'Line', value: 'L-5 · Green Line' },
+                    { label: 'Station', value: 'Paschim Vihar West' },
+                    { label: 'Incident date', value: '19-08-2026' },
+                    { label: 'SDM type', value: 'Ticket Vending Services' },
+                    { label: 'Deficiencies', value: 'Poor dress code, Late reporting' },
+                    { label: 'Staff name', value: 'Operator1', highlight: true },
+                    { label: 'Staff employee number', value: '001234', highlight: true },
+                    { label: 'Incident time', value: '10:30' },
+                ]),
+                confirmationFields: JSON.stringify([
+                    { label: 'Forward to', value: 'Recipient / 000222', actions: ['forward'] },
+                    source === 'saved assessment'
+                        ? { label: 'Proposed penalty amount', value: '₹2,500' }
+                        : { label: 'Proposed penalty amount', name: 'proposed_total', format: 'rupees' },
+                    { label: 'Staff action', value: 'Warning' },
+                    { label: 'Bill month', value: '2026-08' },
+                    { label: 'Monthly bill value', value: '100000' },
+                    { label: 'Remarks', value: 'Private review remarks' },
+                ]),
+            },
+            elements: { namedItem: (name) => name === 'proposed_total' ? amount : null },
+        };
+        const state = confirmation();
+        const expected = [
+            { label: 'Line', value: 'L-5 · Green Line' },
+            { label: 'Station', value: 'Paschim Vihar West' },
+            { label: 'SDM Type', value: 'Ticket Vending Services' },
+            { label: 'Deficiencies', value: 'Poor dress code, Late reporting' },
+            { label: 'Incident Date', value: '19-08-2026' },
+            { label: 'Staff Details', value: 'Operator1 / 001234', highlight: true },
+            { label: 'Forward to', value: 'Recipient / 000222' },
+            { label: 'Total Proposed Penalty Amount', value: '₹2,500' },
+        ];
+
+        assert.deepEqual(state.buildSdmPreview(form, { value: 'forward', dataset: {} }), expected);
+        assert.deepEqual(state.buildSdmPreview(form, { value: 'cancel_after_counselling', dataset: {} }), expected.filter((item) => item.label !== 'Forward to'));
+
+        if (source === 'current assessment') {
+            amount.value = '0';
+            assert.deepEqual(state.buildSdmPreview(form, { value: 'forward', dataset: {} }), [
+                ...expected.slice(0, -1),
+                { label: 'Total Proposed Penalty Amount', value: '₹0' },
+            ]);
+        }
+    });
+}
+
 test('forwarding recipients are shown only for actions that send the SDM', () => {
     const form = {
         dataset: {

@@ -352,7 +352,8 @@
             class="mt-4 flex flex-col gap-5"
             x-data="sdmActionForm"
             @submit="requestSdmConfirmation($event)"
-            data-confirmation-show-action="{{ $isStationManagerConfirmation ? 'false' : 'true' }}"
+            data-confirmation-show-action="{{ $isStationManagerConfirmation || $lineReviewStage ? 'false' : 'true' }}"
+            data-confirmation-layout="{{ $lineReviewStage ? 'line-manager' : ($isStationManagerConfirmation ? 'station-manager' : 'default') }}"
             data-confirmation-preview="{{ json_encode($confirmationPreview) }}"
             data-confirmation-fields="{{ json_encode($confirmationFields) }}"
         >@csrf

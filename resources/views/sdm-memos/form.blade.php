@@ -5,6 +5,7 @@
     $lateTime = fn (string $field) => substr((string) old('late_reporting.'.$field, $late?->$field), 0, 5);
     $overchargeAmount = old('overcharge_amount', $memo?->deficiencies->first(fn ($item) => $item->type === \App\Enums\DeficiencyType::Overcharging)?->overcharge_amount);
     $shortfallCount = old('shortfall_count', $memo?->deficiencies->first(fn ($item) => $item->type === \App\Enums\DeficiencyType::ShortDeployment)?->shortfall_count);
+    $numberOfDays = old('number_of_days', $memo?->deficiencies->first(fn ($item) => $item->type === \App\Enums\DeficiencyType::ShortDeployment)?->number_of_days);
     $complaintStationId = old('public_complaint.station_id', $memo?->publicComplaint?->station_id ?? $defaultComplaintStationId);
     $incidentTime = substr((string) old('incident_time', $memo?->incident_time ?? now('Asia/Kolkata')->format('H:i')), 0, 5);
     $cashAmountType = old('cash_check.amount_type', $memo?->cashCheck?->amount_type);
@@ -41,7 +42,10 @@
         ['label' => 'Staff name', 'name' => 'staff_name', 'highlight' => true],
         ['label' => 'Staff employee number', 'name' => 'employee_number', 'highlight' => true],
         ['label' => 'Deficiencies', 'name' => 'deficiencies[]'],
-        ...($isStationManagerConfirmation ? [] : [['label' => 'Number of staff shortfalls', 'name' => 'shortfall_count']]),
+        ...($isStationManagerConfirmation ? [] : [
+            ['label' => 'Number of days', 'name' => 'number_of_days'],
+            ['label' => 'Staff short by', 'name' => 'shortfall_count'],
+        ]),
         ['label' => 'Incident date', 'name' => 'incident_date'],
         ...($isStationManagerConfirmation ? [] : [['label' => 'Incident time', 'name' => 'incident_time']]),
         ...($showUrgentOption && ! $isStationManagerConfirmation ? [['label' => 'Priority', 'name' => 'is_urgent', 'emptyValue' => 'Normal']] : []),
@@ -70,6 +74,7 @@
     <div class="py-10">
         <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
             <form method="POST" enctype="multipart/form-data" action="{{ $memo ? route('sdm-memos.update', $memo) : route('sdm-memos.store') }}" class="flex flex-col gap-6" x-data="memoForm" @submit="submitMemo($event)" data-selected-deficiencies='@json($selected)' data-service-type="{{ $serviceType }}" data-deficiency-options='@json($deficiencyOptionsByType)' data-booked-shift-from="{{ $lateTime('booked_shift_from') }}" data-booked-shift-to="{{ $lateTime('booked_shift_to') }}" data-actual-reporting-time="{{ $lateTime('actual_reporting_time') }}" data-confirmation-show-action="false" data-confirmation-preview="{{ json_encode($confirmationPreview) }}" data-confirmation-fields="{{ json_encode($confirmationFields) }}"
+                data-confirmation-layout="{{ $isStationManagerConfirmation ? 'station-manager' : 'default' }}"
                 data-contractor-id="{{ old('contractor_id', $memo?->contractor_id) }}"
                 data-contractor-ids-by-service-type="{{ $contractorIdsByServiceType?->toJson() }}"
                 data-staff-lookup-url="{{ $memo ? route('sdm-memos.staff-lookup-for-edit', $memo) : route('sdm-memos.staff-lookup') }}"
@@ -298,7 +303,14 @@
                         <x-input-error id="overcharge_amount_error" :messages="$errors->get('overcharge_amount')"/>
                     </div>
                     <div x-cloak x-show="has('short_deployment')" class="mt-6 flex flex-col gap-2 rounded-xl bg-gray-50 p-4 dark:bg-gray-900">
-                        <x-input-label for="shortfall_count" value="Number of staff shortfalls" :required="$isDraft"/>
+                        <x-input-label for="number_of_days" value="Number of days" :required="$isDraft"/>
+                        <input id="number_of_days" name="number_of_days" type="number" min="1" max="4294967295" step="1"
+                            value="{{ is_scalar($numberOfDays) ? $numberOfDays : '' }}" :disabled="!has('short_deployment')"
+                            @if($isDraft) :required="has('short_deployment')" @endif
+                            @error('number_of_days') aria-invalid="true" aria-describedby="number_of_days_error" @enderror
+                            class="{{ $inputClass }}">
+                        <x-input-error id="number_of_days_error" :messages="$errors->get('number_of_days')"/>
+                        <x-input-label for="shortfall_count" value="Staff short by" :required="$isDraft"/>
                         <input id="shortfall_count" name="shortfall_count" type="number" min="1" max="4294967295" step="1"
                             value="{{ is_scalar($shortfallCount) ? $shortfallCount : '' }}" :disabled="!has('short_deployment')"
                             @if($isDraft) :required="has('short_deployment')" @endif

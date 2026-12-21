@@ -25,7 +25,7 @@ final class WorkflowRoleDashboardRepository implements WorkflowRoleDashboardRepo
             ->where(fn (Builder $query) => $query->where('status', '!=', MemoStatus::Draft->value)->orWhere('created_by', $user->id))
             ->when($serviceType, fn (Builder $query) => $query->where('service_type', $serviceType->value))
             ->when($status, fn (Builder $query) => $query->where('status', $status->value))
-            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('serial_number', '%'.$serialNumber.'%'))
             ->selectRaw('station_id, service_type, count(*) as aggregate')
             ->groupBy('station_id', 'service_type')->toBase()->get();
     }
@@ -43,7 +43,7 @@ final class WorkflowRoleDashboardRepository implements WorkflowRoleDashboardRepo
     public function stationTypeCounts(User $user, UserRole $role, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, ?string $serialNumber = null): Collection
     {
         return $this->filteredQuery($user, $role, $from, $to, $serviceType, $status)
-            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('serial_number', '%'.$serialNumber.'%'))
             ->selectRaw('station_id, service_type, count(*) as aggregate')
             ->groupBy('station_id', 'service_type')->toBase()->get();
     }
@@ -96,7 +96,7 @@ final class WorkflowRoleDashboardRepository implements WorkflowRoleDashboardRepo
     public function recentMemos(User $user, UserRole $role, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, int $limit = 10, ?string $serialNumber = null, array $assessmentFilters = []): Collection
     {
         $query = $this->filteredQuery($user, $role, $from, $to, $serviceType, $status)
-            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('serial_number', '%'.$serialNumber.'%'))
             ->select(['id', 'service_type', 'station_name', 'line_code', 'status', 'submitted_at', 'created_at']);
 
         if (in_array($role, UserRole::cmcRoles(), true)) {
@@ -117,7 +117,7 @@ final class WorkflowRoleDashboardRepository implements WorkflowRoleDashboardRepo
     public function assessmentFilterOptions(User $user, UserRole $role, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, ?string $serialNumber = null): array
     {
         return AssessmentColumnQuery::options($this->filteredQuery($user, $role, $from, $to, $serviceType, $status)
-            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber)));
+            ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('serial_number', '%'.$serialNumber.'%')));
     }
 
     private function filteredQuery(User $user, UserRole $role, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status): Builder

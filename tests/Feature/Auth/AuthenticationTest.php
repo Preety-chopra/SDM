@@ -182,7 +182,8 @@ class AuthenticationTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertSee('Digitized Service Deficiency Memo')
+            ->assertSeeText('DigiSDM')
+            ->assertSeeText('Digital Service Deficiency Memo')
             ->assertSee('A secure workspace for creating, reviewing, and tracking service deficiency memos across DMRC operations.')
             ->assertSee('src="'.asset('images/dmrc-logo.svg').'"', false)
             ->assertSee('alt="Delhi Metro Rail Corporation"', false)
@@ -528,7 +529,7 @@ class AuthenticationTest extends TestCase
 
         $response
             ->assertRedirect(route('dashboard', absolute: false))
-            ->assertSessionHas('pending_sdm_summary', ['total' => 2, 'urgent' => 1]);
+            ->assertSessionHas('pending_sdm_summary', ['total' => 2, 'urgent' => 1, 'reverted' => 0]);
 
         $dashboard = $this->get(route('dashboard'))
             ->assertOk()
@@ -631,6 +632,8 @@ class AuthenticationTest extends TestCase
         $expectedSummary = ['total' => 2, 'urgent' => 1];
         if ($user->hasRole(UserRole::StationManager)) {
             $expectedSummary += ['transferred' => 0, 'reverted' => 0];
+        } elseif ($user->hasRole(UserRole::AssistantManager)) {
+            $expectedSummary += ['reverted' => 0];
         }
 
         $this->post(route('login'), [
@@ -705,7 +708,7 @@ class AuthenticationTest extends TestCase
         ])
             ->assertRedirect()
             ->assertSessionHas('pending_sdm_summary', $showsUrgent
-                ? ['total' => 0, 'urgent' => 0]
+                ? ['total' => 0, 'urgent' => 0, 'reverted' => 0]
                 : ['total' => 0, 'urgent' => 0, 'transferred' => 0, 'reverted' => 0]);
 
         $dashboard = $this->get($response->headers->get('Location'))

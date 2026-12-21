@@ -92,11 +92,11 @@ class SdmActionFeedbackTest extends TestCase
     {
         $user = $this->stationUser();
 
-        $this->actingAs($user)->withSession(['status' => 'SDM memo submitted successfully.'])
+        $this->actingAs($user)->withSession(['status' => 'SDM submitted successfully.'])
             ->get(route('sdm-memos.index'))->assertOk()
             ->assertSee('data-sdm-action-feedback', false)
             ->assertSee('SDM action successful')
-            ->assertSee('SDM memo submitted successfully.');
+            ->assertSee('SDM submitted successfully.');
 
         $this->withSession(['error' => 'Unable to save the SDM.'])
             ->get(route('sdm-memos.drafts'))->assertOk()

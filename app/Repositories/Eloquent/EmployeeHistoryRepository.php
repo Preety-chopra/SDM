@@ -64,7 +64,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
     {
         return $this->employeeMemos($contractorId, $employeeNumber)->select('service_deficiency_memos.*')
             ->with('contractor:id,name')
-            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('serial_number', '%'.$serialNumber.'%'))
             ->when($excludeMemoId, fn (Builder $query) => $query->whereKeyNot($excludeMemoId))
             ->tap(fn (Builder $query) => AssessmentColumnQuery::apply($query, $assessmentFilters))
             ->tap(CmcSdmTableQuery::forLiveMemos(...))
@@ -82,7 +82,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
             'contractor_penalty', 'negative_points', 'cp_number',
         ])->with('contractor:id,name')
             ->tap(CmcSdmTableQuery::forImportedMemos(...))
-            ->when(filled($serialNumber), fn (Builder $query) => $query->where('memo_number', $serialNumber))
+            ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('memo_number', '%'.$serialNumber.'%'))
             ->tap(fn (Builder $query) => AssessmentColumnQuery::apply($query, $assessmentFilters))
             ->orderByDesc('incident_date')->orderByDesc('id')
             ->tap(fn (Builder $query) => $this->sorting->apply($query, ['incident_date']))
@@ -105,9 +105,9 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
         return [
             'live' => AssessmentColumnQuery::options($this->employeeMemos($contractorId, $employeeNumber)
                 ->when($excludeMemoId, fn (Builder $query) => $query->whereKeyNot($excludeMemoId))
-                ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))),
+                ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('serial_number', '%'.$serialNumber.'%'))),
             'imported' => AssessmentColumnQuery::options($this->employeeImports($contractorId, $employeeNumber)
-                ->when(filled($serialNumber), fn (Builder $query) => $query->where('memo_number', $serialNumber))),
+                ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('memo_number', '%'.$serialNumber.'%'))),
         ];
     }
 

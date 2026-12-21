@@ -236,7 +236,10 @@
                                 <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">Overcharged amount: ₹{{ number_format((float) $deficiency->overcharge_amount, 2) }}</p>
                             @endif
                             @if($deficiency->type === \App\Enums\DeficiencyType::ShortDeployment && $deficiency->shortfall_count !== null)
-                                <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">Number of staff shortfalls: {{ $deficiency->shortfall_count }}</p>
+                                <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">Staff short by: {{ $deficiency->shortfall_count }}</p>
+                            @endif
+                            @if($deficiency->type === \App\Enums\DeficiencyType::ShortDeployment && $deficiency->number_of_days !== null)
+                                <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">Number of days: {{ $deficiency->number_of_days }}</p>
                             @endif
                             @if(filled($deficiency->remarks))
                                 <p class="mt-2 whitespace-pre-wrap break-words text-sm text-gray-600 dark:text-gray-300">{{ $deficiency->remarks }}</p>
@@ -366,6 +369,7 @@
                 <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 dark:border-emerald-900 dark:bg-emerald-950">
                     @php
                         $isLegacyStationManagerConfirmation = $memo->current_stage === \App\Enums\WorkflowStage::StationManager;
+                        $isLegacyLineManagerConfirmation = $memo->current_stage === \App\Enums\WorkflowStage::LineManager;
                         $legacyProposedTotal = $memo->assessments->last()?->proposed_total;
                         $legacyConfirmationPreview = $memoConfirmationPreview;
                         $legacyConfirmationFields = [
@@ -390,7 +394,8 @@
                         class="mt-4 flex flex-col gap-4"
                         x-data="sdmActionForm"
                         @submit="requestSdmConfirmation($event)"
-                        data-confirmation-show-action="{{ $isLegacyStationManagerConfirmation ? 'false' : 'true' }}"
+                        data-confirmation-show-action="{{ $isLegacyStationManagerConfirmation || $isLegacyLineManagerConfirmation ? 'false' : 'true' }}"
+                        data-confirmation-layout="{{ $isLegacyLineManagerConfirmation ? 'line-manager' : ($isLegacyStationManagerConfirmation ? 'station-manager' : 'default') }}"
                         data-confirmation-preview="{{ json_encode($legacyConfirmationPreview) }}"
                         data-confirmation-fields="{{ json_encode($legacyConfirmationFields) }}"
                     >

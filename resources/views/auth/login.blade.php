@@ -12,7 +12,7 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="min-h-screen bg-slate-100 font-sans text-slate-900 antialiased">
+    <body class="min-h-screen bg-slate-100 font-['DM_Sans',sans-serif] text-slate-900 antialiased">
         <main
             class="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-100 px-4 py-6 sm:px-6 lg:py-10"
             x-data="{ forgotPasswordOpen: false }"
@@ -22,39 +22,59 @@
             <div class="pointer-events-none absolute -bottom-24 right-0 h-80 w-80 rounded-full bg-sky-200/40 blur-3xl" aria-hidden="true"></div>
 
             <section class="relative grid w-full max-w-6xl overflow-hidden rounded-[2rem] border border-white/80 bg-white shadow-2xl shadow-slate-300/60 lg:grid-cols-2">
-                <aside class="relative overflow-hidden bg-gradient-to-br from-[#d5ebe8] via-[#a4d1cb] to-[#68afa6] px-6 py-8 text-slate-900 sm:px-10 sm:py-10 lg:flex lg:min-h-[720px] lg:flex-col lg:justify-between lg:px-12 lg:py-12">
-                    <div class="pointer-events-none absolute -right-32 -top-28 h-80 w-80 rounded-full border-[48px] border-white/25" aria-hidden="true"></div>
-                    <div class="pointer-events-none absolute -bottom-24 -left-20 h-64 w-64 rounded-full bg-[#0f766e]/20 blur-3xl" aria-hidden="true"></div>
+                <aside class="relative flex flex-col items-center gap-8 overflow-hidden bg-gradient-to-br from-[#f0f9f6] via-[#dcefe9] to-[#b6d9cf] px-6 py-8 text-center text-[#123f37] sm:gap-10 sm:px-10 sm:py-10 lg:min-h-[720px] lg:gap-12 lg:px-12 lg:py-12">
+                    <svg class="pointer-events-none absolute -right-16 -top-6 h-80 w-64 text-[#0f766e]/10 sm:h-96 sm:w-80" viewBox="0 0 260 360" fill="none" aria-hidden="true">
+                        <path d="M60-20v120a40 40 0 0 0 40 40h60a40 40 0 0 1 40 40v200M120-20v80a40 40 0 0 0 40 40h60a40 40 0 0 1 40 40v240" stroke="currentColor" stroke-width="2" />
+                        <circle cx="60" cy="76" r="7" fill="#e6f3ee" stroke="currentColor" stroke-width="2" />
+                        <circle cx="200" cy="226" r="7" fill="#dcefe9" stroke="currentColor" stroke-width="2" />
+                        <circle cx="200" cy="292" r="7" fill="#dcefe9" stroke="currentColor" stroke-width="2" />
+                    </svg>
 
-                    <div class="relative z-10">
-                        <a href="/" class="inline-flex rounded-2xl bg-white px-4 py-3 shadow-lg shadow-emerald-900/10 transition hover:bg-emerald-50 focus:outline-none focus:ring-4 focus:ring-[#0f766e]/20" aria-label="SDM home">
-                            <img src="{{ asset('images/dmrc-logo.svg') }}" alt="Delhi Metro Rail Corporation" class="h-auto w-36 sm:w-40">
+                    <div class="relative z-10 flex w-full flex-col items-center">
+                        <a href="/" class="inline-flex rounded-xl border border-white/80 bg-white px-4 py-3 shadow-sm shadow-emerald-950/5 transition hover:bg-emerald-50 focus:outline-none focus:ring-4 focus:ring-[#0f766e]/20" aria-label="SDM home">
+                            <img src="{{ asset('images/dmrc-logo.svg') }}" alt="Delhi Metro Rail Corporation" class="h-auto w-32 sm:w-36">
                         </a>
 
-                        <div class="mt-10 max-w-md lg:mt-20">
-                            {{-- <p class="text-xs font-bold uppercase tracking-[0.24em] text-[#0b5f59]">Digitized Service Deficiency Memo</p> --}}
-                            <h1 class="mt-4 text-3xl font-bold leading-tight tracking-[-0.03em] text-slate-950 sm:text-4xl lg:text-5xl">Digitized Service Deficiency Memo</h1>
-                            <p class="mt-5 text-[15px] leading-7 text-slate-700 sm:text-base">A secure workspace for creating, reviewing, and tracking service deficiency memos across DMRC operations.</p>
+                        <div class="mt-8 flex w-full max-w-md flex-col items-center gap-4 sm:mt-12 lg:mt-14">
+                            <p class="flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#37665b]">
+                                <span class="h-1.5 w-1.5 rounded-full bg-[#0f766e]" aria-hidden="true"></span>
+                                DMRC operations
+                            </p>
+                            <h1 class="text-5xl font-bold leading-none tracking-[-0.055em] text-[#123f37] sm:text-6xl lg:text-[4.25rem]">Digi<span class="text-[#0f766e]">SDM</span></h1>
+                            <p class="max-w-xs text-xl font-medium leading-snug tracking-[-0.02em] text-[#214d43] sm:text-2xl">Digital Service <span class="sm:block">Deficiency Memo</span></p>
+                            <p class="max-w-sm text-sm leading-7 text-[#43665e] sm:text-[15px]">A secure workspace for creating, reviewing, and tracking service deficiency memos across DMRC operations.</p>
                         </div>
                     </div>
 
-                    <div class="relative z-10 mt-10 hidden gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-1">
-                        <div class="flex items-start gap-3 rounded-2xl border border-white/50 bg-white/65 p-4 shadow-sm shadow-emerald-900/10 backdrop-blur-sm">
-                            <span class="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#0f766e]/10 text-[#0f766e]" aria-hidden="true">
-                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6h8M8 10h8M8 14h5" stroke-linecap="round"/><path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg>
-                            </span>
-                            <div>
-                                <p class="text-sm font-semibold text-slate-900">One connected workflow</p>
-                                <p class="mt-1 text-sm leading-6 text-slate-700">From memo creation and approvals through penalty tracking and closure.</p>
+                    <div class="relative z-10 hidden w-full max-w-md flex-col gap-5 sm:flex lg:mt-auto">
+                        <div class="flex flex-col gap-4 rounded-2xl border border-white/70 bg-white/50 p-5">
+                            <div class="flex items-center justify-center gap-2 text-sm font-bold text-[#214d43]">
+                                <svg class="h-4 w-4 text-[#0f766e]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 6h8M8 10h8M8 14h5" stroke-linecap="round"/><path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg>
+                                One connected workflow
                             </div>
+                            <ol class="flex items-center text-xs font-semibold text-[#37665b]" aria-label="Memo workflow">
+                                <li class="flex flex-1 items-center gap-2 after:h-px after:min-w-2 after:flex-1 after:bg-[#0f766e]/20 after:content-['']">
+                                    <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#0f766e] text-[10px] text-white" aria-hidden="true">01</span>
+                                    Create
+                                </li>
+                                <li class="flex flex-1 items-center gap-2 px-2 after:h-px after:min-w-2 after:flex-1 after:bg-[#0f766e]/20 after:content-['']">
+                                    <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[#0f766e]/25 bg-white/60 text-[10px]" aria-hidden="true">02</span>
+                                    Review
+                                </li>
+                                <li class="flex items-center gap-2">
+                                    <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[#0f766e]/25 bg-white/60 text-[10px]" aria-hidden="true">03</span>
+                                    Close
+                                </li>
+                            </ol>
+                            <p class="text-xs leading-5 text-[#43665e]">From memo creation and approvals through penalty tracking and closure.</p>
                         </div>
-                        <div class="flex items-start gap-3 rounded-2xl border border-white/50 bg-white/65 p-4 shadow-sm shadow-emerald-900/10 backdrop-blur-sm">
-                            <span class="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#0f766e]/10 text-[#0f766e]" aria-hidden="true">
-                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 5 6v5c0 4.6 2.9 8.3 7 10 4.1-1.7 7-5.4 7-10V6l-7-3Z" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <div class="flex flex-col items-center gap-2 px-4">
+                            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#0f766e]/15 bg-white/40 text-[#0f766e]" aria-hidden="true">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 5 6v5c0 4.6 2.9 8.3 7 10 4.1-1.7 7-5.4 7-10V6l-7-3Z" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
                             </span>
-                            <div>
-                                <p class="text-sm font-semibold text-slate-900">Clear accountability</p>
-                                <p class="mt-1 text-sm leading-6 text-slate-700">Role-based actions and auditable records keep every decision traceable.</p>
+                            <div class="flex flex-col gap-1">
+                                <p class="text-xs font-bold text-[#214d43]">Clear accountability</p>
+                                <p class="text-xs leading-5 text-[#43665e]">Role-based actions and auditable records keep every decision traceable.</p>
                             </div>
                         </div>
                     </div>

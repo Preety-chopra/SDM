@@ -1294,6 +1294,8 @@ class SdmWorkflowTest extends TestCase
         $this->assertContains(['label' => 'Staff employee number', 'value' => 'EMP-10', 'highlight' => true], $preview);
         $this->assertSame($recipient->name.' · '.$recipient->employee_number, collect($fields)->firstWhere('label', 'Forward to')['value']);
         if ($stage === WorkflowStage::LineManager->value) {
+            $this->assertSame('line-manager', $form->getAttribute('data-confirmation-layout'));
+            $this->assertSame('false', $form->getAttribute('data-confirmation-show-action'));
             $this->assertContains(['label' => 'Proposed penalty amount', 'value' => '₹2,500'], $fields);
         }
     }

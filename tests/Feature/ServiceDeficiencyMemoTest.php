@@ -197,7 +197,7 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->post($submissionUrl, [...$memoData, 'line_manager_employee_number' => $lineManager->employee_number])
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('sdm-memos.index'))
-            ->assertSessionHas('status', 'SDM memo submitted successfully.');
+            ->assertSessionHas('status', 'SDM submitted successfully.');
 
         $memo = ServiceDeficiencyMemo::query()->whereNotNull('submitted_at')->sole();
         $this->assertSame($station->id, $memo->station_id);
@@ -1201,20 +1201,67 @@ class ServiceDeficiencyMemoTest extends TestCase
         $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.submitted']);
     }
 
-    public function test_shortfall_count_is_saved_and_shown_on_a_submitted_memo(): void
+    #[TestWith([false, null, 'Enter the number of days for short deployment.'])]
+    #[TestWith([true, '', 'Enter the number of days for short deployment.'])]
+    #[TestWith([false, '0', 'Enter a positive whole number for the number of days.'])]
+    #[TestWith([false, '-1', 'Enter a positive whole number for the number of days.'])]
+    #[TestWith([false, '1.5', 'Enter a positive whole number for the number of days.'])]
+    #[TestWith([false, 'invalid', 'Enter a positive whole number for the number of days.'])]
+    #[TestWith([false, '4294967296', 'The number of days field must not be greater than 4294967295.'])]
+    public function test_short_deployment_requires_positive_whole_days_for_submission(bool $fromDraft, ?string $days, string $message): void
     {
-        $data = $this->shortDeploymentMemoData();
+        $data = [...$this->shortDeploymentMemoData(), 'shortfall_count' => '3'];
+        $memo = null;
+        if ($fromDraft) {
+            $this->post(route('sdm-memos.store'), [...$data, 'number_of_days' => null])->assertSessionHasNoErrors();
+            $memo = ServiceDeficiencyMemo::query()->sole();
+        }
+        $form = $memo ? route('sdm-memos.edit', $memo) : route('sdm-memos.create');
+        $submit = $memo ? route('sdm-memos.submit', $memo) : route('sdm-memos.store-and-submit');
 
-        $this->post(route('sdm-memos.store-and-submit'), [...$data, 'shortfall_count' => '3'])
+        $this->from($form)->post($submit, [...$data, 'number_of_days' => $days])
+            ->assertRedirect($form)
+            ->assertSessionHasErrors(['number_of_days' => $message]);
+
+        if ($memo) {
+            $this->assertSame(MemoStatus::Draft, $memo->refresh()->status);
+        } else {
+            $this->assertDatabaseCount('service_deficiency_memos', 0);
+        }
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'memo.submitted']);
+    }
+
+    #[TestWith([SdmType::Cfs, false])]
+    #[TestWith([SdmType::Cfs, true])]
+    #[TestWith([SdmType::Ticketing, false])]
+    #[TestWith([SdmType::Ticketing, true])]
+    #[TestWith([SdmType::WandW, false])]
+    #[TestWith([SdmType::WandW, true])]
+    #[TestWith([SdmType::Marshal, false])]
+    #[TestWith([SdmType::Marshal, true])]
+    public function test_shortfall_count_is_saved_and_shown_on_a_submitted_memo(SdmType $serviceType, bool $fromDraft): void
+    {
+        $data = [...$this->shortDeploymentMemoData(), 'service_type' => $serviceType->value, 'shortfall_count' => '3'];
+        $memo = null;
+        if ($fromDraft) {
+            $this->post(route('sdm-memos.store'), $data)->assertSessionHasNoErrors();
+            $memo = ServiceDeficiencyMemo::query()->sole();
+        }
+        $submit = $memo ? route('sdm-memos.submit', $memo) : route('sdm-memos.store-and-submit');
+
+        $this->post($submit, $data)
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('sdm-memos.index'));
 
         $memo = ServiceDeficiencyMemo::query()->sole();
         $this->assertSame(MemoStatus::Submitted, $memo->status);
         $this->assertSame(3, $memo->deficiencies()->where('type', DeficiencyType::ShortDeployment->value)->sole()->shortfall_count);
+        $this->assertSame(2, $memo->deficiencies()->where('type', DeficiencyType::ShortDeployment->value)->sole()->number_of_days);
         $this->assertNull($memo->deficiencies()->where('type', DeficiencyType::DressCode->value)->sole()->shortfall_count);
+        $this->assertNull($memo->deficiencies()->where('type', DeficiencyType::DressCode->value)->sole()->number_of_days);
         $this->assertSame(3, AuditLog::query()->where('event', 'memo.submitted')->sole()->after_values['deficiencies'][1]['shortfall_count']);
-        $this->get(route('sdm-memos.show', $memo))->assertOk()->assertSeeText('Number of staff shortfalls: 3');
+        $this->assertSame(2, AuditLog::query()->where('event', 'memo.submitted')->sole()->after_values['deficiencies'][1]['number_of_days']);
+        $this->get(route('sdm-memos.show', $memo))->assertOk()->assertSeeText('Staff short by: 3')->assertSeeText('Number of days: 2');
     }
 
     public function test_shortfall_count_is_restored_when_editing_a_draft(): void
@@ -1225,6 +1272,10 @@ class ServiceDeficiencyMemoTest extends TestCase
 
         $this->get(route('sdm-memos.edit', $memo))
             ->assertOk()
+            ->assertSeeText('Number of days')
+            ->assertSeeText('Staff short by')
+            ->assertSee('name="number_of_days" type="number"', false)
+            ->assertSee('value="2" :disabled="!has(\'short_deployment\')"', false)
             ->assertSee('name="shortfall_count" type="number"', false)
             ->assertSee('value="3" :disabled="!has(\'short_deployment\')"', false);
     }
@@ -1237,11 +1288,13 @@ class ServiceDeficiencyMemoTest extends TestCase
             ...$data,
             'deficiencies' => [DeficiencyType::DressCode->value],
             'shortfall_count' => 'invalid hidden value',
+            'number_of_days' => 'invalid hidden value',
         ])->assertSessionHasNoErrors()->assertRedirect(route('sdm-memos.index'));
 
         $memo = ServiceDeficiencyMemo::query()->sole();
         $this->assertSame(MemoStatus::Submitted, $memo->status);
         $this->assertNull($memo->deficiencies()->sole()->shortfall_count);
+        $this->assertNull($memo->deficiencies()->sole()->number_of_days);
     }
 
     public function test_submission_requires_outsourced_staff_acknowledgement(): void
@@ -2480,6 +2533,7 @@ class ServiceDeficiencyMemoTest extends TestCase
             'incident_time' => '14:25',
             'staff_name' => 'Test Staff',
             'employee_number' => 'EMP-SHORT',
+            'number_of_days' => '2',
             'station_manager_employee_number' => User::query()->role(UserRole::StationManager->value)->value('employee_number'),
             'outsourced_staff_acknowledged' => '1',
             'deficiencies' => [DeficiencyType::DressCode->value, DeficiencyType::ShortDeployment->value],

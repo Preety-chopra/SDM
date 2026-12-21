@@ -19,7 +19,7 @@ final class LineManagerDashboardRepository implements LineManagerDashboardReposi
     public function stationTypeCounts(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, ?string $serialNumber = null): Collection
     {
         return $this->filteredQuery($manager, $from, $to, $serviceType, $status)
-            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('serial_number', '%'.$serialNumber.'%'))
             ->selectRaw('station_id, service_type, count(*) as aggregate')
             ->groupBy('station_id', 'service_type')->toBase()->get();
     }
@@ -77,7 +77,7 @@ final class LineManagerDashboardRepository implements LineManagerDashboardReposi
     public function recentMemos(User $manager, CarbonInterface $from, CarbonInterface $to, ?SdmType $serviceType, ?MemoStatus $status, int $limit = 10, ?string $serialNumber = null): Collection
     {
         return $this->filteredQuery($manager, $from, $to, $serviceType, $status)
-            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('serial_number', '%'.$serialNumber.'%'))
             ->select(['id', 'serial_number', 'service_type', 'station_name', 'line_code', 'line_name', 'status', 'workflow_version', 'current_stage', 'submitted_at', 'created_at'])
             ->with(['cancellationWorkflowStep', 'cancellationApproval'])
             ->latest('submitted_at')
@@ -113,7 +113,7 @@ final class LineManagerDashboardRepository implements LineManagerDashboardReposi
     {
         return $this->filteredQuery($manager, $from, $to, $serviceType, $status)
             ->where('line_code', $lineCode)
-            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('serial_number', '%'.$serialNumber.'%'))
             ->select(['id', 'service_type', 'station_name', 'line_code', 'status', 'workflow_version', 'current_stage', 'current_workflow_step_id', 'submitted_at'])
             ->with([
                 'cancellationWorkflowStep', 'cancellationApproval',

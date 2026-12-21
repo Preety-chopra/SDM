@@ -92,7 +92,7 @@ final class EmployeeHistoryService
 
         return new EmployeeHistoryReport(
             'Previous working record',
-            filled($serialNumber) ? $rows->whereStrict('memo', $serialNumber)->values() : $rows,
+            filled($serialNumber) ? $rows->filter(fn (array $row): bool => Str::contains($row['memo'], $serialNumber, ignoreCase: true))->values() : $rows,
             [
                 'name' => $name,
                 'number' => $employeeNumber,

@@ -751,6 +751,7 @@ class StationManagerForwardedEditTest extends TestCase
         $fields = json_decode($form->getAttribute('data-confirmation-fields'), true);
 
         $this->assertSame('false', $form->getAttribute('data-confirmation-show-action'));
+        $this->assertSame('station-manager', $form->getAttribute('data-confirmation-layout'));
         $expectedLabels = [
             'Line', 'Station', 'Incident date', 'SDM type', 'Deficiencies',
             'Staff name', 'Staff employee number',

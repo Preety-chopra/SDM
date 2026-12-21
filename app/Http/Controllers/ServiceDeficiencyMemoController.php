@@ -312,7 +312,7 @@ class ServiceDeficiencyMemoController extends Controller
     {
         $this->memos->createSubmitted($request->user(), $request->validated());
 
-        return redirect()->route('sdm-memos.index')->with('status', 'SDM memo submitted successfully.');
+        return redirect()->route('sdm-memos.index')->with('status', 'SDM submitted successfully.');
     }
 
     public function show(Request $request, ServiceDeficiencyMemo $sdmMemo, EmployeeHistoryService $employeeHistory): View
@@ -522,7 +522,7 @@ class ServiceDeficiencyMemoController extends Controller
     {
         $this->memos->submit($sdmMemo, $request->user(), $request->validated());
 
-        return redirect()->route('sdm-memos.index')->with('status', 'SDM memo submitted successfully.');
+        return redirect()->route('sdm-memos.index')->with('status', 'SDM submitted successfully.');
     }
 
     public function destroy(ServiceDeficiencyMemo $sdmMemo): RedirectResponse

@@ -131,12 +131,31 @@ export const createSdmConfirmation = (modalName = 'sdm-action-confirmation') => 
             return value ? [{ ...item, value }] : [];
         });
 
-        return [
+        const preview = [
             ...(form.dataset.confirmationShowAction === 'false'
                 ? []
                 : [{ label: 'Action', value: submitter.dataset.confirmationAction || 'Proceed' }]),
             ...fixedItems,
             ...fieldItems,
         ].filter((item) => item.label && item.value);
+
+        const isLineManager = form.dataset.confirmationLayout === 'line-manager';
+
+        if (!isLineManager && form.dataset.confirmationLayout !== 'station-manager') {
+            return preview;
+        }
+
+        const values = new Map(preview.map((item) => [item.label, item.value]));
+
+        return [
+            { label: 'Line', value: values.get('Line') },
+            { label: 'Station', value: values.get('Station') },
+            { label: isLineManager ? 'SDM Type' : 'SDM type', value: values.get('SDM type') },
+            { label: 'Deficiencies', value: values.get('Deficiencies') },
+            { label: isLineManager ? 'Incident Date' : 'Incident date', value: values.get('Incident date') },
+            { label: 'Staff Details', value: [values.get('Staff name'), values.get('Staff employee number')].filter(Boolean).join(' / '), highlight: true },
+            { label: isLineManager ? 'Forward to' : 'Forward To', value: values.get('Forward to') },
+            ...(isLineManager ? [{ label: 'Total Proposed Penalty Amount', value: values.get('Proposed penalty amount') }] : []),
+        ].filter((item) => item.value);
     },
 });

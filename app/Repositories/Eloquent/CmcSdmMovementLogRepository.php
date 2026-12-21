@@ -28,7 +28,7 @@ final class CmcSdmMovementLogRepository implements CmcSdmMovementLogRepositoryIn
                     ->where('actor_id', $user->id)))
             ->when($serviceType, fn (Builder $query) => $query->where('service_type', $serviceType->value))
             ->when($status, fn (Builder $query) => $query->where('status', $status->value))
-            ->when(filled($serialNumber), fn (Builder $query) => $query->where('serial_number', $serialNumber))
+            ->when(filled($serialNumber), fn (Builder $query) => $query->whereLike('serial_number', '%'.$serialNumber.'%'))
             ->with([
                 'workflowSteps:id,memo_id,round,sequence,stage,assigned_to,assigned_name,assigned_employee_number,decision,acted_by,acted_at',
                 'approvals:id,memo_id,sequence,role,assigned_to,assigned_name,assigned_employee_number,decision,acted_by,acted_at',
