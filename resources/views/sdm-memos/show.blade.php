@@ -41,6 +41,11 @@
     <div class="py-10">
         @php
             $isStationManagerViewer = auth()->user()->hasRole(\App\Enums\UserRole::StationManager->value);
+            $showAttachmentsInLineAction = $isLineManagerViewer
+                && auth()->user()->can('act', $memo)
+                && ($memo->workflow_version >= 2
+                    ? $memo->currentWorkflowStep?->stage === \App\Enums\WorkflowStepType::LineReview
+                    : $memo->current_stage === \App\Enums\WorkflowStage::LineManager);
         @endphp
         <div class="mx-auto flex max-w-5xl flex-col gap-6 px-4 sm:px-6 lg:px-8">
             @unless(auth()->user()->isStationController())
@@ -291,34 +296,14 @@
                     </dl>
                 </section>
             @endif
-            @if($memo->attachments->isNotEmpty() || $sharedCmcApprovalAttachments->isNotEmpty() || auth()->user()->can('uploadAttachments', $memo))
-                <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                    <h3 class="font-semibold">Attachments</h3>
-                    <div class="mt-3 flex flex-col gap-2">
-                        @foreach($memo->attachments as $attachment)
-                            <a class="text-emerald-700 hover:underline" href="{{ route('sdm-memos.attachments.download',[$memo,$attachment]) }}">{{ $attachment->original_name }}</a>
-                        @endforeach
-                        @foreach($sharedCmcApprovalAttachments as $attachment)
-                            <a class="text-emerald-700 hover:underline" href="{{ route('sdm-memos.workflow-evidence.download', [$memo, $attachment]) }}">{{ $attachment->original_name }}</a>
-                        @endforeach
-                    </div>
-                    @can('uploadAttachments', $memo)
-                        <form method="POST" action="{{ route('sdm-memos.attachments.store', $memo) }}" enctype="multipart/form-data" class="mt-4 flex flex-col gap-3">
-                            @csrf
-                            <div>
-                                <x-input-label for="review-attachments" value="Upload supporting documents" />
-                                <input id="review-attachments" type="file" name="attachments[]" multiple required accept=".pdf,.jpg,.jpeg,.png" aria-describedby="review-attachments-help" class="mt-2 block w-full text-sm text-gray-700 file:mr-4 file:rounded-md file:border-0 file:bg-emerald-50 file:px-4 file:py-2 file:font-semibold file:text-emerald-700 dark:text-gray-200 dark:file:bg-emerald-950 dark:file:text-emerald-300" />
-                                <p id="review-attachments-help" class="mt-2 text-sm text-gray-500 dark:text-gray-400">PDF, JPG or PNG, up to 10 MB each. Maximum five attachments per SDM, including existing documents. Uploading saves documents to this SDM without forwarding it.</p>
-                                <x-input-error :messages="$errors->get('attachments')" class="mt-2" />
-                                @foreach($errors->get('attachments.*') as $messages)
-                                    <x-input-error :messages="$messages" class="mt-2" />
-                                @endforeach
-                            </div>
-                            <div><x-primary-button>Upload documents</x-primary-button></div>
-                        </form>
-                    @endcan
-                </section>
-            @endif
+            @can('uploadAttachments', $memo)
+                <form id="memo-attachments-{{ $memo->id }}" method="POST" action="{{ route('sdm-memos.attachments.store', $memo) }}" enctype="multipart/form-data" hidden>
+                    @csrf
+                </form>
+            @endcan
+            @unless($showAttachmentsInLineAction)
+                @include('sdm-memos.partials.attachments')
+            @endunless
             @if($memo->workflow_version >= 2)
                 @include('sdm-memos.partials.penalty-workflow')
             @elseif($memo->submitted_at)
@@ -400,12 +385,15 @@
                         data-confirmation-fields="{{ json_encode($legacyConfirmationFields) }}"
                     >
                         @csrf
+                        @if($showAttachmentsInLineAction)
+                            @include('sdm-memos.partials.attachments')
+                        @endif
                         <div>
                             <x-input-label
                                 for="remarks"
                                 :value="match ($memo->current_stage) {
                                     \App\Enums\WorkflowStage::StationManager => 'Remarks (optional)',
-                                    \App\Enums\WorkflowStage::LineManager => 'Counselling remarks (mandatory for cancellation)',
+                                    \App\Enums\WorkflowStage::LineManager => 'Remarks (mandatory for cancellation)',
                                     default => 'Remarks (mandatory for cancellation)',
                                 }"
                                 :required="$memo->current_stage !== \App\Enums\WorkflowStage::StationManager"
@@ -439,7 +427,7 @@
                             @if($memo->current_stage === \App\Enums\WorkflowStage::DeputyGeneralManager)
                                 <button name="action" value="approve" data-sdm-confirm data-confirmation-action="Approve SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Approve SDM</button>
                             @else
-                                <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">{{ auth()->user()->hasRole(\App\Enums\UserRole::ManagerOperations->value) ? 'Forward to SM CMC' : 'Verify and forward' }}</button>
+                                <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">{{ $memo->current_stage === \App\Enums\WorkflowStage::LineManager ? 'Verify and forward to AM/Manager CMC' : (auth()->user()->hasRole(\App\Enums\UserRole::ManagerOperations->value) ? 'Forward to SM CMC' : 'Verify and forward') }}</button>
                                 @if($memo->current_stage === \App\Enums\WorkflowStage::StationManager)
                                     <button name="action" value="request_cancellation" data-sdm-confirm data-confirmation-action="Request cancellation" class="rounded-lg border border-rose-600 px-5 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-500 dark:text-rose-300 dark:hover:bg-rose-950/40">Request for cancellation</button>
                                     <x-memo-station-manager-actions :memo="$memo" />

@@ -403,7 +403,8 @@ class ServiceDeficiencyMemoController extends Controller
                 ? $this->assessments->proposedStaffAction($sdmMemo)
                 : null,
             'showContractAssessment' => ! $request->user()->isStationController()
-                && ! $request->user()->hasRole(UserRole::StationManager->value),
+                && ! $request->user()->hasRole(UserRole::StationManager->value)
+                && $sdmMemo->assessments->isNotEmpty(),
             'showCmcStaffDetails' => $request->user()->hasAnyRole([
                 UserRole::ManagerOperations->value,
                 UserRole::CmcTeamLead->value,

@@ -224,7 +224,7 @@ class CmcStaffSdmTableTest extends TestCase
 
         $this->actingAs($otherViewer)->get(route('sdm-memos.show', $current))->assertOk()
             ->assertDontSeeText('Cumulative Negative Points')
-            ->assertDontSeeText('Previous final warnings');
+            ->assertDontSeeText('Previous Final Warnings');
     }
 
     public function test_cmc_staff_list_displays_the_current_proposal_and_prior_awarded_points(): void
@@ -498,7 +498,7 @@ class CmcStaffSdmTableTest extends TestCase
         $history = '//section[h3[contains(., "Action required:")]]'
             .'//dl[@aria-label="Employee history before this SDM"]';
 
-        foreach (['Cumulative Negative Points' => $points, 'Previous final warnings' => $warnings] as $label => $value) {
+        foreach (['Cumulative Negative Points' => $points, 'Previous Final Warnings' => $warnings] as $label => $value) {
             $this->assertSame($value, $xpath->evaluate("normalize-space($history//dt[normalize-space()='$label']/following-sibling::dd[1])"), $label);
         }
     }

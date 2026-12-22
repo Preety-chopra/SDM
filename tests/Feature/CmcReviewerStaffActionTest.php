@@ -263,7 +263,7 @@ class CmcReviewerStaffActionTest extends TestCase
         $document = new DOMDocument;
         @$document->loadHTML($response->getContent());
         $xpath = new DOMXPath($document);
-        foreach (['Cumulative Negative Points', 'Previous final warnings'] as $label) {
+        foreach (['Cumulative Negative Points', 'Previous Final Warnings'] as $label) {
             $this->assertSame('Unavailable', trim($xpath->evaluate('string(//article//dt[normalize-space(.)="'.$label.'"]/following-sibling::dd[1])')));
         }
     }

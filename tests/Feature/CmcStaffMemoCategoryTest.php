@@ -89,7 +89,7 @@ class CmcStaffMemoCategoryTest extends TestCase
             $this->memo($staff, 'PROCESSED-'.$index, 'forwarded', $staff)
                 ->update(['contractor_name' => 'Processed contractor']);
         }
-        $this->memo($staff, 'OTHER-CONTRACTOR', 'forwarded', $this->staff())
+        $this->memo($staff, 'PROCESSED-17', 'forwarded', $this->staff())
             ->update(['contractor_name' => 'Other contractor']);
 
         $response = $this->actingAs($staff)->get(route('sdm-memos.index', ['category' => 'processed', 'contractor_name' => 'Processed contractor']))
@@ -99,9 +99,18 @@ class CmcStaffMemoCategoryTest extends TestCase
             ->assertSee('name="category" value="processed"', false);
 
         $this->assertStringContainsString('category=processed', $response->viewData('memos')->nextPageUrl());
-        $this->get(route('sdm-memos.index', ['category' => 'processed', 'serial_number' => 'PROCESSED-1']))
+        $this->get(route('sdm-memos.index', ['category' => 'processed', 'serial_number' => 'PROCESSED-16']))
             ->assertOk()
-            ->assertViewHas('memos', fn ($memos): bool => $memos->total() === 1 && $memos->first()->serial_number === 'PROCESSED-1');
+            ->assertViewHas('memos', fn ($memos): bool => $memos->total() === 1 && $memos->first()->serial_number === 'PROCESSED-16');
+
+        $response = $this->get(route('sdm-memos.index', ['category' => 'processed', 'serial_number' => 'PROCESSED-1']))
+            ->assertOk();
+
+        $this->assertSame(8, $response->viewData('memos')->total());
+        $this->assertSame([
+            'PROCESSED-1', 'PROCESSED-10', 'PROCESSED-11', 'PROCESSED-12',
+            'PROCESSED-13', 'PROCESSED-14', 'PROCESSED-15', 'PROCESSED-16',
+        ], $response->viewData('memos')->pluck('serial_number')->sort()->values()->all());
     }
 
     public function test_pending_and_all_sdms_keep_their_existing_scope(): void

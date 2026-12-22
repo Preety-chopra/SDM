@@ -37,6 +37,46 @@ class ContractPenaltyWorkflowTest extends TestCase
         Storage::fake('local');
     }
 
+    #[TestWith([UserRole::Administrator])]
+    #[TestWith([UserRole::AssistantManager])]
+    #[TestWith([UserRole::ManagerOperations])]
+    #[TestWith([UserRole::CmcTeamLead])]
+    #[TestWith([UserRole::CmcStaff])]
+    #[TestWith([UserRole::DeputyGeneralManager])]
+    #[TestWith([UserRole::Aft])]
+    public function test_contract_assessment_is_hidden_until_a_penalty_proposal_is_recorded(UserRole $role): void
+    {
+        $viewer = $this->user($role);
+        $memo = ServiceDeficiencyMemo::factory()->create(['created_by' => $viewer->id]);
+
+        $this->actingAs($viewer)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertDontSee('Contract assessment')
+            ->assertDontSee('No penalty proposal has been recorded yet.');
+    }
+
+    #[TestWith([WorkflowStepType::LineReview])]
+    #[TestWith([WorkflowStepType::CmcAssessment])]
+    public function test_recorded_zero_penalty_proposals_still_show_the_contract_assessment(WorkflowStepType $stage): void
+    {
+        $viewer = $this->user(UserRole::CmcStaff);
+        $memo = ServiceDeficiencyMemo::factory()->create(['created_by' => $viewer->id]);
+        $memo->assessments()->create([
+            'round' => 1,
+            'version' => 1,
+            'source_stage' => $stage->value,
+            'proposed_by' => $viewer->id,
+            'proposed_total' => '0',
+            'status' => 'proposed',
+        ]);
+
+        $this->actingAs($viewer)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertSee('Contract assessment')
+            ->assertSee('₹0 · Proposed')
+            ->assertDontSee('No penalty proposal has been recorded yet.');
+    }
+
     public function test_administrator_creates_publishes_and_revises_a_seeded_contract(): void
     {
         $administrator = $this->user(UserRole::Administrator);
@@ -728,7 +768,8 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertDontSee('Cancellation remarks');
         $this->actingAs($lineManager)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSee('Contract assessment')
+            ->assertDontSee('Contract assessment')
+            ->assertDontSee('No penalty proposal has been recorded yet.')
             ->assertDontSee('Memo CMC Staff')
             ->assertSee("x-data='memoAssessment([\"{$clause->id}\"])'", false)
             ->assertSee('Penalties matching the recorded deficiencies are pre-selected. You may add or remove clauses before forwarding.')
@@ -773,6 +814,10 @@ class ContractPenaltyWorkflowTest extends TestCase
         $this->assertSame($addedClause->id, $lineAssessmentItem->contract_penalty_clause_id);
         $this->assertNotSame($clause->id, $lineAssessmentItem->contract_penalty_clause_id);
         $this->assertNull($lineAssessmentItem->justification);
+        $this->actingAs($lineManager)->get(route('sdm-memos.show', $memo))
+            ->assertOk()
+            ->assertSee('Contract assessment')
+            ->assertSee('AM/Manager (Line) Review 1');
         $this->actingAs($operationsManager)->post(route('sdm-memos.workflow.store', $memo), ['action' => 'forward'])->assertRedirect();
         $this->actingAs($cmcTeamLead)->post(route('sdm-memos.workflow.store', $memo), [
             'action' => 'assign',
@@ -871,8 +916,8 @@ class ContractPenaltyWorkflowTest extends TestCase
             ->assertSeeTextInOrder([
                 'Contract assessment', 'Approved by Dy. HOD/CMC',
                 'Approved Penalty Amount', '₹175', 'Approved Negative Points', '2', 'Action', 'Warning',
-                'AM/Manager (Line) Review 1',
             ])
+            ->assertSee('AM/Manager (Line) Review 1')
             ->assertSee('Penalty letter, objection, and deduction');
 
         $this->actingAs($cmcStaff)->post(route('sdm-memos.penalty-letter.store', $memo), [
@@ -911,7 +956,8 @@ class ContractPenaltyWorkflowTest extends TestCase
         ])->assertRedirectToRoute('sdm-memos.index', ['category' => 'pending'])->assertSessionHasNoErrors();
         $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSeeTextInOrder(['Approved Penalty Amount', '₹175', 'Approved Negative Points', '2', 'CMC Review 2'])
+            ->assertSeeTextInOrder(['Approved Penalty Amount', '₹175', 'Approved Negative Points', '2'])
+            ->assertSee('CMC Review 2')
             ->assertSee('Revised after considering the objection.')
             ->assertSee('Contractor disputed the first assessment.')
             ->assertDontSee('Proposal v3')
@@ -939,7 +985,8 @@ class ContractPenaltyWorkflowTest extends TestCase
 
         $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSeeTextInOrder(['Approved Penalty Amount', '₹165', 'Approved Negative Points', '1', 'AM/Manager (Line) Review 1'])
+            ->assertSeeTextInOrder(['Approved Penalty Amount', '₹165', 'Approved Negative Points', '1'])
+            ->assertSee('AM/Manager (Line) Review 1')
             ->assertSee('Approved amount')
             ->assertSee('₹165')
             ->assertSee('type="hidden" name="amount" value="165.00"', false);
@@ -1021,7 +1068,8 @@ class ContractPenaltyWorkflowTest extends TestCase
 
         $this->actingAs($cmcStaff)->get(route('sdm-memos.show', $memo))
             ->assertOk()
-            ->assertSeeTextInOrder(['Approved Penalty Amount', '₹166', 'Approved Negative Points', '—', 'Action', '—', 'CMC Review 1'])
+            ->assertSeeTextInOrder(['Approved Penalty Amount', '₹166', 'Approved Negative Points', '—', 'Action', '—'])
+            ->assertSee('CMC Review 1')
             ->assertSee('Approved amount')
             ->assertSee('₹166')
             ->assertDontSee('₹165.50')

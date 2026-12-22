@@ -35,7 +35,7 @@
     $remarksLabel = match ($currentStep?->stage) {
         \App\Enums\WorkflowStepType::DgmApproval => 'Remarks (mandatory when returning or cancelling)',
         \App\Enums\WorkflowStepType::StationManager => 'Remarks (optional)',
-        \App\Enums\WorkflowStepType::LineReview => 'Counselling remarks (mandatory for cancellation)',
+        \App\Enums\WorkflowStepType::LineReview => 'Remarks (mandatory for cancellation)',
         \App\Enums\WorkflowStepType::CmcVerification => 'Remarks (mandatory when reverting for rechecking)',
         \App\Enums\WorkflowStepType::AmCmcToDgm => 'Remarks (mandatory when reverting for rechecking)',
         default => 'Remarks',
@@ -407,7 +407,7 @@
                                 <dd class="mt-1 text-3xl font-bold tabular-nums text-indigo-950 dark:text-indigo-100">{{ $staffAssessmentTotals['points'] ?? 'Unavailable' }}</dd>
                             </div>
                             <div class="rounded-xl border border-l-4 border-amber-200 border-l-amber-500 bg-amber-50 px-4 py-3 shadow-sm dark:border-amber-900 dark:border-l-amber-400 dark:bg-amber-950">
-                                <dt class="text-sm font-semibold text-amber-800 dark:text-amber-200">Previous final warnings</dt>
+                                <dt class="text-sm font-semibold text-amber-800 dark:text-amber-200">Previous Final Warnings</dt>
                                 <dd class="mt-1 text-3xl font-bold tabular-nums text-amber-950 dark:text-amber-100">{{ $staffAssessmentTotals['final_warnings'] ?? 'Unavailable' }}</dd>
                             </div>
                         </dl>
@@ -433,6 +433,9 @@
                 </div>
             @elseif($latestAssessment?->status === 'proposed' && ($cmcVerificationStage || $amCmcToDgmStage || $dgmStage))
                 <x-memo-staff-action-select :value="$latestAssessment->staff_action" />
+            @endif
+            @if($showAttachmentsInLineAction)
+                @include('sdm-memos.partials.attachments')
             @endif
             @unless($assignmentStage)
                 <div>
@@ -498,7 +501,7 @@
                 @elseif($currentStep->stage === \App\Enums\WorkflowStepType::DgmCmcToReview)
                     <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">Forward to AM CMC for review</button>
                 @else
-                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">{{ auth()->user()->hasRole(\App\Enums\UserRole::ManagerOperations->value) ? 'Forward to SM CMC' : ($memo->isCmcStaffInitiated() ? 'Submit to SM CMC' : 'Verify and forward') }}</button>
+                    <button name="action" value="forward" data-sdm-confirm data-confirmation-action="Forward SDM" class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white">{{ $lineReviewStage ? 'Verify and forward to AM/Manager CMC' : (auth()->user()->hasRole(\App\Enums\UserRole::ManagerOperations->value) ? 'Forward to SM CMC' : ($memo->isCmcStaffInitiated() ? 'Submit to SM CMC' : 'Verify and forward')) }}</button>
                     @if($currentStep->stage === \App\Enums\WorkflowStepType::StationManager)
                         <button name="action" value="request_cancellation" data-sdm-confirm data-confirmation-action="Request cancellation" class="rounded-lg border border-rose-600 px-5 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-500 dark:text-rose-300 dark:hover:bg-rose-950/40">Request for cancellation</button>
                         <x-memo-station-manager-actions :memo="$memo" />

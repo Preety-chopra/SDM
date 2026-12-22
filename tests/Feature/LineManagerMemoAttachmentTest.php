@@ -28,6 +28,36 @@ class LineManagerMemoAttachmentTest extends TestCase
 
     #[TestWith([1])]
     #[TestWith([2])]
+    public function test_attachments_appear_inside_line_manager_action_before_remarks_with_a_separate_upload_form(int $version): void
+    {
+        [$memo, $manager] = $this->pendingMemo($version);
+
+        $response = $this->actingAs($manager)->get(route('sdm-memos.show', $memo));
+
+        $response->assertOk()->assertSeeInOrder([
+            'Action required:',
+            ...($version === 2 ? ['Total proposed amount'] : []),
+            '>Attachments</h3>',
+            'Upload documents',
+            'Remarks (mandatory for cancellation)',
+        ], false);
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $input = $xpath->query('//input[@id="review-attachments"]')->item(0);
+        $uploadFormId = $input->getAttribute('form');
+        $this->assertNotSame('', $uploadFormId);
+        $uploadForm = $document->getElementById($uploadFormId);
+        $this->assertSame(route('sdm-memos.attachments.store', $memo), $uploadForm->getAttribute('action'));
+        $this->assertSame('multipart/form-data', $uploadForm->getAttribute('enctype'));
+        $this->assertCount(1, $xpath->query('//button[@form="'.$uploadFormId.'"]'));
+        $this->assertCount(1, $xpath->query('//form[@id="'.$uploadFormId.'"]/input[@name="_token"]'));
+        $this->assertCount(0, $xpath->query('//form//form'));
+        $this->assertCount(1, $xpath->query('//form[@action="'.route('sdm-memos.workflow.store', $memo).'"]//input[@id="review-attachments"]'));
+    }
+
+    #[TestWith([1])]
+    #[TestWith([2])]
     public function test_assigned_line_manager_uploads_documents_to_one_sdm_without_advancing_review(int $version): void
     {
         Storage::fake('local');

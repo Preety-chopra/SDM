@@ -62,6 +62,7 @@ class LineManagerStatusVisibilityTest extends TestCase
             $this->assertEqualsCanonicalizing($expectedIds, array_column($popup->json('memos'), 'id'));
         }
 
+        $expectedStatuses = [];
         foreach ([$pending, $reverted, $cancelled, ...$forwarded] as $memo) {
             $label = match ($memo->id) {
                 $pending->id => 'Pending (at current user level)',
@@ -69,6 +70,7 @@ class LineManagerStatusVisibilityTest extends TestCase
                 $cancelled->id => 'Cancelled After Counselling',
                 default => 'Forwarded to AM/AM/Manager CMC',
             };
+            $expectedStatuses[$memo->id] = $label;
             $this->get(route('sdm-memos.show', $memo))->assertOk()
                 ->assertSeeText($label)
                 ->assertDontSeeText('Dy. HOD/CMC – Final Approval')
@@ -83,11 +85,9 @@ class LineManagerStatusVisibilityTest extends TestCase
         $this->get(route('dashboard'))->assertOk()->assertSeeText('Forwarded to AM/AM/Manager CMC')
             ->assertDontSeeText('Pending Deduction')->assertDontSeeText('CMC Scrutiny');
         $popup = $this->getJson(route('dashboard.line-sdms', ['line_code' => 'TEST-LINE']))->assertOk();
+        $this->assertCount(count($expectedStatuses), $popup->json('memos'));
         foreach ($popup->json('memos') as $row) {
-            $this->assertContains($row['status'], [
-                'Pending (at current user level)', 'Reverted to SM',
-                'Cancelled After Counselling', 'Forwarded to AM/AM/Manager CMC',
-            ]);
+            $this->assertSame($expectedStatuses[$row['id']], $row['status']);
         }
     }
 

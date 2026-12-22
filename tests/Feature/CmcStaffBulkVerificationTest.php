@@ -161,7 +161,7 @@ class CmcStaffBulkVerificationTest extends TestCase
             @$document->loadHTML($response->getContent());
             $xpath = new \DOMXPath($document);
             $article = '//article[.//p[normalize-space(.)="CMC Review 1"]]';
-            foreach (['Cumulative Negative Points' => '103.5', 'Previous final warnings' => '3'] as $label => $expected) {
+            foreach (['Cumulative Negative Points' => '103.5', 'Previous Final Warnings' => '3'] as $label => $expected) {
                 $this->assertSame($expected, trim($xpath->evaluate('string('.$article.'//dt[normalize-space(.)="'.$label.'"]/following-sibling::dd[1])')));
             }
             $this->assertSame(0, $xpath->query($article.'//input | '.$article.'//select | '.$article.'//textarea')->length);

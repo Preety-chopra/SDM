@@ -22,13 +22,9 @@
             <div class="pointer-events-none absolute -bottom-24 right-0 h-80 w-80 rounded-full bg-sky-200/40 blur-3xl" aria-hidden="true"></div>
 
             <section class="relative grid w-full max-w-6xl overflow-hidden rounded-[2rem] border border-white/80 bg-white shadow-2xl shadow-slate-300/60 lg:grid-cols-2">
-                <aside class="relative flex flex-col items-center gap-8 overflow-hidden bg-gradient-to-br from-[#f0f9f6] via-[#dcefe9] to-[#b6d9cf] px-6 py-8 text-center text-[#123f37] sm:gap-10 sm:px-10 sm:py-10 lg:min-h-[720px] lg:gap-12 lg:px-12 lg:py-12">
-                    <svg class="pointer-events-none absolute -right-16 -top-6 h-80 w-64 text-[#0f766e]/10 sm:h-96 sm:w-80" viewBox="0 0 260 360" fill="none" aria-hidden="true">
-                        <path d="M60-20v120a40 40 0 0 0 40 40h60a40 40 0 0 1 40 40v200M120-20v80a40 40 0 0 0 40 40h60a40 40 0 0 1 40 40v240" stroke="currentColor" stroke-width="2" />
-                        <circle cx="60" cy="76" r="7" fill="#e6f3ee" stroke="currentColor" stroke-width="2" />
-                        <circle cx="200" cy="226" r="7" fill="#dcefe9" stroke="currentColor" stroke-width="2" />
-                        <circle cx="200" cy="292" r="7" fill="#dcefe9" stroke="currentColor" stroke-width="2" />
-                    </svg>
+                <aside class="relative flex flex-col items-center gap-8 overflow-hidden bg-gradient-to-br from-[#d5ebe8] via-[#a4d1cb] to-[#68afa6] px-6 py-8 text-center text-[#123f37] sm:gap-10 sm:px-10 sm:py-10 lg:min-h-[720px] lg:gap-12 lg:px-12 lg:py-12">
+                    <div class="pointer-events-none absolute -right-32 -top-28 h-80 w-80 rounded-full border-[48px] border-white/25" aria-hidden="true"></div>
+                    <div class="pointer-events-none absolute -bottom-24 -left-20 h-64 w-64 rounded-full bg-[#0f766e]/20 blur-3xl" aria-hidden="true"></div>
 
                     <div class="relative z-10 flex w-full flex-col items-center">
                         <a href="/" class="inline-flex rounded-xl border border-white/80 bg-white px-4 py-3 shadow-sm shadow-emerald-950/5 transition hover:bg-emerald-50 focus:outline-none focus:ring-4 focus:ring-[#0f766e]/20" aria-label="SDM home">
