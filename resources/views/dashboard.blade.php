@@ -37,7 +37,7 @@
                     @if ($canUseMemos)
                         <a href="{{ route('sdm-memos.index') }}" class="group flex min-h-32 flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-emerald-700 dark:focus:ring-offset-gray-900">
                             <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Records</span>
-                            <span class="flex items-end justify-between gap-3 font-bold text-gray-950 dark:text-white">View all memos <span aria-hidden="true" class="text-2xl text-emerald-600 transition-transform group-hover:translate-x-1 dark:text-emerald-400"></span></span>
+                            <span class="flex items-end justify-between gap-3 font-bold text-gray-950 dark:text-white">View all SDMs <span aria-hidden="true" class="text-2xl text-emerald-600 transition-transform group-hover:translate-x-1 dark:text-emerald-400"></span></span>
                         </a>
                     @endif
 

@@ -56,8 +56,8 @@ class UrgentServiceDeficiencyMemoTest extends TestCase
             ->assertSee('sm:justify-between', false)
             ->assertSee('Mark as urgent')
             ->assertSee('name="is_urgent"', false)
-            ->assertSee('&quot;name&quot;:&quot;is_urgent&quot;', false)
-            ->assertSee('&quot;emptyValue&quot;:&quot;Normal&quot;', false);
+            ->assertDontSee('&quot;name&quot;:&quot;is_urgent&quot;', false)
+            ->assertDontSee('&quot;emptyValue&quot;:&quot;Normal&quot;', false);
     }
 
     public function test_station_controller_create_form_hides_the_urgent_option(): void
