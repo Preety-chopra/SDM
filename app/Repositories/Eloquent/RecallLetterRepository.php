@@ -44,7 +44,7 @@ final class RecallLetterRepository implements RecallLetterRepositoryInterface
 
     public function history(): LengthAwarePaginator
     {
-        return RecallLetter::query()->latest('id')->paginate($this->pagination->perPage, ['id', 'letter_number', 'letter_date', 'agency_name', 'contract_number'])->withQueryString();
+        return RecallLetter::query()->latest('id')->paginate($this->pagination->perPage, ['id', 'letter_number', 'created_at', 'agency_name', 'contract_number', 'employees'])->withQueryString();
     }
 
     public function lockAgency(int $id): Contractor

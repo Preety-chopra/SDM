@@ -11,7 +11,9 @@ class RecallLetterFilterRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can(UserPermission::ManageRecallLetters->value);
+        return $this->user()->can($this->routeIs('recall-letters.index')
+            ? UserPermission::ViewRecallLetters->value
+            : UserPermission::ManageRecallLetters->value);
     }
 
     public function rules(): array

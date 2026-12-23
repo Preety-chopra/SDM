@@ -1,4 +1,4 @@
-<article class="recall-letter" aria-label="Recall letter">
+<article class="recall-letter" aria-label="Recall letter" data-table-output-ignore data-table-pagination-ignore>
     <div class="recall-reference"><p>{{ $content->letter->letter_number }}</p><p>{{ $content->date }}</p></div>
     <div class="recall-address"><strong>{{ $content->recipient }}</strong>
         @if (filled($content->letter->agency_address))<p class="recall-lines">{{ $content->letter->agency_address }}</p>@endif

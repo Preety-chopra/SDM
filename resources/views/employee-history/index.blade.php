@@ -1,8 +1,8 @@
 <x-app-layout title="Employee history">
-    <x-slot name="header">
+    {{-- <x-slot name="header">
         <h2 class="text-xl font-semibold text-gray-900 dark:text-white">Employee history</h2>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">SDMs and imported historical records by employee or contractor agency.</p>
-    </x-slot>
+    </x-slot> --}}
 
     <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
         @if($memo)
@@ -44,7 +44,7 @@
                     <x-primary-button>Search history</x-primary-button>
                     <a href="{{ route('employee-history.index') }}" class="rounded-lg px-3 py-2 text-sm font-semibold text-gray-600 hover:underline dark:text-gray-300">Reset</a>
                 </div>
-                <p id="history-search-help" class="text-xs text-gray-500 lg:col-span-3 dark:text-gray-400">Select a contractor or enter an employee number. Use both to narrow the search.</p>
+                {{-- <p id="history-search-help" class="text-xs text-gray-500 lg:col-span-3 dark:text-gray-400">Select a contractor or enter an employee number. Use both to narrow the search.</p> --}}
             </form>
         @endif
 
@@ -57,10 +57,10 @@
         @else
             @php($cmcSdmHeadings = ['SDM Serial Number', 'SDM Type', 'SDM Deficiency', 'Line', 'Station', 'Incident Date'])
             <div class="flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600 dark:text-gray-300">
-                <p>
+                {{-- <p>
                     @if(filled($filters['employee_number'] ?? null))Employee number: <strong>{{ $filters['employee_number'] }}</strong>.@endif
                     {{ filled($filters['contractor_id'] ?? null) ? 'Records for the selected contractor agency.' : 'Records across all contractor agencies.' }} Draft SDMs are excluded.
-                </p>
+                </p> --}}
                 @if(! $memo && filled($filters['contractor_id'] ?? null) && filled($filters['employee_number'] ?? null))
                     <a href="{{ route('employee-history.index', $filters) }}" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-300">View working record</a>
                 @endif

@@ -1,6 +1,7 @@
 <x-app-layout title="Recall letters">
     <x-slot name="header"><h1 class="text-xl font-semibold text-gray-900 dark:text-white">Recall letters</h1></x-slot>
     <div class="mx-auto grid max-w-5xl gap-8 px-4 py-8 text-gray-900 sm:px-6 dark:text-gray-100">
+        @can(\App\Enums\UserPermission::ManageRecallLetters->value)
         @php($selectedAgency = (int) ($filters['contractor_id'] ?? 0))
         <section class="grid gap-4" aria-labelledby="recall-queue-heading">
             <h2 id="recall-queue-heading" class="text-lg font-semibold">Approved recalls awaiting a letter</h2>
@@ -64,21 +65,48 @@
                 @endif
             @endforeach
         </section>
+        @endcan
         <section>
             <h2 class="mb-3 text-lg font-semibold">Generated letters</h2>
-            <ul class="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-800">
-                @forelse ($letters as $letter)
-                    <li class="flex flex-wrap items-start justify-between gap-2 p-4">
-                        <div class="min-w-0">
-                            <a class="break-words font-semibold text-emerald-700 hover:underline dark:text-emerald-300" href="{{ route('recall-letters.show', $letter) }}">{{ $letter->letter_number }}</a>
-                            <p class="text-sm">{{ $letter->agency_name }} · {{ $letter->contract_number }}</p>
-                        </div>
-                        <time class="text-sm" datetime="{{ $letter->letter_date->toDateString() }}">{{ $letter->letter_date->format('d-m-Y') }}</time>
-                    </li>
-                @empty
-                    <li class="p-4 text-sm">No recall letters have been generated.</li>
-                @endforelse
-            </ul>
+            <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+                <table data-server-paginated class="w-full text-left text-sm text-gray-900 dark:text-gray-100">
+                    <caption class="sr-only">Generated recall letters</caption>
+                    <thead class="bg-gray-50 text-gray-600 dark:bg-gray-900 dark:text-gray-300">
+                        <tr>
+                            <th scope="col" class="whitespace-nowrap px-4 py-3">S.No.</th>
+                            <th scope="col" class="px-4 py-3">Recall Letter</th>
+                            <th scope="col" class="px-4 py-3">Contractor Name</th>
+                            <th scope="col" class="px-4 py-3">Contract code</th>
+                            <th scope="col" class="px-4 py-3">Employee Details (Name/Employee number)</th>
+                            <th scope="col" class="px-4 py-3" title="Date of creating the recall letter">Date</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        @forelse ($letters as $letter)
+                            <tr class="align-top">
+                                <x-table-serial-cell :number="$letters->firstItem() + $loop->index" />
+                                <td class="min-w-64 break-words px-4 py-3">
+                                    <a class="font-semibold text-emerald-700 hover:underline dark:text-emerald-300" href="{{ route('recall-letters.show', $letter) }}">{{ $letter->letter_number }}</a>
+                                </td>
+                                <td class="min-w-48 px-4 py-3">{{ $letter->agency_name }}</td>
+                                <td class="whitespace-nowrap px-4 py-3">{{ $letter->contract_number }}</td>
+                                <td class="min-w-48 px-4 py-3">
+                                    <ul class="grid gap-2">
+                                        @foreach ($letter->employees as $employee)
+                                            <li>{{ $employee['name'] }} / {{ $employee['employee_number'] }}</li>
+                                        @endforeach
+                                    </ul>
+                                </td>
+                                <td class="whitespace-nowrap px-4 py-3">
+                                    <time datetime="{{ $letter->created_at->toDateString() }}">{{ $letter->created_at->format('d-m-Y') }}</time>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="px-4 py-3">No recall letters have been generated.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
             <div class="mt-4">{{ $letters->links() }}</div>
         </section>
     </div>

@@ -21,10 +21,10 @@ final class RecallLetterService
         private AuditService $audit,
     ) {}
 
-    public function index(array $filters): array
+    public function index(array $filters, bool $canManage): array
     {
         $filters = array_filter($filters);
-        $queue = $this->letters->pendingQueue($filters)->groupBy('contractor_id')
+        $queue = ($canManage ? $this->letters->pendingQueue($filters) : collect())->groupBy('contractor_id')
             ->map(fn (Collection $agencyMemos) => $agencyMemos
                 ->groupBy(fn (ServiceDeficiencyMemo $memo) => $memo->serviceContract->contract_group.':'.$memo->serviceContract->contract_number)
                 ->map(fn (Collection $contractMemos) => [
@@ -33,7 +33,7 @@ final class RecallLetterService
                 ])->sortBy('contract.contract_number'));
 
         return [
-            'agencies' => $this->letters->pendingAgencies($filters),
+            'agencies' => $canManage ? $this->letters->pendingAgencies($filters) : collect(),
             'queue' => $queue,
             'filters' => $filters,
             'dates' => Arr::only($filters, ['date_from', 'date_to']),
@@ -127,6 +127,16 @@ final class RecallLetterService
                 $this->audit->record($letter, $actor, 'recall_letter.updated', $before, $letter->only($fields));
             }
         }, 3);
+    }
+
+    public function output(RecallLetter $letter, User $actor, string $format): RecallLetterContent
+    {
+        $this->audit->record($letter, $actor, $format === 'print' ? 'recall_letter.print_requested' : 'recall_letter.exported', after: [
+            'format' => $format,
+            'employee_count' => count($letter->employees),
+        ]);
+
+        return new RecallLetterContent($letter);
     }
 
     private function fullName(string $name, ?string $code): string

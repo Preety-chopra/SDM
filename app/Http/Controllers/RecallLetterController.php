@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserPermission;
 use App\Http\Requests\RecallLetterFilterRequest;
 use App\Http\Requests\RecallLetterStaffLookupRequest;
 use App\Http\Requests\SaveRecallLetterRequest;
@@ -13,6 +14,8 @@ use App\Support\RecallLetterWord;
 use App\Support\RecallLetterWorkbook;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -22,7 +25,9 @@ class RecallLetterController extends Controller
 
     public function index(RecallLetterFilterRequest $request): View
     {
-        return view('recall-letters.index', $this->letters->index($request->validated()));
+        return view('recall-letters.index', $this->letters->index(
+            $request->validated(), $request->user()->can(UserPermission::ManageRecallLetters->value),
+        ));
     }
 
     public function create(RecallLetterFilterRequest $request, ServiceContract $contract): View
@@ -55,17 +60,22 @@ class RecallLetterController extends Controller
         return to_route('recall-letters.show', $letter)->with('status', 'Recall letter updated.');
     }
 
-    public function print(RecallLetter $letter): View
+    public function print(Request $request, RecallLetter $letter): View
     {
-        return view('recall-letters.print', ['content' => new RecallLetterContent($letter)]);
+        return view('recall-letters.print', ['content' => $this->letters->output($letter, $request->user(), 'print')]);
     }
 
-    public function download(RecallLetter $letter, string $format, RecallLetterWord $word, RecallLetterWorkbook $excel): StreamedResponse
+    public function download(Request $request, RecallLetter $letter, string $format, RecallLetterWord $word, RecallLetterWorkbook $excel): StreamedResponse
     {
+        if ($format === 'docx') {
+            Gate::authorize(UserPermission::ManageRecallLetters->value);
+        }
+
         $writer = $format === 'docx' ? $word : $excel;
+        $content = $this->letters->output($letter, $request->user(), $format);
 
         return response()->streamDownload(
-            fn () => $writer->write(new RecallLetterContent($letter), 'php://output'),
+            fn () => $writer->write($content, 'php://output'),
             'recall-letter-'.$letter->id.'.'.$format,
             ['Content-Type' => $writer::MIME, 'Cache-Control' => 'private, no-store'],
         );

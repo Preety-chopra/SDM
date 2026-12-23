@@ -66,16 +66,18 @@ Route::middleware(['auth', 'enabled'])->group(function () {
             Route::post('/print', 'print')->middleware('throttle:30,1')->name('print');
         });
     Route::prefix('recall-letters')->name('recall-letters.')->controller(RecallLetterController::class)
-        ->middleware(['can:'.UserPermission::ManageRecallLetters->value, 'cache.headers:private;no_store'])
+        ->middleware(['can:'.UserPermission::ViewRecallLetters->value, 'cache.headers:private;no_store'])
         ->group(function () {
             Route::get('/', 'index')->name('index');
-            Route::get('/contracts/{contract}/create', 'create')->name('create');
-            Route::post('/contracts/{contract}', 'store')->name('store');
-            Route::post('/contracts/{contract}/staff-lookup', 'lookupStaff')->middleware('throttle:60,1,recall-staff-lookup:')->name('staff-lookup');
             Route::get('/{letter}', 'show')->name('show');
-            Route::patch('/{letter}', 'update')->name('update');
             Route::get('/{letter}/print', 'print')->name('print');
             Route::get('/{letter}/download/{format}', 'download')->whereIn('format', ['docx', 'xlsx'])->name('download');
+            Route::middleware('can:'.UserPermission::ManageRecallLetters->value)->group(function () {
+                Route::get('/contracts/{contract}/create', 'create')->name('create');
+                Route::post('/contracts/{contract}', 'store')->name('store');
+                Route::post('/contracts/{contract}/staff-lookup', 'lookupStaff')->middleware('throttle:60,1,recall-staff-lookup:')->name('staff-lookup');
+                Route::patch('/{letter}', 'update')->name('update');
+            });
         });
     Route::get('/employee-history', [EmployeeHistoryController::class, 'index'])->name('employee-history.index');
     Route::get('/employee-history/employee-numbers', [EmployeeHistoryController::class, 'employeeNumbers'])->name('employee-history.employee-numbers');

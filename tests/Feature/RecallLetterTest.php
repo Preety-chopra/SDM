@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Enums\MemoStatus;
 use App\Enums\SdmType;
+use App\Enums\UserPermission;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStepType;
 use App\Models\Contractor;
 use App\Models\OutsourcedStaff;
+use App\Models\RecallLetter;
 use App\Models\ServiceContract;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
@@ -18,6 +20,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PHPUnit\Framework\Attributes\TestWith;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -39,11 +43,153 @@ class RecallLetterTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-30 14:00'));
         $this->seed(RolesAndPermissionsSeeder::class);
         $this->issuer = User::factory()->create();
-        $this->issuer->assignRole(UserRole::ManagerOperations->value);
+        $this->issuer->assignRole(UserRole::CmcStaff->value);
         $this->actingAs($this->issuer);
         $this->agency = Contractor::factory()->create(['name' => 'Example & Company', 'code' => 'EX', 'address' => "First Street\nShimla, HP"]);
         $this->contract = $this->contract($this->agency, 'DMRC/TVS-01/2024');
         $this->station = Station::query()->create(['name' => 'Test Station', 'code' => 'TS']);
+    }
+
+    #[TestWith([UserRole::ManagerOperations])]
+    #[TestWith([UserRole::DeputyGeneralManager])]
+    #[TestWith([UserRole::CmcTeamLead])]
+    public function test_cmc_reviewers_can_view_print_and_download_excel_letters_but_cannot_manage_them(UserRole $role): void
+    {
+        $this->memo($this->contract, '1001');
+        $this->post($this->createUrl())->assertRedirect('/recall-letters/1');
+        $letter = RecallLetter::query()->sole();
+        $original = $letter->getRawOriginal();
+        $this->memo($this->contract, 'PENDING');
+        $reviewer = User::factory()->create()->assignRole($role);
+        $this->actingAs($reviewer);
+
+        $this->get(route('profile.edit'))->assertOk()
+            ->assertSee('href="'.route('recall-letters.index').'"', false);
+        $this->get(route('recall-letters.index'))->assertOk()
+            ->assertSee($letter->letter_number)
+            ->assertSee(route('recall-letters.show', $letter))
+            ->assertDontSee('Approved recalls awaiting a letter')
+            ->assertDontSee('Prepare recall letter')
+            ->assertDontSee('Operator PENDING');
+        $this->get(route('recall-letters.show', $letter))->assertOk()
+            ->assertSee('Operator 1001')->assertSee('Print on A4')
+            ->assertDontSee('Edit letter details')->assertDontSee('Save changes')
+            ->assertDontSee('href="'.route('recall-letters.download', [$letter, 'docx']).'"', false)
+            ->assertSee('href="'.route('recall-letters.download', [$letter, 'xlsx']).'"', false)
+            ->assertSee('Print Entire Workbook')
+            ->assertDontSee('name="letter_number"', false);
+        $this->get(route('recall-letters.print', $letter))->assertOk()->assertSee('Operator 1001');
+
+        $this->get(route('recall-letters.create', $this->contract))->assertForbidden();
+        $this->post($this->createUrl())->assertForbidden();
+        $this->postJson(route('recall-letters.staff-lookup', $this->contract), [
+            'memo_id' => 1, 'staff_identifier' => '1001',
+        ])->assertForbidden();
+        $this->patch(route('recall-letters.update', $letter), [
+            'letter_number' => 'Unauthorized change', 'letter_date' => '2026-12-30',
+        ])->assertForbidden();
+        $this->get(route('recall-letters.download', [$letter, 'docx']))->assertForbidden();
+        $this->get(route('recall-letters.download', [$letter, 'xlsx']))->assertOk()->assertDownload('recall-letter-1.xlsx');
+
+        $this->assertDatabaseCount('recall_letters', 1);
+        $this->assertSame($original, $letter->fresh()->getRawOriginal());
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'recall_letter.updated']);
+    }
+
+    public function test_letter_preview_uses_full_letter_actions_instead_of_shared_table_outputs(): void
+    {
+        $this->memo($this->contract, '00123');
+        $this->post($this->createUrl())->assertRedirect('/recall-letters/1');
+
+        $response = $this->get('/recall-letters/1')->assertOk()
+            ->assertSee('Print on A4 letterhead')->assertSee('Download Excel')
+            ->assertSee('href="'.route('recall-letters.print', 1).'"', false);
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(1, $xpath->query('//article[@aria-label="Recall letter"][@data-table-output-ignore][@data-table-pagination-ignore]//table[@aria-label="Employees recalled"]')->length);
+    }
+
+    public function test_viewer_print_and_excel_requests_are_audited_without_employee_details(): void
+    {
+        $this->memo($this->contract, '00123');
+        $this->post($this->createUrl())->assertRedirect('/recall-letters/1');
+        $reviewer = User::factory()->create()->assignRole(UserRole::CmcTeamLead);
+        $this->actingAs($reviewer);
+
+        $this->get('/recall-letters/1/print')->assertOk()
+            ->assertSee('recall-print', false)->assertSee('Print letter')
+            ->assertSee('Operator 00123')->assertSee('AM/TO-2 & CMC');
+        $response = $this->get('/recall-letters/1/download/xlsx')->assertOk()
+            ->assertDownload('recall-letter-1.xlsx')
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $path = tempnam(sys_get_temp_dir(), 'recall-viewer');
+        try {
+            file_put_contents($path, $response->streamedContent());
+            $book = IOFactory::createReader('Xlsx')->load($path);
+            $text = '';
+            foreach ($book->getWorksheetIterator() as $sheet) {
+                foreach ($sheet->toArray() as $row) {
+                    $text .= implode(' ', $row)."\n";
+                }
+            }
+            foreach (['Example & Company', 'DMRC/TVS-01/2024', 'Discrepancies while working', "Operator's Name", 'Operator 00123', '00123', 'AM/TO-2 & CMC', 'All Concerned SMs/ASMs'] as $expected) {
+                $this->assertStringContainsString($expected, $text);
+            }
+            $book->disconnectWorksheets();
+        } finally {
+            unlink($path);
+        }
+        foreach (['recall_letter.print_requested' => 'print', 'recall_letter.exported' => 'xlsx'] as $event => $format) {
+            $log = DB::table('audit_logs')->where('event', $event)->sole();
+            $this->assertSame($reviewer->id, $log->actor_id);
+            $this->assertSame(RecallLetter::class, $log->auditable_type);
+            $this->assertSame(1, $log->auditable_id);
+            $this->assertSame(['format' => $format, 'employee_count' => 1], json_decode($log->after_values, true));
+        }
+        $this->assertStringNotContainsString('Operator 00123', json_encode(DB::table('audit_logs')->get()));
+        $this->assertStringNotContainsString('000000000123', json_encode(DB::table('audit_logs')->get()));
+    }
+
+    public function test_permission_migration_updates_existing_roles_idempotently_and_audits_changes(): void
+    {
+        $this->issuer->roles->first()->revokePermissionTo(UserPermission::ManageRecallLetters->value);
+        foreach (UserRole::cmcReviewers() as $role) {
+            $record = Role::findByName($role->value, 'web');
+            $record->revokePermissionTo(UserPermission::ViewRecallLetters->value);
+        }
+        $manager = Role::findByName(UserRole::ManagerOperations->value, 'web');
+        $manager->givePermissionTo(UserPermission::ManageRecallLetters->value);
+        $migration = require database_path('migrations/2026_12_22_114956_configure_recall_letter_role_permissions.php');
+
+        $migration->up();
+        $migration->up();
+
+        $this->assertTrue($this->issuer->fresh()->can(UserPermission::ManageRecallLetters->value));
+        foreach (UserRole::cmcReviewers() as $role) {
+            $reviewer = User::factory()->create()->assignRole($role);
+            $this->assertTrue($reviewer->can(UserPermission::ViewRecallLetters->value));
+            $this->assertFalse($reviewer->can(UserPermission::ManageRecallLetters->value));
+        }
+        $this->assertSame(4, DB::table('audit_logs')->where('event', 'role.recall_letters.configured')->count());
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'role.recall_letters.configured', 'auditable_id' => $manager->id,
+            'auditable_type' => $manager->getMorphClass(), 'actor_id' => null,
+        ]);
+    }
+
+    #[TestWith([UserRole::Station])]
+    #[TestWith([UserRole::StationManager])]
+    #[TestWith([UserRole::AssistantManager])]
+    #[TestWith([UserRole::Aft])]
+    #[TestWith([UserRole::DgmAft])]
+    public function test_other_workflow_roles_cannot_access_recall_letters(UserRole $role): void
+    {
+        $this->actingAs(User::factory()->create()->assignRole($role));
+
+        $this->get(route('profile.edit'))->assertOk()->assertDontSee('title="Recall letters"', false);
+        $this->get(route('recall-letters.index'))->assertForbidden();
     }
 
     public function test_letter_groups_only_outstanding_approved_recalls_for_the_agency_and_contract(): void
@@ -100,7 +246,100 @@ class RecallLetterTest extends TestCase
         $this->get('/recall-letters/3/print')->assertSee('No. DMRC/Ops/EX (NEW-01)/Action/2027/1');
     }
 
-    public function test_edits_reach_both_native_office_downloads_and_only_issuers_have_access(): void
+    public function test_generated_letters_table_shows_link_contractor_contract_code_and_creation_date(): void
+    {
+        $this->memo($this->contract, '1001');
+        $this->post($this->createUrl(), [
+            'letter_number' => 'No. DMRC/Ops/EX (DMRC/TVS-99/2024)/Action/2026/1',
+            'letter_date' => '2025-09-07',
+        ])->assertRedirect('/recall-letters/1');
+        $this->travelTo(Carbon::parse('2026-12-31 10:00'));
+        $this->patch('/recall-letters/1', [
+            'letter_number' => 'No. DMRC/Ops/EX (DMRC/TVS-99/2024)/Action/2026/1',
+            'letter_date' => '2025-09-08',
+        ])->assertRedirect('/recall-letters/1');
+
+        $response = $this->get(route('recall-letters.index'))->assertOk();
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $table = '//table[caption[normalize-space(.)="Generated recall letters"]]';
+        $this->assertSame(1, $xpath->query($table.'[@data-server-paginated]')->length);
+        $this->assertSame(1, $xpath->query($table.'/ancestor::section[1]//div[@data-server-pagination]//select[@name="per_page"]')->length);
+        $this->assertSame(['S.No.', 'Recall Letter', 'Contractor Name', 'Contract code', 'Employee Details (Name/Employee number)', 'Date'], array_map(
+            fn (\DOMElement $heading): string => trim($heading->textContent),
+            iterator_to_array($xpath->query($table.'/thead/tr/th')),
+        ));
+        $this->assertSame([
+            '1', 'No. DMRC/Ops/EX (DMRC/TVS-99/2024)/Action/2026/1',
+            'Example & Company', 'DMRC/TVS-01/2024', 'Operator 1001 / 1001', '30-12-2026',
+        ], array_map(
+            fn (\DOMElement $cell): string => trim($cell->textContent),
+            iterator_to_array($xpath->query($table.'/tbody/tr/td')),
+        ));
+        $this->assertSame(route('recall-letters.show', 1), $xpath->evaluate('string('.$table.'/tbody/tr/td[2]/a/@href)'));
+        $this->assertSame('2026-12-30', $xpath->evaluate('string('.$table.'/tbody/tr/td[6]/time/@datetime)'));
+    }
+
+    public function test_generated_letters_table_lists_each_saved_employee_name_and_number_only_once(): void
+    {
+        $staff = OutsourcedStaff::factory()->for($this->agency)->create([
+            'employee_id' => '00123', 'name' => '<b>Sample & Operator</b>',
+            'father_name' => 'Private Father', 'aadhaar_number' => '000000000123',
+        ]);
+        $this->memo($this->contract, '00123');
+        $this->memo($this->contract, '00123');
+        $this->memo($this->contract, '00124');
+        $this->post($this->createUrl())->assertRedirect('/recall-letters/1');
+        $staff->update(['name' => 'Changed later', 'employee_id' => '99999']);
+
+        $response = $this->get(route('recall-letters.index'))->assertOk()
+            ->assertSee('<b>Sample & Operator</b>')->assertDontSee('<b>Sample & Operator</b>', false)
+            ->assertDontSee('Changed later')->assertDontSee('Private Father')->assertDontSee('000000000123');
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(['<b>Sample & Operator</b> / 00123', 'Operator 00124 / 00124'], array_map(
+            fn (\DOMElement $employee): string => trim($employee->textContent),
+            iterator_to_array($xpath->query('//table[caption[normalize-space(.)="Generated recall letters"]]/tbody/tr/td[5]//li')),
+        ));
+    }
+
+    public function test_generated_letters_table_continues_serial_numbers_on_later_pages(): void
+    {
+        $this->memo($this->contract, '1001');
+        $this->post($this->createUrl())->assertRedirect('/recall-letters/1');
+        $letter = RecallLetter::query()->firstOrFail();
+        for ($sequence = 2; $sequence <= 11; $sequence++) {
+            $copy = $letter->replicate();
+            $copy->sequence = $sequence;
+            $copy->letter_number = 'Recall/'.$sequence;
+            $copy->save();
+        }
+
+        $response = $this->get(route('recall-letters.index', ['page' => 2]))->assertOk();
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertSame('11', trim($xpath->evaluate('string(//table[caption[normalize-space(.)="Generated recall letters"]]/tbody/tr[1]/td[1])')));
+    }
+
+    public function test_generated_letters_table_displays_an_empty_state(): void
+    {
+        $response = $this->get(route('recall-letters.index'))->assertOk();
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $cell = '//table[caption[normalize-space(.)="Generated recall letters"]]/tbody/tr/td';
+        $this->assertSame('6', $xpath->evaluate('string('.$cell.'/@colspan)'));
+        $this->assertSame('No recall letters have been generated.', trim($xpath->evaluate('string('.$cell.')')));
+    }
+
+    public function test_native_office_downloads_preserve_edits_and_block_users_without_letter_access(): void
     {
         $this->memo($this->contract, '00123');
         $changes = ['letter_number' => 'Editable & 19', 'letter_date' => '2026-12-01', 'copy_to' => '=Office & Records'];
@@ -235,7 +474,11 @@ class RecallLetterTest extends TestCase
             ->assertDontSee('Operator AFTER-RANGE')->assertDontSee('Operator OTHER-CONTRACT');
         $this->assertEqualsCanonicalizing([$included->id, $includedRevision->id], DB::table('recall_letter_memos')->pluck('memo_id')->all());
 
-        $this->get(route('recall-letters.index', $range))->assertOk()->assertDontSee('Operator IN-RANGE')->assertSee('Operator OTHER-CONTRACT');
+        $queue = $this->get(route('recall-letters.index', $range))->assertOk()->assertSee('Operator OTHER-CONTRACT');
+        $document = new \DOMDocument;
+        @$document->loadHTML($queue->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertStringNotContainsString('Operator IN-RANGE', $xpath->evaluate('string(//section[@aria-labelledby="recall-queue-heading"])'));
         $this->from($url)->post($this->createUrl($revision), $range)->assertSessionHasErrors('contract');
         $this->post($this->createUrl($revision), ['date_from' => '2026-12-13'])->assertRedirect('/recall-letters/2');
         $this->assertDatabaseHas('recall_letter_memos', ['memo_id' => $excluded->id, 'recall_letter_id' => 2]);
