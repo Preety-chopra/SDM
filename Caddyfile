@@ -1,0 +1,8 @@
+{
+	default_sni 192.168.0.108
+}
+
+https://192.168.0.108:5252, https://localhost:5252, https://127.0.0.1:5252 {
+	tls internal
+	reverse_proxy laravel.test:80
+}
