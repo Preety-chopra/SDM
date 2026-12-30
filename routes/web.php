@@ -29,12 +29,19 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SdmOutsourcedStaffLookupController;
 use App\Http\Controllers\ServiceContractController;
 use App\Http\Controllers\ServiceDeficiencyMemoController;
+use App\Http\Controllers\SsoController;
 use App\Http\Controllers\StationController;
 use App\Http\Controllers\StationHierarchyController;
 use App\Http\Controllers\TableOutputController;
 use App\Http\Controllers\UserActivityController;
 use App\Http\Controllers\UserController;
+use App\Http\Middleware\SsoResponseHeaders;
 use Illuminate\Support\Facades\Route;
+
+Route::middleware([SsoResponseHeaders::class, 'throttle:30,1,sso:'])->group(function () {
+    Route::get('/sso/start', [SsoController::class, 'start'])->name('sso.start');
+    Route::get('/sso-login', [SsoController::class, 'login'])->name('sso.login');
+});
 
 Route::get('/', [AuthenticatedSessionController::class, 'create'])
     ->middleware('guest');
@@ -58,12 +65,12 @@ Route::middleware(['auth', 'enabled', 'verified'])->prefix('dashboard/sdm-summar
     });
 
 Route::middleware(['auth', 'enabled'])->group(function () {
-    Route::post('/tables/output', TableOutputController::class)->middleware('throttle:30,1')->name('tables.output');
+    Route::post('/tables/output', TableOutputController::class)->middleware('throttle:exports')->name('tables.output');
     Route::prefix('penalty-letters')->name('penalty-letters.')->controller(PenaltyLetterRegisterController::class)
         ->group(function () {
             Route::match(['get', 'post'], '/', 'index')->name('index');
-            Route::post('/download', 'download')->middleware('throttle:30,1')->name('download');
-            Route::post('/print', 'print')->middleware('throttle:30,1')->name('print');
+            Route::post('/download', 'download')->middleware('throttle:exports')->name('download');
+            Route::post('/print', 'print')->middleware('throttle:exports')->name('print');
         });
     Route::prefix('recall-letters')->name('recall-letters.')->controller(RecallLetterController::class)
         ->middleware(['can:'.UserPermission::ViewRecallLetters->value, 'cache.headers:private;no_store'])
@@ -75,7 +82,7 @@ Route::middleware(['auth', 'enabled'])->group(function () {
             Route::middleware('can:'.UserPermission::ManageRecallLetters->value)->group(function () {
                 Route::get('/contracts/{contract}/create', 'create')->name('create');
                 Route::post('/contracts/{contract}', 'store')->name('store');
-                Route::post('/contracts/{contract}/staff-lookup', 'lookupStaff')->middleware('throttle:60,1,recall-staff-lookup:')->name('staff-lookup');
+                Route::post('/contracts/{contract}/staff-lookup', 'lookupStaff')->middleware('throttle:recall-staff-lookups')->name('staff-lookup');
                 Route::patch('/{letter}', 'update')->name('update');
             });
         });
@@ -88,7 +95,7 @@ Route::middleware(['auth', 'enabled'])->group(function () {
     Route::post('/lines/merge', MergeLinesController::class)->name('lines.merge');
     Route::get('/lines/{line}/sections', [LineSectionsController::class, 'edit'])->name('lines.sections.edit');
     Route::put('/lines/{line}/sections', [LineSectionsController::class, 'update'])->name('lines.sections.update');
-    Route::post('/feedback', [FeedbackController::class, 'store'])->middleware('throttle:10,1')->name('feedback.store');
+    Route::post('/feedback', [FeedbackController::class, 'store'])->middleware('throttle:feedback')->name('feedback.store');
     Route::get('/feedback/replies', [FeedbackController::class, 'inbox'])->name('feedback.inbox');
     Route::get('/feedback/{feedback}/replies', [FeedbackController::class, 'thread'])->name('feedback.thread');
     Route::post('/feedback/{feedback}/replies', [FeedbackController::class, 'followUp'])->name('feedback.follow-up');
@@ -112,13 +119,13 @@ Route::middleware(['auth', 'enabled'])->group(function () {
     Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::patch('/users/{user}/status', [UserController::class, 'status'])->name('users.status');
 
-    Route::get('/aft-cash-check-reports/operator-suggestions', [AftCashCheckReportController::class, 'operatorSuggestions'])->middleware('throttle:60,1')->name('aft-cash-check-reports.operator-suggestions');
+    Route::get('/aft-cash-check-reports/operator-suggestions', [AftCashCheckReportController::class, 'operatorSuggestions'])->middleware('throttle:operator-suggestions')->name('aft-cash-check-reports.operator-suggestions');
     Route::post('/aft-cash-check-reports/{aft_cash_check_report}/submit', [AftCashCheckReportController::class, 'submit'])->name('aft-cash-check-reports.submit');
     Route::post('/aft-cash-check-reports/{aft_cash_check_report}/workflow', [AftCashCheckReportController::class, 'workflow'])->name('aft-cash-check-reports.workflow');
     Route::resource('aft-cash-check-reports', AftCashCheckReportController::class)->except('destroy');
 
-    Route::post('/sdm-memos/staff-lookup', SdmOutsourcedStaffLookupController::class)->middleware('throttle:60,1,sdm-staff-lookup:')->name('sdm-memos.staff-lookup');
-    Route::post('/sdm-memos/{sdm_memo}/staff-lookup', SdmOutsourcedStaffLookupController::class)->middleware('throttle:60,1,sdm-staff-lookup:')->name('sdm-memos.staff-lookup-for-edit');
+    Route::post('/sdm-memos/staff-lookup', SdmOutsourcedStaffLookupController::class)->middleware('throttle:sdm-staff-lookups')->name('sdm-memos.staff-lookup');
+    Route::post('/sdm-memos/{sdm_memo}/staff-lookup', SdmOutsourcedStaffLookupController::class)->middleware('throttle:sdm-staff-lookups')->name('sdm-memos.staff-lookup-for-edit');
     Route::post('/sdm-memos/submit', [ServiceDeficiencyMemoController::class, 'storeAndSubmit'])->name('sdm-memos.store-and-submit');
     Route::post('/sdm-memos/bulk-forward', [MemoWorkflowController::class, 'bulkForward'])->name('sdm-memos.bulk-forward');
     Route::post('/sdm-memos/bulk-line-manager-handover', [ServiceDeficiencyMemoController::class, 'bulkHandoverLineManager'])->name('sdm-memos.bulk-line-manager-handover');
@@ -151,7 +158,7 @@ Route::middleware(['auth', 'enabled'])->group(function () {
     Route::resource('stations', StationController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('contractors', ContractorController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::get('/outsourced-staff/import-template', [OutsourcedStaffImportController::class, 'template'])->name('outsourced-staff.import-template');
-    Route::post('/outsourced-staff/import', OutsourcedStaffImportController::class)->middleware('throttle:5,1')->name('outsourced-staff.import');
+    Route::post('/outsourced-staff/import', OutsourcedStaffImportController::class)->middleware('throttle:imports')->name('outsourced-staff.import');
     Route::resource('outsourced-staff', OutsourcedStaffController::class)->except(['show', 'destroy']);
     Route::post('/contracts/{contract}/publish', [ServiceContractController::class, 'publish'])->name('contracts.publish');
     Route::post('/contracts/{contract}/revise', [ServiceContractController::class, 'revise'])->name('contracts.revise');
