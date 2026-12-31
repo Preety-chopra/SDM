@@ -24,13 +24,7 @@ final class LoginSessionService
         }
 
         $user = $request->user();
-        logger()->info('SSO SESSION DIAGNOSTIC', [
-            'user_id' => $user ? $user->id : null,
-            'auth_check' => auth('web')->check(),
-            'session_id' => $request->session()->getId(),
-            'station_id' => $request->session()->get('auth.station_id'),
-        ]);
-                if ($user->hasAnyRole([UserRole::Administrator->value, UserRole::Station->value, 'station_controller', UserRole::Aft->value, UserRole::DgmAft->value])) {
+        if ($user->hasAnyRole([UserRole::Administrator->value, UserRole::Station->value, 'station_controller', UserRole::Aft->value, UserRole::DgmAft->value])) {
             $request->session()->forget('pending_sdm_summary');
         } else {
             $request->session()->flash('pending_sdm_summary', $this->memos->pendingActionSummary($user));
@@ -42,7 +36,10 @@ final class LoginSessionService
             $request->session()->flash('new_feedback_count', $newFeedbackCount);
         }
 
-        $request->session()->forget(['url.intended', 'sso.return_to', 'sso.pending_return_to']);
+        $request->session()->forget([
+            'url.intended', 'sso.return_to', 'sso.pending_return_to',
+            'sso.state', 'sso.started_at', 'sso.line_choice_name',
+        ]);
 
         return $user->isStationController()
             ? route('sdm-memos.create', absolute: false)

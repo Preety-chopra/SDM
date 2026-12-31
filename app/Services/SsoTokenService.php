@@ -12,11 +12,12 @@ final class SsoTokenService
      *     userid: string,
      *     station: string,
      *     time: int,
-     *     exp: int,
+     *     exp?: int,
      *     iat: int,
      *     jti: string,
      *     iss: string,
-     *     aud: string
+     *     aud: string,
+     *     state?: string
      * }
      */
     public function verify(#[\SensitiveParameter] string $token): array
@@ -33,7 +34,6 @@ final class SsoTokenService
 
         [$header, $payload, $signature] = $parts;
 
-
         // ------------------------------------------
         // Validate JWT header
         // ------------------------------------------
@@ -47,7 +47,6 @@ final class SsoTokenService
             throw new SsoAuthenticationException('invalid_header');
         }
 
-
         // ------------------------------------------
         // Load OPS public RSA key
         // ------------------------------------------
@@ -55,8 +54,8 @@ final class SsoTokenService
         $keyPath = config('sso.public_key_path');
 
         if (
-            !is_string($keyPath) ||
-            !is_readable($keyPath)
+            ! is_string($keyPath) ||
+            ! is_readable($keyPath)
         ) {
             throw new SsoAuthenticationException(
                 'public_key_unavailable',
@@ -94,7 +93,6 @@ final class SsoTokenService
             );
         }
 
-
         // ------------------------------------------
         // Verify RS256 signature
         // ------------------------------------------
@@ -102,7 +100,7 @@ final class SsoTokenService
         $signatureData = $this->decode($signature);
 
         $verified = openssl_verify(
-            $header . '.' . $payload,
+            $header.'.'.$payload,
             $signatureData,
             $key,
             OPENSSL_ALGO_SHA256
@@ -114,17 +112,14 @@ final class SsoTokenService
             );
         }
 
-
         // ------------------------------------------
         // Decode JWT payload
         // ------------------------------------------
 
         $claims = $this->decodeJson($payload);
 
-
         // ------------------------------------------
         // Validate required string claims
-        // STATE REMOVED
         // ------------------------------------------
 
         $requiredFields = [
@@ -138,8 +133,8 @@ final class SsoTokenService
         foreach ($requiredFields as $field => $limit) {
 
             if (
-                !isset($claims[$field]) ||
-                !is_string($claims[$field]) ||
+                ! isset($claims[$field]) ||
+                ! is_string($claims[$field]) ||
                 trim($claims[$field]) === '' ||
                 strlen($claims[$field]) > $limit
             ) {
@@ -149,13 +144,12 @@ final class SsoTokenService
             }
         }
 
-
         // ------------------------------------------
         // Validate JWT ID, issuer and audience
         // ------------------------------------------
 
         if (
-            !preg_match(
+            ! preg_match(
                 '/^[A-Za-z0-9_-]{16,128}$/D',
                 $claims['jti']
             ) ||
@@ -167,7 +161,6 @@ final class SsoTokenService
             );
         }
 
-
         // ------------------------------------------
         // Validate timestamps
         // ------------------------------------------
@@ -175,26 +168,23 @@ final class SsoTokenService
         $now = now()->getTimestamp();
 
         if (
-            !isset(
+            ! isset(
                 $claims['time'],
-                $claims['iat'],
-                $claims['exp']
+                $claims['iat']
             ) ||
-            !is_int($claims['time']) ||
-            !is_int($claims['iat']) ||
-            !is_int($claims['exp']) ||
+            ! is_int($claims['time']) ||
+            ! is_int($claims['iat']) ||
             $claims['time'] <= $now ||
             $claims['iat'] > $now + config('sso.clock_skew') ||
             $claims['time'] <= $claims['iat'] ||
-            $claims['exp'] !== $claims['time'] ||
-            $claims['time'] - $claims['iat'] >
-                config('sso.max_lifetime')
+            (array_key_exists('exp', $claims) && (! is_int($claims['exp']) || $claims['exp'] !== $claims['time'])) ||
+            config('sso.max_lifetime') <
+                $claims['time'] - $claims['iat']
         ) {
             throw new SsoAuthenticationException(
                 'invalid_expiry'
             );
         }
-
 
         // ------------------------------------------
         // Return verified claims
@@ -202,7 +192,6 @@ final class SsoTokenService
 
         return $claims;
     }
-
 
     // ----------------------------------------------
     // Base64 URL decoding
@@ -214,7 +203,7 @@ final class SsoTokenService
 
         if (
             $segment === '' ||
-            !preg_match('/^[A-Za-z0-9_-]+$/D', $segment) ||
+            ! preg_match('/^[A-Za-z0-9_-]+$/D', $segment) ||
             strlen($segment) % 4 === 1
         ) {
             throw new SsoAuthenticationException(
@@ -223,7 +212,7 @@ final class SsoTokenService
         }
 
         $decoded = base64_decode(
-            strtr($segment, '-_', '+/') .
+            strtr($segment, '-_', '+/').
             str_repeat(
                 '=',
                 (4 - strlen($segment) % 4) % 4
@@ -239,7 +228,6 @@ final class SsoTokenService
 
         return $decoded;
     }
-
 
     // ----------------------------------------------
     // JSON decoding
@@ -269,7 +257,7 @@ final class SsoTokenService
         }
 
         if (
-            !is_array($data) ||
+            ! is_array($data) ||
             array_is_list($data)
         ) {
             throw new SsoAuthenticationException(
