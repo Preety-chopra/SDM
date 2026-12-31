@@ -14,6 +14,8 @@ interface OutsourcedStaffRepositoryInterface
 
     public function employeeIds(): array;
 
+    public function findByEmployeeIdsForUpdate(array $employeeIds): Collection;
+
     public function matchingIdentifier(string $employeeId, ?string $aadhaarHash, int $contractorId): Collection;
 
     public function matchingRecallStaff(int $contractorId, array $employeeIds, array $aadhaarHashes, array $staffIds = []): Collection;

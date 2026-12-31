@@ -23,8 +23,8 @@ class SkmOutsourcedStaffSeederTest extends TestCase
             'employee_id' => '900001', 'entry_permit_number' => '00123/P',
             'verification_status' => 'YES', 'is_active' => false,
         ]);
-        $unlisted = OutsourcedStaff::factory()->for($contractor)->create(['employee_id' => '900003']);
-        $other = OutsourcedStaff::factory()->create(['employee_id' => '900004']);
+        $unlisted = OutsourcedStaff::factory()->for($contractor)->create(['employee_id' => '900003'])->refresh();
+        $other = OutsourcedStaff::factory()->create(['employee_id' => '900004'])->refresh();
         $this->workbook([$this->row(), $this->row('900002')]);
 
         $this->seed(SkmOutsourcedStaffSeeder::class);
@@ -57,7 +57,7 @@ class SkmOutsourcedStaffSeederTest extends TestCase
     public function test_rolls_back_when_employee_id_belongs_to_another_contractor(): void
     {
         Contractor::factory()->create(['name' => 'SKM Contractor & Services Pvt. Ltd.']);
-        $other = OutsourcedStaff::factory()->create(['employee_id' => '900002']);
+        $other = OutsourcedStaff::factory()->create(['employee_id' => '900002'])->refresh();
         $this->workbook([$this->row(), $this->row('900002')]);
 
         try {

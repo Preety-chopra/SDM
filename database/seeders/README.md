@@ -4,6 +4,32 @@ For outsourced staff, use the standalone `OutsourcedStaffSeeder` with its privat
 snapshot. See [outsourced staff deployment instructions](../../docs/outsourced-staff.md#seed-an-existing-server-from-localhost).
 Personal staff data is excluded from Git and from the default database seeder.
 
+## Update SKM outsourced staff
+
+Copy the supplied `outsourced-staff-import-sample.xlsx` workbook to
+`storage/app/private/seed-data/skm-outsourced-staff.xlsx` on the target server.
+Run the standalone seeder after the SKM contractor master exists:
+
+```bash
+./vendor/bin/sail artisan db:seed --class=SkmOutsourcedStaffSeeder
+```
+
+On a production Docker Compose deployment, use:
+
+```bash
+sudo docker compose exec laravel.test php artisan db:seed --class=SkmOutsourcedStaffSeeder --force
+```
+
+The supplied workbook contains 67 staff rows. The seeder matches staff by
+employee ID, updates the supplied fields and creates missing SKM staff. Blank
+permit and verification fields preserve existing values. Existing active status
+is retained, and new records are active. Staff absent from the workbook are
+retained. Aadhaar formatting is normalized before the model encrypts it.
+Conflicting employee IDs belonging to another contractor abort the transaction.
+The seeder reports created, updated and unchanged counts, and reruns with the
+same data do not create duplicate audits. The workbook contains personal data
+and should be transferred privately, independently of Git.
+
 For historical SDMs, use the standalone `HistoricalSdmSeeder` after the contractor,
 station and staff masters are in place. Upload its private manifest and the original
 JMD and NCES workbooks separately. See [historical data server upload](../../docs/historical-sdm-import.md#seed-the-historical-data-on-an-existing-server)

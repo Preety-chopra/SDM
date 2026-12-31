@@ -8,6 +8,7 @@ use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 final class OutsourcedStaffRepository implements OutsourcedStaffRepositoryInterface
 {
@@ -42,6 +43,13 @@ final class OutsourcedStaffRepository implements OutsourcedStaffRepositoryInterf
     public function employeeIds(): array
     {
         return OutsourcedStaff::query()->pluck('employee_id')->all();
+    }
+
+    public function findByEmployeeIdsForUpdate(array $employeeIds): Collection
+    {
+        return OutsourcedStaff::query()
+            ->whereIn(DB::raw('LOWER(employee_id)'), array_map('mb_strtolower', $employeeIds))
+            ->lockForUpdate()->get();
     }
 
     public function matchingIdentifier(string $employeeId, ?string $aadhaarHash, int $contractorId): Collection
