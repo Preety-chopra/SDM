@@ -15,7 +15,7 @@ final class HistoricalSdmSeedService
         private HistoricalSdmImportService $importer,
     ) {}
 
-    public function seed(mixed $manifest): array
+    public function seed(mixed $manifest, bool $deduplicate = false): array
     {
         $manifest = Validator::make(['manifest' => $manifest], [
             'manifest' => ['required', 'array'],
@@ -29,7 +29,7 @@ final class HistoricalSdmSeedService
             'manifest.imports.*.row_count' => ['required', 'integer', 'min:1', 'max:25000'],
         ])->validate()['manifest'];
 
-        return DB::transaction(function () use ($manifest): array {
+        return DB::transaction(function () use ($manifest, $deduplicate): array {
             $contractors = $this->masterData->contractors()->groupBy(fn ($contractor): string => mb_strtolower($contractor->name));
             $disk = Storage::disk('local');
             $result = ['created' => 0, 'skipped' => 0, 'issues' => []];
@@ -48,7 +48,7 @@ final class HistoricalSdmSeedService
                     throw ValidationException::withMessages(['file' => 'A historical workbook checksum does not match the manifest. Upload the original unmodified workbook.']);
                 }
 
-                $import = $this->importer->import($path, $matches->sole()->id, null, sheet: $entry['sheet']);
+                $import = $this->importer->import($path, $matches->sole()->id, null, sheet: $entry['sheet'], deduplicate: $deduplicate);
                 if ((int) $entry['row_count'] !== $import['created'] + $import['skipped']) {
                     throw ValidationException::withMessages(['row_count' => 'The historical workbook row count does not match the manifest. The entire seed has been rolled back.']);
                 }

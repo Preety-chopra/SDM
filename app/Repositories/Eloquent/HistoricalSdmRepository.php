@@ -14,7 +14,7 @@ final class HistoricalSdmRepository implements HistoricalSdmRepositoryInterface
 {
     public function findImport(int $contractorId, string $sha256, string $sheet): ?HistoricalSdmImport
     {
-        return HistoricalSdmImport::query()->where('contractor_id', $contractorId)->where('source_sha256', $sha256)->where('source_sheet', $sheet)->first();
+        return HistoricalSdmImport::query()->where('contractor_id', $contractorId)->where('source_sha256', $sha256)->where('source_sheet', $sheet)->lockForUpdate()->first();
     }
 
     public function lockContractor(int $id): void
@@ -30,6 +30,12 @@ final class HistoricalSdmRepository implements HistoricalSdmRepositoryInterface
     public function stations(): Collection
     {
         return Station::query()->with('metroLine:id,code')->get(['id', 'code', 'station_code', 'line_code', 'line_id']);
+    }
+
+    public function history(int $contractorId): iterable
+    {
+        // A locking read sees committed history even after an outer transaction read the masters.
+        return HistoricalSdm::query()->where('contractor_id', $contractorId)->lockForUpdate()->lazyById(500);
     }
 
     public function createImport(array $attributes): HistoricalSdmImport

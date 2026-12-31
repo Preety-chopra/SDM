@@ -15,6 +15,8 @@ interface HistoricalSdmRepositoryInterface
 
     public function stations(): Collection;
 
+    public function history(int $contractorId): iterable;
+
     public function createImport(array $attributes): HistoricalSdmImport;
 
     public function insertRecords(array $records): void;

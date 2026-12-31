@@ -10,6 +10,7 @@ use App\Models\OutsourcedStaff;
 use App\Models\Station;
 use App\Models\User;
 use App\Services\HistoricalSdmImportService;
+use Database\Seeders\HistoricalEmployeeDataSeeder;
 use Database\Seeders\HistoricalSdmSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,6 +26,61 @@ use ZipArchive;
 class HistoricalSdmSeederTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_employee_history_seed_skips_overlaps_and_serial_only_rows_but_preserves_distinct_incidents(): void
+    {
+        $contractor = Contractor::factory()->create(['name' => 'Seed agency']);
+        $this->manifest();
+        app(HistoricalSdmImportService::class)->import(Storage::disk('local')->path('seed-data/history.xlsx'), $contractor->id, null);
+        $disk = Storage::disk('local');
+        $path = $disk->path('seed-data/update.xlsx');
+        $headers = ['S.No.', 'Date', 'Station ', 'Line', 'Memo No.', 'Employee Name', 'Emp. ID', 'Aadhar No.', 'Discrepancies Found', 'Recommended Action', 'Penalty  (in Rs.)', 'SDM S No.', 'C&P', 'pattern', 'NP'];
+        $row = ['99', '01.01.2025', 'AM/Ops/L-8E', '8 E', 'IGDA', ' source employee ', '009001', '012345678901', 'Cash shortage', 'Warning', '1667.00', '1', 'JMD.1', '', '5'];
+        $distinct = $row;
+        $distinct[14] = '6';
+        $this->workbook($path, [$row, $distinct, $distinct, ['100']], $headers, 'Consolidate C&P');
+        $disk->put('seed-data/historical-employee-data.json', json_encode(['version' => 1, 'imports' => [[
+            'contractor_name' => 'Seed agency', 'file' => 'update.xlsx', 'sheet' => 'Consolidate C&P',
+            'sha256' => hash_file('sha256', $path), 'row_count' => 3,
+        ]]], JSON_THROW_ON_ERROR));
+
+        $this->artisan('db:seed', ['--class' => HistoricalEmployeeDataSeeder::class])->assertSuccessful();
+        $this->assertDatabaseCount('historical_sdms', 3);
+        $record = HistoricalSdm::query()->latest('id')->firstOrFail();
+        $this->assertSame('6.00', $record->negative_points);
+        $this->assertSame('IGDA', $record->source_station);
+        $this->assertSame('AM/Ops/L-8E', $record->memo_number);
+        $this->assertSame('2025-01-01', $record->incident_date->toDateString());
+        $this->assertSame(2, $record->import->summary['duplicate_rows']);
+
+        $this->seed(HistoricalEmployeeDataSeeder::class);
+        $this->assertDatabaseCount('historical_sdms', 3);
+        $this->assertDatabaseCount('audit_logs', 2);
+    }
+
+    public function test_duplicate_detection_compares_every_historical_value(): void
+    {
+        $contractor = Contractor::factory()->create();
+        Storage::fake('local');
+        $path = Storage::disk('local')->path('history.xlsx');
+        $row = $this->row();
+        $duplicate = $row;
+        $duplicate[0] = '2';
+        $duplicate[1] = '2';
+        $rows = [$row, $duplicate];
+        foreach ([2 => '45659', 3 => 'Another memo', 4 => '9', 5 => 'Other station', 6 => 'Another name', 7 => '009002', 8 => '012345678902', 9 => 'Late arrival', 10 => 'Final warning', 11 => '0', 13 => 'JMD.2', 15 => ''] as $column => $value) {
+            $changed = $row;
+            $changed[$column] = $value;
+            $rows[] = $changed;
+        }
+        $this->workbook($path, $rows);
+
+        $result = app(HistoricalSdmImportService::class)->import($path, $contractor->id, null, deduplicate: true);
+
+        $this->assertSame(13, $result['created']);
+        $this->assertSame(1, $result['skipped']);
+        $this->assertDatabaseCount('historical_sdms', 13);
+    }
 
     public function test_seeds_private_workbook_with_server_master_ids_encryption_and_system_audit(): void
     {
@@ -231,9 +287,9 @@ class HistoricalSdmSeederTest extends TestCase
         return ['1', '1', '45658', 'AM/Ops/L-8E', '8 E', 'IGDA', 'Source employee', '009001', '012345678901', 'Cash shortage', 'Warning', '1667', '1', 'JMD.1', '', '5'];
     }
 
-    private function workbook(string $path, array $rows): void
+    private function workbook(string $path, array $rows, ?array $headers = null, string $sheet = 'previous records of JMD'): void
     {
-        $headers = ['USN', 'SNO', 'DATE', 'MEMO NO', 'LINE', 'STATION', 'ON DUTY STAFF', 'FILE NO', 'Aadhar Number', 'BRIEF DETAIL OF VIOLATION', 'RECOMMENDED ACTIONS', 'PENALTY ON M/s JMD (in ₹)', 'Sr. No.', 'C&P No', '', 'Negative Points'];
+        $headers ??= ['USN', 'SNO', 'DATE', 'MEMO NO', 'LINE', 'STATION', 'ON DUTY STAFF', 'FILE NO', 'Aadhar Number', 'BRIEF DETAIL OF VIOLATION', 'RECOMMENDED ACTIONS', 'PENALTY ON M/s JMD (in ₹)', 'Sr. No.', 'C&P No', '', 'Negative Points'];
         $xml = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
         foreach ([$headers, ...$rows] as $index => $row) {
             $number = $index + 1;
@@ -246,7 +302,7 @@ class HistoricalSdmSeederTest extends TestCase
         $xml .= '</sheetData></worksheet>';
         $zip = new ZipArchive;
         $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-        $zip->addFromString('xl/workbook.xml', '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="previous records of JMD" sheetId="1" r:id="rId1"/></sheets></workbook>');
+        $zip->addFromString('xl/workbook.xml', '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'.htmlspecialchars($sheet, ENT_XML1).'" sheetId="1" r:id="rId1"/></sheets></workbook>');
         $zip->addFromString('xl/_rels/workbook.xml.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>');
         $zip->addFromString('xl/worksheets/sheet1.xml', $xml);
         $zip->close();

@@ -13,19 +13,21 @@ use Illuminate\Validation\ValidationException;
 
 final class HistoricalSdmImportService
 {
+    private const HISTORY_FIELDS = ['source_date', 'memo_number', 'source_line', 'source_station', 'employee_name', 'employee_number', 'aadhaar_number', 'discrepancies', 'recommended_action', 'contractor_penalty', 'cp_number', 'negative_points'];
+
     public function __construct(
         private HistoricalSdmWorkbookReader $reader,
         private HistoricalSdmRepositoryInterface $records,
         private AuditService $audit,
     ) {}
 
-    public function import(string $path, int $contractorId, ?User $actor, bool $dryRun = false, string $sheet = 'previous records of JMD'): array
+    public function import(string $path, int $contractorId, ?User $actor, bool $dryRun = false, string $sheet = 'previous records of JMD', bool $deduplicate = false): array
     {
         Validator::make(['contractor_id' => $contractorId], ['contractor_id' => ['required', 'integer', 'exists:contractors,id']])->validate();
         $rows = $this->reader->read($path, $sheet);
         $sha256 = hash_file('sha256', $path);
 
-        return DB::transaction(function () use ($rows, $path, $sha256, $contractorId, $actor, $dryRun, $sheet): array {
+        return DB::transaction(function () use ($rows, $path, $sha256, $contractorId, $actor, $dryRun, $sheet, $deduplicate): array {
             $this->records->lockContractor($contractorId);
             $existing = $this->records->findImport($contractorId, $sha256, $sheet);
             if ($existing !== null) {
@@ -45,6 +47,12 @@ final class HistoricalSdmImportService
             }
             $prepared = [];
             $summary = [];
+            $seen = [];
+            if ($deduplicate) {
+                foreach ($this->records->history($contractorId) as $record) {
+                    $seen[$this->fingerprint($record->only(self::HISTORY_FIELDS))] = true;
+                }
+            }
             foreach ($rows as $row) {
                 $v = $row['values'];
                 $issues = [];
@@ -98,28 +106,58 @@ final class HistoricalSdmImportService
                 if ($validator->fails()) {
                     throw ValidationException::withMessages(['file' => 'Row '.$row['number'].': '.$validator->errors()->first()]);
                 }
+                if ($deduplicate) {
+                    $fingerprint = $this->fingerprint($attributes);
+                    if (isset($seen[$fingerprint])) {
+                        $summary['duplicate_rows'] = ($summary['duplicate_rows'] ?? 0) + 1;
+
+                        continue;
+                    }
+                    $seen[$fingerprint] = true;
+                }
                 foreach ($issues as $issue) {
                     $summary[$issue] = ($summary[$issue] ?? 0) + 1;
                 }
                 $prepared[] = $attributes;
             }
-            $result = ['created' => count($prepared), 'skipped' => 0, 'import_id' => null, 'issues' => $summary];
+            $result = ['created' => count($prepared), 'skipped' => $summary['duplicate_rows'] ?? 0, 'import_id' => null, 'issues' => $summary];
             if ($dryRun) {
                 return $result;
             }
             $import = $this->records->createImport([
                 'contractor_id' => $contractorId, 'imported_by' => $actor?->id, 'source_file' => basename($path),
-                'source_sha256' => $sha256, 'source_sheet' => $sheet, 'row_count' => count($prepared), 'summary' => $summary,
+                'source_sha256' => $sha256, 'source_sheet' => $sheet, 'row_count' => count($rows), 'summary' => $summary,
             ]);
             $this->records->insertRecords(array_map(fn (array $attributes): array => ['import_id' => $import->id, ...$attributes], $prepared));
             $this->audit->record($import, $actor, 'historical_sdm.imported', [], [
                 'contractor_id' => $contractorId, 'source_sha256' => $sha256, 'source_sheet' => $sheet,
-                'row_count' => count($prepared), 'issues' => $summary,
+                'row_count' => count($rows), 'issues' => $summary,
             ]);
             $result['import_id'] = $import->id;
 
             return $result;
         });
+    }
+
+    private function fingerprint(array $attributes): string
+    {
+        $values = [];
+        foreach (self::HISTORY_FIELDS as $field) {
+            $value = $attributes[$field];
+            $values[$field] = match ($field) {
+                'source_date' => $this->date((string) $value) ?? $this->normalizeText($value),
+                'aadhaar_number' => OutsourcedStaffIdentifier::aadhaar((string) $value) ?? $this->normalizeText($value),
+                'contractor_penalty', 'negative_points' => $value === null ? null : number_format((float) $value, 2, '.', ''),
+                default => $this->normalizeText($value),
+            };
+        }
+
+        return hash('sha256', json_encode($values, JSON_THROW_ON_ERROR));
+    }
+
+    private function normalizeText(?string $value): ?string
+    {
+        return $value === null ? null : mb_strtolower(trim(preg_replace('/\s+/u', ' ', $value)));
     }
 
     private function line(string $value): string
@@ -137,7 +175,7 @@ final class HistoricalSdmImportService
         if (is_numeric($value) && (float) $value >= 1 && (float) $value <= 2958465) {
             return (new DateTimeImmutable('1899-12-30'))->modify('+'.(int) $value.' days')->format('Y-m-d');
         }
-        foreach (['Y-m-d', 'd-m-Y', 'd/m/Y'] as $format) {
+        foreach (['Y-m-d', 'd-m-Y', 'd/m/Y', 'd.m.Y', 'j/n/Y', 'j-n-Y', 'j.n.Y'] as $format) {
             $date = DateTimeImmutable::createFromFormat('!'.$format, $value);
             if ($date !== false && $date->format($format) === $value) {
                 return $date->format('Y-m-d');

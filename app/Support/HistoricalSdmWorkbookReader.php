@@ -53,6 +53,9 @@ final class HistoricalSdmWorkbookReader
             $records = [];
             $headerChecked = false;
             $hasRepeatedAadhaarColumn = false;
+            $compact = false;
+            $swappedStationAndMemo = false;
+            $missingPattern = false;
             foreach ($rows as $row) {
                 $values = array_fill(0, 17, '');
                 foreach ($row->children() as $cell) {
@@ -65,18 +68,34 @@ final class HistoricalSdmWorkbookReader
                         default => (string) $cell->v,
                     });
                 }
+                if (count(array_filter($values, fn (string $value): bool => $value !== '')) === 0) {
+                    continue;
+                }
                 if (! $headerChecked) {
                     $hasRepeatedAadhaarColumn = mb_strtoupper($values[3]) === 'AADHAR NUMBER'
                         && mb_strtoupper($values[9]) === 'AADHAR NUMBER';
+                    $compact = mb_strtoupper($values[1]) === 'DATE';
+                    $swappedStationAndMemo = $compact && mb_strtoupper($values[2]) === 'STATION';
+                    $missingPattern = $compact && mb_strtoupper($values[13]) === 'NEG POINT';
                 }
-                if ($hasRepeatedAadhaarColumn) {
+                if ($compact) {
+                    $values = array_slice($values, 0, 15);
+                    if ($swappedStationAndMemo && ! $headerChecked) {
+                        // The SKM export labels its memo and station columns in reverse order.
+                        [$values[2], $values[4]] = [$values[4], $values[2]];
+                    }
+                    if ($missingPattern) {
+                        array_splice($values, 13, 0, ['']);
+                    }
+                    $values = [$values[0], ...array_slice($values, 0, 15)];
+                } elseif ($hasRepeatedAadhaarColumn) {
                     // NCES repeats Aadhaar in D. Keep the copy beside File No so the remaining fields align with JMD.
                     array_splice($values, 3, 1);
                 } else {
                     array_pop($values);
                 }
                 // Ignore formatting-only rows and formulas outside the historical data columns.
-                if (count(array_filter($values, fn (string $value): bool => $value !== '')) === 0) {
+                if (count(array_filter(array_slice($values, 2), fn (string $value): bool => $value !== '')) === 0) {
                     continue;
                 }
                 if (! $headerChecked) {
@@ -99,13 +118,13 @@ final class HistoricalSdmWorkbookReader
 
     private function validateHeaders(array $values): void
     {
-        $expected = [2 => ['DATE'], 3 => ['MEMO NO', 'MEMO NO/CHECKED FROM'], 4 => ['LINE'], 5 => ['STATION'], 6 => ['ON DUTY STAFF', 'EMPLOYEE NAME'], 7 => ['FILE NO'], 8 => ['AADHAR NUMBER'], 9 => ['BRIEF DETAIL OF VIOLATION', 'DISCREPANCIES'], 10 => ['RECOMMENDED ACTIONS', 'RECOMMENDED ACTION'], 13 => ['C&P NO', 'C&P'], 15 => ['NEGATIVE POINTS']];
+        $expected = [2 => ['DATE'], 3 => ['MEMO NO', 'MEMO NO/CHECKED FROM', 'MEMO NO.', 'MEMO. NO.'], 4 => ['LINE'], 5 => ['STATION'], 6 => ['ON DUTY STAFF', 'EMPLOYEE NAME', 'EMPLOYEE NAME (SH.)'], 7 => ['FILE NO', 'EMP. ID'], 8 => ['AADHAR NUMBER', 'AADHAR NO.'], 9 => ['BRIEF DETAIL OF VIOLATION', 'DISCREPANCIES', 'DISCREPANCY FOUND', 'DISCREPANCIES FOUND'], 10 => ['RECOMMENDED ACTIONS', 'RECOMMENDED ACTION'], 13 => ['C&P NO', 'C&P', 'C&P NO.'], 15 => ['NEGATIVE POINTS', 'NEG POINT', 'NP']];
         foreach ($expected as $column => $names) {
-            if (! in_array(mb_strtoupper($values[$column]), $names, true)) {
+            if (! in_array(mb_strtoupper(preg_replace('/\s+/u', ' ', $values[$column])), $names, true)) {
                 $this->fail('The historical worksheet headings do not match the expected columns.');
             }
         }
-        if (! str_starts_with(mb_strtoupper($values[11]), 'PENALTY ON ')) {
+        if (! str_starts_with(mb_strtoupper($values[11]), 'PENALTY ')) {
             $this->fail('The contractor penalty heading is missing.');
         }
     }

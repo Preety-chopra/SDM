@@ -36,6 +36,55 @@ JMD and NCES workbooks separately. See [historical data server upload](../../doc
 for the files and server command. This seeder is excluded from `DatabaseSeeder`;
 reruns skip an identical import without changing existing records or audits.
 
+## Historical employee data received 31 December 2026
+
+The standalone `HistoricalEmployeeDataSeeder` imports the seven agency workbooks
+into the existing historical SDM tables. Upload these private files from
+`storage/app/private/seed-data/` to the same directory on the destination:
+
+- `historical-employee-data.json`
+- `Bimla Data.xlsx`
+- `SKM Data.xlsx`
+- `KORE Data.xlsx`
+- `Cyclops CFA DATA.xlsx`
+- `GYSS Data.xlsx`
+- `NCES Data.xlsx`
+- `JMD Data.xlsx`
+
+The manifest records the contractor, selected worksheet, source checksum and
+historical row count for each file. The consolidated NCES worksheet includes the
+incidents in its four secondary worksheets (1,613 rows). Twelve of the extracts
+have differences from the consolidated incident values, so the consolidated
+worksheet is used as the source of record. The JMD `AUTH` worksheet is staff
+reference data. Serial-number-only rows are ignored.
+
+Run after the contractor, station and outsourced staff masters are available:
+
+```bash
+./vendor/bin/sail artisan db:seed --class=HistoricalEmployeeDataSeeder
+```
+
+On the existing Docker Compose server:
+
+```bash
+sudo docker compose exec laravel.test php artisan db:seed --class=HistoricalEmployeeDataSeeder --force
+```
+
+Every imported historical field is compared within the contractor, including
+date, memo, line, station, employee name and ID, Aadhaar, discrepancy, action,
+penalty, C&P and negative points. Date formats, whitespace, text case and numeric
+precision are normalized for comparison. Workbook serial numbers and secondary
+reference columns are available in the original files as source metadata. The
+seeder skips matching incidents already in history or earlier in the bundle and
+retains records with differing historical values. Repeated runs skip the same
+source import, and existing history and audit records are preserved.
+
+The manifest and workbooks contain private source data and are excluded from Git.
+The bundle contains 21,017 historical rows after excluding 93 serial-only rows.
+Verification against the earlier 16,490-row JMD/NCES imports created 4,537
+additional rows and skipped 16,480 matches. An identical second run added no
+history or audits.
+
 `LineSeeder` recreates all 16 existing lines. `StationSeeder` recreates all 289
 stations and automatically creates missing lines. Both use the real database
 snapshot in `data/locations.json` from 31 October 2026.
