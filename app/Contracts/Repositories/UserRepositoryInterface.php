@@ -10,6 +10,9 @@ interface UserRepositoryInterface
 {
     public function findByLoginIdentifier(string $identifier): ?User;
 
+    /** @return Collection<int, User> */
+    public function importIdentifiers(): Collection;
+
     public function paginateByRole(string $role, ?string $search, ?bool $enabled): LengthAwarePaginator;
 
     /** @param list<string> $roles */

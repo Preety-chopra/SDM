@@ -19,6 +19,11 @@ final class UserRepository implements UserRepositoryInterface
             ?? User::query()->where('employee_number', $identifier)->first();
     }
 
+    public function importIdentifiers(): Collection
+    {
+        return User::query()->get(['name', 'employee_number']);
+    }
+
     public function paginateByRole(string $role, ?string $search, ?bool $enabled): LengthAwarePaginator
     {
         return User::query()
