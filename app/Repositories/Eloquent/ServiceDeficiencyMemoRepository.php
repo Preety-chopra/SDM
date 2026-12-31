@@ -20,7 +20,10 @@ use App\Models\MemoApproval;
 use App\Models\MemoApprovalAttachment;
 use App\Models\MemoAssessment;
 use App\Models\MemoAttachment;
+use App\Models\MemoObjection;
+use App\Models\MemoPenaltyLetter;
 use App\Models\MemoWorkflowStep;
+use App\Models\RecallLetter;
 use App\Models\SdmSerialSequence;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
@@ -876,6 +879,27 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         $sequence->increment('last_number');
 
         return $sequence->last_number;
+    }
+
+    public function goLiveCleanupCounts(): array
+    {
+        return [
+            'sdms' => ServiceDeficiencyMemo::withTrashed()->count(),
+            'soft_deleted_sdms' => ServiceDeficiencyMemo::onlyTrashed()->count(),
+            'recall_letters' => RecallLetter::query()->count(),
+            'serial_sequences' => SdmSerialSequence::query()->count(),
+        ];
+    }
+
+    public function purgeForGoLive(): void
+    {
+        // Remove restricted references before the remaining memo relations cascade.
+        RecallLetter::query()->delete();
+        MemoObjection::query()->delete();
+        MemoPenaltyLetter::query()->delete();
+        ServiceDeficiencyMemo::withTrashed()->whereNotNull('current_workflow_step_id')->update(['current_workflow_step_id' => null]);
+        ServiceDeficiencyMemo::withTrashed()->forceDelete();
+        SdmSerialSequence::query()->delete();
     }
 
     public function pendingByWorkflowStep(int $limit = 5, ?string $serialNumber = null): array

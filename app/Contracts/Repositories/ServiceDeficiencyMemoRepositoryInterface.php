@@ -99,6 +99,11 @@ interface ServiceDeficiencyMemoRepositoryInterface
 
     public function nextSerialSequence(string $period): int;
 
+    /** @return array<string, int> */
+    public function goLiveCleanupCounts(): array;
+
+    public function purgeForGoLive(): void;
+
     public function create(array $attributes): ServiceDeficiencyMemo;
 
     public function update(ServiceDeficiencyMemo $memo, array $attributes): ServiceDeficiencyMemo;
