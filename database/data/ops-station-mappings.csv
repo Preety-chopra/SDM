@@ -1,265 +1,265 @@
 ops_id,ops_name,ops_line,status,station_code,station_line,reason,candidates
-247,DHANSA BUS STAND,L-9,mapped,NFGH,9,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NFGH | id=185 | line=9 | DHANSA BUS STAND
-248,SHAHEED STHAL (NEW BUS ADDA),L-1,mapped,NBAA,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NBAA | id=2 | line=1 | SHAHEED STHAL NEW BUS ADDA
-249,HINDON RIVER,L-1,mapped,HDNR,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,HDNR | id=83 | line=1 | HINDON RIVER
-250,ARTHALA,L-1,mapped,ATHA,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,ATHA | id=19 | line=1 | ARTHALA
-251,MOHAN NAGAR,L-1,mapped,MNGM,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MNGM | id=167 | line=1 | MOHAN NAGAR
-252,SHYAM PARK,L-1,mapped,SMPK,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SMPK | id=256 | line=1 | SHYAM PARK
-253,MAJOR MOHIT SHARMA RAJENDRA NAGAR,L-1,mapped,RJNM,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,RJNM | id=235 | line=1 | MAJOR MOHIT SHARMA RAJENDRA NAGAR
-254,RAJ BAGH,L-1,mapped,RJBH,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,RJBH | id=234 | line=1 | RAJ BAGH
-255,SHAHID NAGAR,L-1,mapped,SHDN,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SHDN | id=247 | line=1 | SHAHID NAGAR
-256,DILSHAD GARDEN,L-1,mapped,DSG,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DSG | id=59 | line=1 | DILSHAD GARDEN
-257,JHILMIL,L-1,mapped,JLML,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JLML | id=108 | line=1 | JHILMIL
-258,SHAHDARA,L-1,mapped,SHD,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SHD | id=246 | line=1 | SHAHDARA
-259,WELCOME-1,L-1,mapped,WC,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,WC | id=291 | line=1 | WELCOME
-260,SEELAMPUR,L-1,mapped,SLAP,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SLAP | id=253 | line=1 | SEELAMPUR
-261,SHASTRI PARK,L-1,mapped,SHPK,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SHPK | id=248 | line=1 | SHASTRI PARK
-262,KASHMERE GATE,L-1/2,choose_line,,1/2,Choose Line 1 or Line 2 for each new SDM.,KGR | id=118 | line=1 | KASHMERE GATE; KGM | id=120 | line=2 | KASHMERE GATE
-263,TIS HAZARI,L-1,mapped,TZI,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,TZI | id=279 | line=1 | TIS HAZARI
-264,PULBANGASH,L-1,mapped,PBGH,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,PBGH | id=210 | line=1 | PUL BANGASH
-265,PRATAP NAGAR,L-1,mapped,PRA,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,PRA | id=215 | line=1 | PRATAP NAGAR
-266,SHASTRI NAGAR,L-1,mapped,SHT,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SHT | id=249 | line=1 | SHASTRI NAGAR
-267,INDERLOK,L-1/5,review,,,OPS combines multiple lines; choose the intended local station explicitly.,ILOK | id=91 | line=1 | INDERLOK; ILOK-5 | id=92 | line=5 | Inderlok
-268,KANHAIYA NAGAR,L-1,mapped,KN,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KN | id=131 | line=1 | KANHAIYA NAGAR
-269,KESHAV PURAM,L-1,mapped,KP,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KP | id=134 | line=1 | KESHAVPURAM
-270,NETAJI SUBHASH PLACE-1,L-1,mapped,NSHP,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NSHP | id=196 | line=1 | NETAJI SUBHASH PLACE
-271,KOHAT ENCLAVE,L-1,mapped,KE,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KE | id=117 | line=1 | KOHAT ENCLAVE
-272,PITAMPURA,L-1,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",PTP | id=219 | line=1 | PITAMPURA (MADHUBAN CHOWK)
-273,ROHINI EAST,L-1,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",RHE | id=231 | line=1 | ROHINI; RHW | id=232 | line=1 | ROHINI /DR. B.R AMBEDKAR HOSPITAL
-274,ROHINI WEST,L-1,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",RHW | id=232 | line=1 | ROHINI /DR. B.R AMBEDKAR HOSPITAL; RHE | id=231 | line=1 | ROHINI
-275,RITHALA,L-1,mapped,RI,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,RI | id=1 | line=1 | RITHALA
-276,SAMAYPUR BADLI,L-2,mapped,SPBI,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SPBI | id=264 | line=2 | SAMAYPUR BADLI
-277,"ROHINI SECTOR 18, 19",L-2,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.","RISE | id=233 | line=2 | ROHINI SECT. 18,19"
-278,HAIDERPUR BADLI MOR,L-2,mapped,BIMR,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BIMR | id=29 | line=2 | HAIDERPUR BADLI MOR
-279,JAHANGIRPURI,L-2,mapped,JGPI,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JGPI | id=104 | line=2 | JAHANGIRPURI
-280,ADARSH NAGAR,L-2,mapped,AHNR,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,AHNR | id=13 | line=2 | ADARSH NAGAR
-281,AZADPUR-2,L-2,mapped,AZU,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,AZU | id=22 | line=2 | AZADPUR
-282,MODEL TOWN,L-2,mapped,MDTW,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MDTW | id=157 | line=2 | MODEL TOWN
-283,G.T.B. NAGAR,L-2,mapped,GTBR,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,GTBR | id=81 | line=2 | GTB NAGAR
-284,VISHWAVIDYALAYA,L-2,mapped,VV,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,VV | id=290 | line=2 | VISHWA VIDYALAYA
-285,VIDHAN SABHA,L-2,mapped,VS,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,VS | id=288 | line=2 | VIDHAN SABHA
-286,CIVIL LINES,L-2,mapped,CL,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,CL | id=43 | line=2 | CIVIL LINES
-287,CHANDNI CHOWK,L-2,mapped,CHK,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,CHK | id=40 | line=2 | CHANDNI CHOWK
-288,CHAWRI BAZAR,L-2,mapped,CWBR,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,CWBR | id=46 | line=2 | CHAWRI BAZAR
-289,NEW DELHI-2,L-2,mapped,NDI,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NDI | id=182 | line=2 | NEW DELHI
-290,RAJIV CHOWK,L-2/3,review,,,OPS combines multiple lines; choose the intended local station explicitly.,RCK | id=226 | line=2 | RAJIV CHOWK; RCK-3 | id=227 | line=3 | RAJIV CHOWK
-291,PATEL CHOWK,L-2,mapped,PTCK,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,PTCK | id=217 | line=2 | PATEL CHOWK
-292,CENTRAL SECRETARIAT-2,L-2,mapped,CTST,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,CTST | id=44 | line=2 | CENTRAL SECRETARIAT
-293,UDYOG BHAWAN,L-2,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",UDB | id=280 | line=2 | SEVA TEERTH (FORMERLY UDYOG BHAWAN)
-294,LOK KALYAN MARG,L-2,mapped,RCC,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,RCC | id=225 | line=2 | LOK KALYAN MARG
-295,JOR BAGH,L-2,mapped,JB,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JB | id=101 | line=2 | JOR BAGH
-296,DILLI HAAT - INA-2,L-2,mapped,INA,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,INA | id=93 | line=2 | DILLI HAAT INA
-297,AIIMS,L-2,mapped,AIIM,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,AIIM | id=15 | line=2 | AIIMS
-298,GREEN PARK,L-2,mapped,GNPK,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,GNPK | id=80 | line=2 | GREEN PARK
-299,HAUZ KHAS-2,L-2,mapped,HKS,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,HKS | id=84 | line=2 | HAUZ KHAS
-300,MALVIYA NAGAR,L-2,mapped,MVNR,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MVNR | id=171 | line=2 | MALVIYA NAGAR
-301,SAKET,L-2,mapped,SAKT,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SAKT | id=243 | line=2 | SAKET
-302,QUTUB MINAR,L-2,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",QM | id=224 | line=2 | QUTAB MINAR
-303,CHHATTARPUR,L-2,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",CHTP | id=41 | line=2 | CHHATARPUR
-304,SULTANPUR,L-2,mapped,SLTP,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SLTP | id=254 | line=2 | SULTANPUR
-305,GHITORNI,L-2,mapped,GTNI,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,GTNI | id=82 | line=2 | GHITORNI
-306,ARJANGARH,L-2,mapped,AJG,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,AJG | id=16 | line=2 | ARJANGARH
-307,GURU DRONACHARYA,L-2,mapped,GE,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,GE | id=75 | line=2 | GURU DRONACHARYA
-308,SIKANDERPUR,L-2,mapped,SKRP,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SKRP | id=252 | line=2 | SIKANDERPUR
-309,M G ROAD,L-2,mapped,MGRO,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MGRO | id=159 | line=2 | MG ROAD
-310,IFFCO CHOWK,L-2,mapped,IFOC,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,IFOC | id=87 | line=2 | IFFCO CHOWK
-311,HUDA CITY CENTRE,L-2,mapped,HCC,2,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,HCC | id=4 | line=2 | Huda City Centre
-312,DWARKA SECTOR 08,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",DWET | id=69 | line=3 | Dwarka Sector 8
-313,DWARKA SECTOR 09,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",DSN | id=61 | line=3 | Dwarka Sector 9
-314,DWARKA SECTOR 10,L-3,mapped,DST,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DST | id=62 | line=3 | Dwarka Sector 10
-315,DWARKA SECTOR 11,L-3,mapped,DSE,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DSE | id=57 | line=3 | Dwarka Sector 11
-316,DWARKA SECTOR 12,L-3,mapped,DSW,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DSW | id=66 | line=3 | Dwarka Sector 12
-317,DWARKA SECTOR 13,L-3,mapped,DSTN,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DSTN | id=63 | line=3 | Dwarka Sector 13
-318,DWARKA SECTOR 14,L-3,mapped,DSFN,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DSFN | id=58 | line=3 | Dwarka Sector 14
-319,DWARKA-3,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",DW | id=67 | line=3 | DWARKA-KAKROLA
-320,DWARKA MOR,L-3,mapped,DM,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DM | id=54 | line=3 | Dwarka Mor
-321,NAWADA,L-3,mapped,NWD,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NWD | id=201 | line=3 | Nawada
-322,UTTAM NAGAR WEST,L-3,mapped,UNW,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,UNW | id=283 | line=3 | Uttam Nagar West
-323,UTTAM NAGAR EAST,L-3,mapped,UNE,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,UNE | id=281 | line=3 | Uttam Nagar East
-324,JANAKPURI WEST-3,L-3,mapped,JPW-3,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JPW-3 | id=112 | line=3 | Janakpuri West
-325,JANAKPURI EAST,L-3,mapped,JPE,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JPE | id=110 | line=3 | Janakpuri East
-326,TILAK NAGAR,L-3,mapped,TN,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,TN | id=278 | line=3 | Tilak Nagar
-327,SUBHASH NAGAR,L-3,mapped,SN,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SN | id=258 | line=3 | Subhash Nagar
-328,TAGORE GARDEN,L-3,mapped,TG,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,TG | id=273 | line=3 | Tagore Garden
-329,RAJOURI GARDEN-3,L-3,mapped,RG-3,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,RG-3 | id=229 | line=3 | Rajouri Garden
-330,RAMESH NAGAR,L-3,mapped,RN,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,RN | id=239 | line=3 | Ramesh Nagar
-331,MOTI NAGAR,L-3,mapped,MN,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MN | id=166 | line=3 | Moti Nagar
-332,KIRTI NAGAR,L-3/5,review,,,OPS combines multiple lines; choose the intended local station explicitly.,KNR-5 | id=132 | line=5 | Kirti Nagar; KNR-3 | id=133 | line=3 | Kirtinagar
-333,SHADIPUR,L-3,mapped,SP,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SP | id=263 | line=3 | Shadipur
-334,PATEL NAGAR,L-3,mapped,PN,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,PN | id=214 | line=3 | Patel Nagar
-335,RAJENDRA PLACE,L-3,mapped,RP,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,RP | id=240 | line=3 | Rajendra Place
-336,KAROL BAGH,L-3,mapped,KB,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KB | id=116 | line=3 | Karol Bagh
-337,JHANDEWALAN,L-3,mapped,JW,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JW | id=115 | line=3 | Jhandewalan
-338,RAMAKRISHNA ASHRAM MARG,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",RKAM | id=236 | line=3 | RK Ashram Marg
-339,BARAKHAMBA ROAD,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",BRKR | id=35 | line=3 | Barakhamba
-340,MANDI HOUSE,L-3/6,review,,,OPS combines multiple lines; choose the intended local station explicitly.,MDHS-3 | id=155 | line=3 | Mandi House; MDHS-6 | id=156 | line=6 | Mandi House
-341,PRAGATI MAIDAN,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",PTMD | id=218 | line=3 | Supreme Court
-342,INDRAPRASTHA,L-3,mapped,IDPT,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,IDPT | id=86 | line=3 | Indraprastha
-343,YAMUNA BANK,L-3,mapped,YB,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,YB | id=293 | line=3 | Yamuna Bank
-344,AKSHARDHAM,L-3,mapped,ASDM,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,ASDM | id=18 | line=3 | Akshardham
-345,MAYUR VIHAR I-3,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",MVPI-3 | id=173 | line=3 | MAYUR VIHAR -1
-346,MAYUR VIHAR EXT.,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",MVPE | id=172 | line=3 | Mayur Vihar Phase Ext.
-347,NEW ASHOK NAGAR,L-3,mapped,NAKR,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NAKR | id=177 | line=3 | New Ashok Nagar
-348,NOIDA SECTOR 15,L-3,mapped,NSFT,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NSFT | id=195 | line=3 | Noida Sector 15
-349,NOIDA SECTOR 16,L-3,mapped,NSST,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NSST | id=198 | line=3 | Noida Sector 16
-350,NOIDA SECTOR 18,L-3,mapped,NSET,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NSET | id=194 | line=3 | Noida Sector 18
-351,BOTANICAL GARDEN-3,L-3,mapped,BCGN,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BCGN | id=27 | line=3 | Botanical Garden
-352,GOLF COURSE,L-3,mapped,GEC,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,GEC | id=76 | line=3 | Golf Course
-353,NOIDA CITY CENTRE,L-3,mapped,NCC,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NCC | id=181 | line=3 | Noida City Centre
-354,SECTOR 34 NOIDA,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",STFN | id=269 | line=3 | Noida Sector 34
-355,SECTOR 52 NOIDA,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",SFTN | id=245 | line=3 | Noida Sector 52
-356,SECTOR 61 NOIDA,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",SSON | id=267 | line=3 | Noida Sector 61
-357,SECTOR 59 NOIDA,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",SFNN | id=244 | line=3 | Noida Sector 59
-358,SECTOR 62 NOIDA,L-3,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",SSTN | id=268 | line=3 | Noida Sector 62
-359,NOIDA ELECTRONIC CITY,L-3,mapped,NECC,3,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NECC | id=184 | line=3 | Noida Electronic City
-360,LAXMI NAGAR,L-4,mapped,LN,4,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,LN | id=140 | line=4 | Laxmi Nagar
-361,NIRMAN VIHAR,L-4,mapped,NV,4,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NV | id=200 | line=4 | Nirman Vihar
-362,PREET VIHAR,L-4,mapped,PTVR,4,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,PTVR | id=221 | line=4 | Preet Vihar
-363,KARKARDUMA-4,L-4,mapped,KKDA-4,4,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KKDA-4 | id=127 | line=4 | Karkarduma
-364,ANAND VIHAR ISBT,L-4,mapped,AVIT-3,4,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,AVIT-3 | id=20 | line=4 | Anand Vihar ISBT
-365,KAUSHAMBI,L-4,mapped,KSHI,4,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KSHI | id=136 | line=4 | Kaushambi
-366,VAISHALI,L-4,mapped,VASI,4,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,VASI | id=284 | line=4 | Vaishali
-367,SATGURU RAM SINGH MARG,L-5,mapped,SRSM,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SRSM | id=266 | line=5 | Satguru Ramsingh Marg
-368,ASHOK PARK MAIN,L-5,mapped,APMN,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,APMN | id=3 | line=5 | Ashok Park Main
-369,PUNJABI BAGH,L-5,mapped,PBGA,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,PBGA | id=209 | line=5 | Punjabi Bagh
-370,SHIVAJI PARK,L-5,mapped,SHVP,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SHVP | id=250 | line=5 | Shivaji Park
-371,MADIPUR,L-5,mapped,MAPR,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MAPR | id=141 | line=5 | Madipur
-372,PASCHIM VIHAR (EAST),L-5,mapped,PVE,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,PVE | id=222 | line=5 | Paschim Vihar East
-373,PASCHIM VIHAR (WEST),L-5,mapped,PVW,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,PVW | id=223 | line=5 | Paschim Vihar West
-374,PEERAGARHI,L-5,mapped,PAGI,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,PAGI | id=207 | line=5 | Peeragarhi
-375,UDYOG NAGAR,L-5,mapped,UNRG,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,UNRG | id=282 | line=5 | Udyog Nagar
-376,MAHARAJA SURAJMAL STADIUM,L-5,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",SMSM | id=257 | line=5 | Surajmal Stadium (Maharaja Surajmal Stadum)
-377,NANGLOI,L-5,mapped,NNOI,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NNOI | id=190 | line=5 | Nangloi
-378,NANGLOI RAILWAY STATION,L-5,mapped,NRSN,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NRSN | id=193 | line=5 | Nangloi Railway Station
-379,RAJDHANI PARK,L-5,mapped,RDPK,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,RDPK | id=228 | line=5 | Rajdhani Park
-380,MUNDKA,L-5,mapped,MUDK,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MUDK | id=169 | line=5 | Mundka
-381,MUNDKA INDUSTRIAL AREA (MIA),L-5,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",MIAA | id=160 | line=5 | Mundka Industrial Area
-382,GHEVRA METRO STATION,L-5,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",GHEM | id=77 | line=5 | Ghewra Metro Station
-383,TIKRI KALAN,L-5,mapped,TKLM,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,TKLM | id=276 | line=5 | Tikri Kalan
-384,TIKRI BORDER,L-5,mapped,TKBR,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,TKBR | id=275 | line=5 | Tikri Border
-385,PANDIT SHREE RAM SHARMA,L-5,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",MIEE | id=161 | line=5 | Pandit Shri Ram Sharma
-386,BAHADURGARH CITY,L-5,mapped,BUSS,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BUSS | id=37 | line=5 | Bahadurgarh City
-387,BRIG. HOSHIAR SINGH,L-5,mapped,CIPK,5,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,CIPK | id=42 | line=5 | Brig Hoshiar Singh
-388,KASHMERE GATE-6,L-6,mapped,KG-6,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KG-6 | id=119 | line=6 | KASHMERE GATE
-389,LAL QUILA,L-6,mapped,LLQA,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,LLQA | id=139 | line=6 | Lal Quila
-390,JAMA MASJID,L-6,mapped,JAMD,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JAMD | id=98 | line=6 | Jama Masjid
-391,DELHI GATE,L-6,mapped,DLIG,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DLIG | id=53 | line=6 | Delhi Gate
-392,ITO,L-6,mapped,ITO,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,ITO | id=96 | line=6 | ITO
-393,JANPATH,L-6,mapped,JANP,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JANP | id=99 | line=6 | Janpath
-394,CENTRAL SECRETARIAT-6,L-6,mapped,CTST-N,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,CTST-N | id=45 | line=6 | CENTRAL SECRETARIAT
-395,KHAN MARKET,L-6,mapped,KM,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KM | id=130 | line=6 | Khan Market
-396,JLN STADIUM,L-6,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",JLNS | id=109 | line=6 | Jawahar Lal Nehru Stadium
-397,JANGPURA,L-6,mapped,JGPA,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JGPA | id=103 | line=6 | Jangpura
-398,LAJPAT NAGAR-6,L-6,mapped,LJPN-6,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,LJPN-6 | id=137 | line=6 | Lajpat Nagar
-399,MOOLCHAND,L-6,mapped,MLCD,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MLCD | id=165 | line=6 | Moolchand
-400,KAILASH COLONY,L-6,mapped,KHCY,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KHCY | id=121 | line=6 | Kailash Colony
-401,NEHRU PLACE,L-6,mapped,NP,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NP | id=191 | line=6 | Nehru Place
-402,KALKAJI MANDIR-6,L-6,mapped,KJMD-6,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KJMD-6 | id=125 | line=6 | Kalkaji Mandir
-403,GOVINDPURI,L-6,mapped,GDPI,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,GDPI | id=74 | line=6 | Govindpuri
-404,HARKESH NAGAR OKHLA,L-6,mapped,OK,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,OK | id=204 | line=6 | Harkesh Nagar Okhla
-405,JASOLA APOLLO,L-6,mapped,JLA,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JLA | id=106 | line=6 | Jasola Apollo
-406,SARITA VIHAR,L-6,mapped,STVR,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,STVR | id=270 | line=6 | Sarita Vihar
-407,MOHAN ESTATE,L-6,mapped,METE,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,METE | id=158 | line=6 | Mohan Estate
-408,TUGHLAKABAD STATION,L-6,mapped,TKBD,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,TKBD | id=274 | line=6 | TUGHLAKABAD STATION
-409,BADARPUR BORDER,L-6,mapped,BAPU,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BAPU | id=26 | line=6 | Badarpur Border
-410,SARAI,L-6,mapped,SRAI,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SRAI | id=265 | line=6 | Sarai
-411,N.H.P.C CHOWK,L-6,mapped,NHPC,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NHPC | id=186 | line=6 | NHPC Chowk
-412,MEWALA MAHARAJPUR,L-6,mapped,NMJR,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NMJR | id=188 | line=6 | MEWALA MAHARAJPUR
-413,SECTOR 28,L-6,mapped,FTTA,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,FTTA | id=73 | line=6 | Sector 28
-414,BADKAL MOR,L-6,mapped,BKMR,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BKMR | id=33 | line=6 | Badkal Mor
-415,OLD FARIDABAD,L-6,mapped,OFDB,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,OFDB | id=203 | line=6 | Old Faridabad
-416,NEELAM CHOWK AJRONDA,L-6,mapped,NCAJ,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NCAJ | id=179 | line=6 | Neelam Chowk Ajronda
-417,BATA CHOWK,L-6,mapped,BACH,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BACH | id=25 | line=6 | Bata Chowk
-418,ESCORTS MUJESAR,L-6,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",ECMJ | id=71 | line=6 | Escort Mujesar
-419,SANT SURDAS (SIHI),L-6,mapped,NCBC,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NCBC | id=180 | line=6 | Sant Surdas (Sihi)
-420,RAJA NAHAR SINGH (BALLABHGARH),L-6,mapped,BVHM,6,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BVHM | id=38 | line=6 | Raja Nahar Singh (Ballabhgarh)
-421,MAJLIS PARK,L-7,mapped,MKPR,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MKPR | id=163 | line=7 | Majlis Park
-422,AZADPUR-7,L-7,mapped,AZU-7,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,AZU-7 | id=23 | line=7 | AZADPUR
-423,SHALIMAR BAGH,L-7,mapped,SMBG,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SMBG | id=255 | line=7 | Shalimar Bagh
-424,NETAJI SUBHASH PLACE-7,L-7,mapped,NSHP-7,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NSHP-7 | id=197 | line=7 | NETAJI SUBHASH PLACE
-425,SHAKURPUR,L-7,mapped,SAKP,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SAKP | id=242 | line=7 | Shakurpur
-426,PUNJABI BAGH WEST,L-7,mapped,PBGW-7,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,PBGW-7 | id=212 | line=7 | Punjabi Bagh West
-427,ESI - BASAIDARAPUR,L-7,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",ESIH | id=72 | line=7 | ESI Hospital (ESI- Basaidarapur)
-428,RAJOURI GARDEN-7,L-7,mapped,RG-7,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,RG-7 | id=230 | line=7 | Rajouri Garden
-429,MAYAPURI,L-7,mapped,MYPI,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MYPI | id=176 | line=7 | Mayapuri
-430,NARAINA VIHAR,L-7,mapped,NAVR,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NAVR | id=178 | line=7 | Naraina Vihar
-431,DELHI CANTT.,L-7,mapped,DLIC,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DLIC | id=52 | line=7 | Delhi Cantt
-432,DURGABAI DESHMUKH SOUTH CAMPUS,L-7,mapped,DDSC,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DDSC | id=49 | line=7 | Durgabai Deshmukh South Campus
-433,SIR M. VISHWESHWARAIAH MOTI BAGH,L-7,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",SVMB | id=271 | line=7 | Sir Vishwesharaiah Moti Bagh
-434,BHIKAJI CAMA PLACE,L-7,mapped,BKCP,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BKCP | id=32 | line=7 | Bhikaji Cama Place
-435,SAROJINI NAGAR,L-7,mapped,SOJI,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SOJI | id=261 | line=7 | Sarojini Nagar
-436,DILLI HAAT - INA-7,L-7,mapped,INA-7,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,INA-7 | id=94 | line=7 | Dilli Haat INA
-437,SOUTH EXTENSION,L-7,mapped,SOEN,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SOEN | id=260 | line=7 | South Extension
-438,LAJPAT NAGAR-7,L-7,mapped,LJPN-7,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,LJPN-7 | id=138 | line=7 | Lajpat Nagar
-439,VINOBA PURI,L-7,mapped,VNPR,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,VNPR | id=287 | line=7 | Vinoba Puri
-440,ASHRAM,L-7,mapped,AHRM,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,AHRM | id=14 | line=7 | Ashram
-441,SARAI KALE KHAN - NIZAMUDDIN,L-7,mapped,NIZM,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NIZM | id=187 | line=7 | SARAI KALE KHAN-Nizamuddin
-442,MAYUR VIHAR I-7,L-7,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",MVPI-7 | id=174 | line=7 | Sri Ram Mandir/Mayur Vihar Phase I; MVPO | id=175 | line=7 | Mayur Vihar Pocket-I (Shree Ram Mandir Mayur Vihar)
-443,MAYUR VIHAR POCKET I,L-7,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",MVPO | id=175 | line=7 | Mayur Vihar Pocket-I (Shree Ram Mandir Mayur Vihar); MVPI-7 | id=174 | line=7 | Sri Ram Mandir/Mayur Vihar Phase I
-444,TRILOKPURI - SANJAY LAKE,L-7,mapped,TKPR,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,TKPR | id=277 | line=7 | Trilokpuri- Sanjay Lake
-445,EAST VINOD NAGAR - MAYUR VIHAR-II,L-7,mapped,VENT,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,VENT | id=285 | line=7 | East Vinod Nagar- Mayur Vihar II
-446,MANDAWALI - WEST VINOD NAGAR,L-7,mapped,VNNR,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,VNNR | id=286 | line=7 | Mandawali - West Vinod Nagar
-447,I. P. EXTENSION,L-7,mapped,IPE,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,IPE | id=95 | line=7 | IP Extension
-448,KARKARDUMA-7,L-7,mapped,KKDA-7,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KKDA-7 | id=128 | line=7 | Karkarduma
-449,KARKARDUMA COURT,L-7,mapped,KKDC,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KKDC | id=129 | line=7 | Karkarduma Court
-450,ANAND VIHAR ISBT-7,L-7,mapped,AVIT-7,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,AVIT-7 | id=21 | line=7 | Anand Vihar ISBT
-451,KRISHNA NAGAR,L-7,mapped,KHNA,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KHNA | id=122 | line=7 | Krishna Nagar
-452,EAST AZAD NAGAR,L-7,mapped,EANR,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,EANR | id=70 | line=7 | East Azad Nagar
-453,WELCOME-7,L-7,mapped,WC-7,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,WC-7 | id=292 | line=7 | WELCOME
-454,JAFRABAD,L-7,mapped,JFRB,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JFRB | id=102 | line=7 | JAFRABAD
-455,MAUJPUR - BABARPUR,L-7,mapped,MUPR-7,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MUPR-7 | id=170 | line=7 | Maujpur-Babarpur
-456,GOKULPURI,L-7,mapped,GKPR,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,GKPR | id=79 | line=7 | Gokulpuri
-457,JOHRI ENCLAVE,L-7,mapped,JIEE,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JIEE | id=105 | line=7 | Johri Enclave
-458,SHIV VIHAR,L-7,mapped,SVVR,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SVVR | id=272 | line=7 | Shiv Vihar
-459,JANAKPURI WEST-8,L-8,mapped,JPW-8,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JPW-8 | id=113 | line=8 | Janakpuri West
-460,DABRI MOR - JANAKPURI SOUTH,L-8,mapped,DBMR,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DBMR | id=48 | line=8 | Dabri Mor- Janakpuri South
-461,DHASRATH PURI,L-8,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",DSHP | id=60 | line=8 | Dashrathpuri
-462,PALAM,L-8,mapped,PALM,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,PALM | id=208 | line=8 | Palam
-463,SADAR BAZAR CANTONMENT,L-8,mapped,SABR,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SABR | id=241 | line=8 | Sadar Bazar Cantonment
-464,TERMINAL 1-IGI AIRPORT,L-8,mapped,IGDA,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,IGDA | id=88 | line=8 | Terminal 1 IGI Airport
-465,SHANKAR VIHAR,L-8,mapped,SKVR,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SKVR | id=12 | line=8 | Shankar Vihar
-466,VASANT VIHAR,L-8,mapped,VTVR,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,VTVR | id=289 | line=8 | Vasant Vihar
-467,MUNIRKA,L-8,mapped,MIRK,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MIRK | id=162 | line=8 | Munirka
-468,R. K. PURAM,L-8,mapped,RKPM,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,RKPM | id=238 | line=8 | R K Puram
-469,I.I.T,L-8,mapped,IIT,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,IIT | id=90 | line=8 | IIT
-470,HAUZ KHAS-8,L-8,mapped,HKS-8,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,HKS-8 | id=85 | line=8 | HAUZ KHAS
-471,PANCHSEEL PARK,L-8,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",PSPK | id=216 | line=8 | Panchsheel Park
-472,CHIRAG DELHI,L-8,mapped,CDLI,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,CDLI | id=39 | line=8 | Chirag Delhi
-473,GREATER KAILASH,L-8,mapped,GKEI,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,GKEI | id=78 | line=8 | Greater Kailash
-474,NEHRU ENCLAVE,L-8,mapped,NUEE,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NUEE | id=199 | line=8 | Nehru Enclave
-475,KALKAJI MANDIR-8,L-8,mapped,KJMD-8,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KJMD-8 | id=126 | line=8 | Kalkaji Mandir
-476,OKHLA NSIC,L-8,mapped,OKNS,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,OKNS | id=205 | line=8 | Okhla NSIC
-477,SUKHDEV VIHAR,L-8,mapped,IWNR,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,IWNR | id=97 | line=8 | Sukhdev Vihar
-478,JAMIA MILLIA ISLAMIA,L-8,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",JANR | id=100 | line=8 | Jamia Milia Islamia
-479,OKHLA VIHAR,L-8,mapped,OVA,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,OVA | id=206 | line=8 | Okhla Vihar
-480,JASOLA VIHAR SHAHEEN BAGH,L-8,mapped,JLA-8,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JLA-8 | id=107 | line=8 | Jasola Vihar-Shaheen Bagh
-481,KALINDI KUNJ,L-8,mapped,KIKJ,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KIKJ | id=123 | line=8 | Kalindi Kunj
-482,OKHLA BIRD SANCTUARY,L-8,mapped,OBC,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,OBC | id=202 | line=8 | Okhla Bird Sanctuary
-483,BOTANICAL GARDEN-8,L-8,mapped,BCGN-8,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BCGN-8 | id=28 | line=8 | Botanical Garden
-484,DWARKA-9,L-9,mapped,DW-9,9,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DW-9 | id=68 | line=9 | Dwarka
-485,NANGLI,L-9,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",NNGI | id=189 | line=9 | NANGLI SAKRAWATI
-486,NAJAFGARH,L-9,mapped,DNBT,9,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DNBT | id=55 | line=9 | NAJAFGARH
-487,NEW DELHI-AEL,AEL,mapped,NDRU,AEL,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,NDRU | id=183 | line=AEL | NEW DELHI
-488,SHIVAJI STADIUM,AEL,mapped,SJSU,AEL,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,SJSU | id=251 | line=AEL | SHIVAJI STADIUM
-489,DHAULA KUAN,AEL,mapped,DKV-AEL,AEL,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DKV-AEL | id=51 | line=AEL | DHAULA KUAN
-490,DELHI AEROCITY,AEL,mapped,DACY,AEL,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DACY | id=47 | line=AEL | DELHI AEROCITY
-491,AIRPORT,AEL,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",APOT | id=17 | line=AEL | IGI AIRPORT
-492,DWARKA SECTOR 21,L-3/AEL,review,,,OPS combines multiple lines; choose the intended local station explicitly.,DSTO | id=64 | line=3 | DWARKA 21; DSTO-AEL | id=65 | line=AEL | DWARKA 21
-493,Mansarovar Park,L-1,mapped,MPK,1,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MPK | id=168 | line=1 | MANSAROVAR PARK
-494,I.I.C.C. - Dwarka Sector 25,AEL,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",IICC | id=89 | line=AEL | IICC YASHOBHOOMI (Yashobhoomi Dwarka sector -25)
-495,KRISHNA PARK EXTN.,L-8,mapped,KPEN,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KPEN | id=135 | line=8 | Krishna Park Extn.
-496,BURARI,L-7,mapped,BURI,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BURI | id=36 | line=7 | Burari
-497,JHARODA MAJRA,L-7,mapped,JRMJ,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,JRMJ | id=114 | line=7 | Jharoda Majra
-498,JAGATPUR VILLAGE,L-7,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",JPVE | id=111 | line=7 | Jagatput Village (Jagatpur-Wazirabad)
-499,Punjabi Bagh Halt Station Line-5,L-5,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",PBGW | id=211 | line=5 | Punjabi Bagh West; PBGA | id=209 | line=5 | Punjabi Bagh
-500,Sonia Vihar,L-7,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",SNVH | id=259 | line=7 | Sonia Vihar (Nanksar- Sonia Vihar)
-501,Khajuri Khas,L-7,mapped,KJKS,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,KJKS | id=124 | line=7 | Khajuri Khas
-502,Bhajan Pura,L-7,mapped,BJPU,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BJPU | id=31 | line=7 | Bhajanpura
-503,Yamuna Vihar,L-7,mapped,YMVR,7,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,YMVR | id=295 | line=7 | Yamuna Vihar
-504,Majlis Park (Line-8),L-8,mapped,MKPR-8,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,MKPR-8 | id=164 | line=8 | Majlis Park
-505,Bhalaswa,L-8,mapped,BLSW,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BLSW | id=34 | line=8 | Bhalaswa
-506,Haiderpur Badli Mor (Line-8),L-8,mapped,BIMR-8,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,BIMR-8 | id=30 | line=8 | Haiderpur Badli Mor
-507,North Pitampura,L-8,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",NPPR | id=192 | line=8 | Haiderpur Village; PHVR | id=213 | line=8 | Uttari Pitampura-Prashant Vihar
-508,Prashant Vihar,L-8,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",PHVR | id=213 | line=8 | Uttari Pitampura-Prashant Vihar
-509,Pitampura (Line-8),L-8,review,,,"Different spelling, naming, or station identity; confirm suggested target before mapping.",PTP-8 | id=220 | line=8 | Madhuban Chowk
-510,Deepali Chowk,L-8,mapped,DPCK,8,Unique same-line name after formatting cleanup; OPS line suffix preserved by this explicit mapping.,DPCK | id=56 | line=8 | Deepali Chowk
+247,DHANSA BUS STAND,L-9,mapped,NFGH,9,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NFGH | id=185 | line=9 | DHANSA BUS STAND
+248,SHAHEED STHAL (NEW BUS ADDA),L-1,mapped,NBAA,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NBAA | id=2 | line=1 | SHAHEED STHAL NEW BUS ADDA
+249,HINDON RIVER,L-1,mapped,HDNR,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,HDNR | id=83 | line=1 | HINDON RIVER
+250,ARTHALA,L-1,mapped,ATHA,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,ATHA | id=19 | line=1 | ARTHALA
+251,MOHAN NAGAR,L-1,mapped,MNGM,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MNGM | id=167 | line=1 | MOHAN NAGAR
+252,SHYAM PARK,L-1,mapped,SMPK,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SMPK | id=256 | line=1 | SHYAM PARK
+253,MAJOR MOHIT SHARMA RAJENDRA NAGAR,L-1,mapped,RJNM,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RJNM | id=235 | line=1 | MAJOR MOHIT SHARMA RAJENDRA NAGAR
+254,RAJ BAGH,L-1,mapped,RJBH,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RJBH | id=234 | line=1 | RAJ BAGH
+255,SHAHID NAGAR,L-1,mapped,SHDN,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SHDN | id=247 | line=1 | SHAHID NAGAR
+256,DILSHAD GARDEN,L-1,mapped,DSG,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DSG | id=59 | line=1 | DILSHAD GARDEN
+257,JHILMIL,L-1,mapped,JLML,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JLML | id=108 | line=1 | JHILMIL
+258,SHAHDARA,L-1,mapped,SHD,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SHD | id=246 | line=1 | SHAHDARA
+259,WELCOME-1,L-1,mapped,WC,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,WC | id=291 | line=1 | WELCOME
+260,SEELAMPUR,L-1,mapped,SLAP,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SLAP | id=253 | line=1 | SEELAMPUR
+261,SHASTRI PARK,L-1,mapped,SHPK,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SHPK | id=248 | line=1 | SHASTRI PARK
+262,KASHMERE GATE,L-1/2,choose_line,KG;KGM,1/2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KGR | id=118 | line=1 | KASHMERE GATE; KGM | id=120 | line=2 | KASHMERE GATE
+263,TIS HAZARI,L-1,mapped,TZI,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,TZI | id=279 | line=1 | TIS HAZARI
+264,PULBANGASH,L-1,mapped,PBGH,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PBGH | id=210 | line=1 | PUL BANGASH
+265,PRATAP NAGAR,L-1,mapped,PRA,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PRA | id=215 | line=1 | PRATAP NAGAR
+266,SHASTRI NAGAR,L-1,mapped,SHT,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SHT | id=249 | line=1 | SHASTRI NAGAR
+267,INDERLOK,L-1/5,choose_line,ILOK;ILOK-5,1/5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,ILOK | id=91 | line=1 | INDERLOK; ILOK-5 | id=92 | line=5 | Inderlok
+268,KANHAIYA NAGAR,L-1,mapped,KN,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KN | id=131 | line=1 | KANHAIYA NAGAR
+269,KESHAV PURAM,L-1,mapped,KP,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KP | id=134 | line=1 | KESHAVPURAM
+270,NETAJI SUBHASH PLACE-1,L-1,mapped,NSHP,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NSHP | id=196 | line=1 | NETAJI SUBHASH PLACE
+271,KOHAT ENCLAVE,L-1,mapped,KE,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KE | id=117 | line=1 | KOHAT ENCLAVE
+272,PITAMPURA,L-1,mapped,PTP,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PTP | id=219 | line=1 | PITAMPURA (MADHUBAN CHOWK)
+273,ROHINI EAST,L-1,mapped,RHE,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RHE | id=231 | line=1 | ROHIINI
+274,ROHINI WEST,L-1,mapped,RHW,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RHW | id=232 | line=1 | ROHINI /DR. B.R AMBEDKAR HOSPITA
+275,RITHALA,L-1,mapped,RI,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RI | id=1 | line=1 | RITHALA
+276,SAMAYPUR BADLI,L-2,mapped,SPBI,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SPBI | id=264 | line=2 | SAMAYPUR BADLI
+277,"ROHINI SECTOR 18, 19",L-2,mapped,RISE,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,"RISE | id=233 | line=2 | ROHINI SECT. 18,19"
+278,HAIDERPUR BADLI MOR,L-2,mapped,BIMR,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BIMR | id=29 | line=2 | HAIDERPUR BADLI MOR
+279,JAHANGIRPURI,L-2,mapped,JGPI,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JGPI | id=104 | line=2 | JAHANGIRPURI
+280,ADARSH NAGAR,L-2,mapped,AHNR,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,AHNR | id=13 | line=2 | ADARSH NAGAR
+281,AZADPUR-2,L-2,mapped,AZU,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,AZU | id=22 | line=2 | AZADPUR
+282,MODEL TOWN,L-2,mapped,MDTW,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MDTW | id=157 | line=2 | MODEL TOWN
+283,G.T.B. NAGAR,L-2,mapped,GTBR,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,GTBR | id=81 | line=2 | GTB NAGAR
+284,VISHWAVIDYALAYA,L-2,mapped,VW,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,VV | id=290 | line=2 | VISHWA VIDYALAYA
+285,VIDHAN SABHA,L-2,mapped,VS,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,VS | id=288 | line=2 | VIDHAN SABHA
+286,CIVIL LINES,L-2,mapped,CL,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,CL | id=43 | line=2 | CIVIL LINES
+287,CHANDNI CHOWK,L-2,mapped,CHK,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,CHK | id=40 | line=2 | CHANDNI CHOWK
+288,CHAWRI BAZAR,L-2,mapped,CWBR,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,CWBR | id=46 | line=2 | CHAWRI BAZAR
+289,NEW DELHI-2,L-2,mapped,NDRU,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NDI | id=182 | line=2 | NEW DELHI
+290,RAJIV CHOWK,L-2/3,choose_line,RCK;RCK-3,2/3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RCK | id=226 | line=2 | RAJIV CHOWK; RCK-3 | id=227 | line=3 | RAJIV CHOWK
+291,PATEL CHOWK,L-2,mapped,PTCK,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PTCK | id=217 | line=2 | PATEL CHOWK
+292,CENTRAL SECRETARIAT-2,L-2,mapped,CTST,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,CTST | id=44 | line=2 | CENTRAL SECRETARIAT
+293,UDYOG BHAWAN,L-2,mapped,UDB,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,UDB | id=280 | line=2 | SEVA TEERTH (FORMERLY UDYOG BHAWAN)
+294,LOK KALYAN MARG,L-2,mapped,RCC,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RCC | id=225 | line=2 | LOK KALYAN MARG
+295,JOR BAGH,L-2,mapped,JB,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JB | id=101 | line=2 | JOR BAGH
+296,DILLI HAAT - INA-2,L-2,mapped,INA,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,INA | id=93 | line=2 | DILLI HAAT INA
+297,AIIMS,L-2,mapped,AIIM,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,AIIM | id=15 | line=2 | AIIMS
+298,GREEN PARK,L-2,mapped,GNPK,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,GNPK | id=80 | line=2 | GREEN PARK
+299,HAUZ KHAS-2,L-2,mapped,HKS,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,HKS | id=84 | line=2 | HAUZ KHAS
+300,MALVIYA NAGAR,L-2,mapped,MVNR,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MVNR | id=171 | line=2 | MALVIYA NAGAR
+301,SAKET,L-2,mapped,SAKT,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SAKT | id=243 | line=2 | SAKET
+302,QUTUB MINAR,L-2,mapped,QM,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,QM | id=224 | line=2 | QUTAB MINAR
+303,CHHATTARPUR,L-2,mapped,CHTP,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,CHTP | id=41 | line=2 | CHHATARPUR
+304,SULTANPUR,L-2,mapped,SLTP,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SLTP | id=254 | line=2 | SULTANPUR
+305,GHITORNI,L-2,mapped,GTNI,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,GTNI | id=82 | line=2 | GHITORNI
+306,ARJANGARH,L-2,mapped,AJG,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,AJG | id=16 | line=2 | ARJANGARH
+307,GURU DRONACHARYA,L-2,mapped,GE,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,GE | id=75 | line=2 | GURU DRONACHARYA
+308,SIKANDERPUR,L-2,mapped,SKRP,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SKRP | id=252 | line=2 | SIKANDERPUR
+309,M G ROAD,L-2,mapped,MGRO,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MGRO | id=159 | line=2 | MG ROAD
+310,IFFCO CHOWK,L-2,mapped,IFOC,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,IFOC | id=87 | line=2 | IFFCO CHOWK
+311,HUDA CITY CENTRE,L-2,mapped,HCC,2,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,HCC | id=4 | line=2 | Huda City Centre
+312,DWARKA SECTOR 08,L-3,mapped,DWET,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DWET | id=69 | line=3 | Dwarka Sector 8
+313,DWARKA SECTOR 09,L-3,mapped,DSN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DSN | id=61 | line=3 | Dwarka Sector 9
+314,DWARKA SECTOR 10,L-3,mapped,DST,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DST | id=62 | line=3 | Dwarka Sector 10
+315,DWARKA SECTOR 11,L-3,mapped,DSE,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DSE | id=57 | line=3 | Dwarka Sector 11
+316,DWARKA SECTOR 12,L-3,mapped,DSW,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DSW | id=66 | line=3 | Dwarka Sector 12
+317,DWARKA SECTOR 13,L-3,mapped,DSTN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DSTN | id=63 | line=3 | Dwarka Sector 13
+318,DWARKA SECTOR 14,L-3,mapped,DSFN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DSFN | id=58 | line=3 | Dwarka Sector 14
+319,DWARKA-3,L-3,mapped,DW,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DW | id=67 | line=3 | DWARKA-KAKROLA
+320,DWARKA MOR,L-3,mapped,DM,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DM | id=54 | line=3 | Dwarka Mor
+321,NAWADA,L-3,mapped,NWD,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NWD | id=201 | line=3 | Nawada
+322,UTTAM NAGAR WEST,L-3,mapped,UNW,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,UNW | id=283 | line=3 | Uttam Nagar West
+323,UTTAM NAGAR EAST,L-3,mapped,UNE,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,UNE | id=281 | line=3 | Uttam Nagar East
+324,JANAKPURI WEST-3,L-3,mapped,JPW,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JPW-3 | id=112 | line=3 | Janakpuri West
+325,JANAKPURI EAST,L-3,mapped,JPE,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JPE | id=110 | line=3 | Janakpuri East
+326,TILAK NAGAR,L-3,mapped,TN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,TN | id=278 | line=3 | Tilak Nagar
+327,SUBHASH NAGAR,L-3,mapped,SN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SN | id=258 | line=3 | Subhash Nagar
+328,TAGORE GARDEN,L-3,mapped,TG,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,TG | id=273 | line=3 | Tagore Garden
+329,RAJOURI GARDEN-3,L-3,mapped,RG,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RG-3 | id=229 | line=3 | Rajouri Garden
+330,RAMESH NAGAR,L-3,mapped,RN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RN | id=239 | line=3 | Ramesh Nagar
+331,MOTI NAGAR,L-3,mapped,MN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MN | id=166 | line=3 | Moti Nagar
+332,KIRTI NAGAR,L-3/5,choose_line,KNR-3;KNR,3/5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KNR-5 | id=132 | line=5 | Kirti Nagar; KNR-3 | id=133 | line=3 | Kirtinagar
+333,SHADIPUR,L-3,mapped,SP,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SP | id=263 | line=3 | Shadipur
+334,PATEL NAGAR,L-3,mapped,PN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PN | id=214 | line=3 | Patel Nagar
+335,RAJENDRA PLACE,L-3,mapped,RP,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RP | id=240 | line=3 | Rajendra Place
+336,KAROL BAGH,L-3,mapped,KB,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KB | id=116 | line=3 | Karol Bagh
+337,JHANDEWALAN,L-3,mapped,JW,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JW | id=115 | line=3 | Jhandewalan
+338,RAMAKRISHNA ASHRAM MARG,L-3,mapped,RKAM,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RKAM | id=236 | line=3 | RK Ashram Marg
+339,BARAKHAMBA ROAD,L-3,mapped,BRKR,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BRKR | id=35 | line=3 | Barakhamba
+340,MANDI HOUSE,L-3/6,choose_line,MDHS;MDHS-6,3/6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MDHS-3 | id=155 | line=3 | Mandi House; MDHS-6 | id=156 | line=6 | Mandi House
+341,PRAGATI MAIDAN,L-3,mapped,PTMD,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PTMD | id=218 | line=3 | Supreme Court
+342,INDRAPRASTHA,L-3,mapped,IDPT,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,IDPT | id=86 | line=3 | Indraprastha
+343,YAMUNA BANK,L-3,mapped,YB,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,YB | id=293 | line=3 | Yamuna Bank
+344,AKSHARDHAM,L-3,mapped,ASDM,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,ASDM | id=18 | line=3 | Akshardham
+345,MAYUR VIHAR I-3,L-3,mapped,MVPI,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MVPI-3 | id=173 | line=3 | MAYUR VIHAR -1
+346,MAYUR VIHAR EXT.,L-3,mapped,MVPE,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MVPE | id=172 | line=3 | Mayur Vihar Phase Ext.
+347,NEW ASHOK NAGAR,L-3,mapped,NAKR,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NAKR | id=177 | line=3 | New Ashok Nagar
+348,NOIDA SECTOR 15,L-3,mapped,NSFT,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NSFT | id=195 | line=3 | Noida Sector 15
+349,NOIDA SECTOR 16,L-3,mapped,NSST,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NSST | id=198 | line=3 | Noida Sector 16
+350,NOIDA SECTOR 18,L-3,mapped,NSET,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NSET | id=194 | line=3 | Noida Sector 18
+351,BOTANICAL GARDEN-3,L-3,mapped,BCGN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BCGN | id=27 | line=3 | Botanical Garden
+352,GOLF COURSE,L-3,mapped,GEC,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,GEC | id=76 | line=3 | Golf Course
+353,NOIDA CITY CENTRE,L-3,mapped,NCC,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NCC | id=181 | line=3 | Noida City Centre
+354,SECTOR 34 NOIDA,L-3,mapped,STFN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,STFN | id=269 | line=3 | Noida Sector 34
+355,SECTOR 52 NOIDA,L-3,mapped,SFTN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SFTN | id=245 | line=3 | Noida Sector 52
+356,SECTOR 61 NOIDA,L-3,mapped,SSON,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SSON | id=267 | line=3 | Noida Sector 61
+357,SECTOR 59 NOIDA,L-3,mapped,SFNN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SFNN | id=244 | line=3 | Noida Sector 59
+358,SECTOR 62 NOIDA,L-3,mapped,SSTN,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SSTN | id=268 | line=3 | Noida Sector 62
+359,NOIDA ELECTRONIC CITY,L-3,mapped,NECC,3,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NECC | id=184 | line=3 | Noida Electronic City
+360,LAXMI NAGAR,L-4,mapped,LN,4,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,LN | id=140 | line=4 | Laxmi Nagar
+361,NIRMAN VIHAR,L-4,mapped,NV,4,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NV | id=200 | line=4 | Nirman Vihar
+362,PREET VIHAR,L-4,mapped,PTVR,4,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PTVR | id=221 | line=4 | Preet Vihar
+363,KARKARDUMA-4,L-4,mapped,KKDA,4,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KKDA-4 | id=127 | line=4 | Karkarduma
+364,ANAND VIHAR ISBT,L-4,mapped,AVIT,4,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,AVIT-3 | id=20 | line=4 | Anand Vihar ISBT
+365,KAUSHAMBI,L-4,mapped,KSHI,4,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KSHI | id=136 | line=4 | Kaushambi
+366,VAISHALI,L-4,mapped,VASI,4,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,VASI | id=284 | line=4 | Vaishali
+367,SATGURU RAM SINGH MARG,L-5,mapped,SRSM,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SRSM | id=266 | line=5 | Satguru Ramsingh Marg
+368,ASHOK PARK MAIN,L-5,mapped,APMN,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,APMN | id=3 | line=5 | Ashok Park Main
+369,PUNJABI BAGH,L-5,mapped,PBGA,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PBGA | id=209 | line=5 | Punjabi Bagh
+370,SHIVAJI PARK,L-5,mapped,SHVP,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SHVP | id=250 | line=5 | Shivaji Park
+371,MADIPUR,L-5,mapped,MAPR,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MAPR | id=141 | line=5 | Madipur
+372,PASCHIM VIHAR (EAST),L-5,mapped,PVE,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PVE | id=222 | line=5 | Paschim Vihar East
+373,PASCHIM VIHAR (WEST),L-5,mapped,PVW,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PVW | id=223 | line=5 | Paschim Vihar West
+374,PEERAGARHI,L-5,mapped,PAGI,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PAGI | id=207 | line=5 | Peeragarhi
+375,UDYOG NAGAR,L-5,mapped,UNRG,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,UNRG | id=282 | line=5 | Udyog Nagar
+376,MAHARAJA SURAJMAL STADIUM,L-5,mapped,SMSM,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SMSM | id=257 | line=5 | Surajmal Stadium (Maharaja Surajmal Stadum)
+377,NANGLOI,L-5,mapped,NNOI,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NNOI | id=190 | line=5 | Nangloi
+378,NANGLOI RAILWAY STATION,L-5,mapped,NRSN,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NRSN | id=193 | line=5 | Nangloi Railway Station
+379,RAJDHANI PARK,L-5,mapped,RDPK,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RDPK | id=228 | line=5 | Rajdhani Park
+380,MUNDKA,L-5,mapped,MUDK,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MUDK | id=169 | line=5 | Mundka
+381,MUNDKA INDUSTRIAL AREA (MIA),L-5,mapped,MIAA,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MIAA | id=160 | line=5 | Mundka Industrial Area
+382,GHEVRA METRO STATION,L-5,mapped,GHEM,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,GHEM | id=77 | line=5 | Ghewra Metro Station
+383,TIKRI KALAN,L-5,mapped,TKLM,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,TKLM | id=276 | line=5 | Tikri Kalan
+384,TIKRI BORDER,L-5,mapped,TKBR,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,TKBR | id=275 | line=5 | Tikri Border
+385,PANDIT SHREE RAM SHARMA,L-5,mapped,MIEE,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MIEE | id=161 | line=5 | Pandit Shri Ram Sharma
+386,BAHADURGARH CITY,L-5,mapped,BUSS,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BUSS | id=37 | line=5 | Bahadurgarh City
+387,BRIG. HOSHIAR SINGH,L-5,mapped,CIPK,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,CIPK | id=42 | line=5 | Brig Hoshiar Singh
+388,KASHMERE GATE-6,L-6,mapped,KG-6,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KG-6 | id=119 | line=6 | KASHMERE GATE
+389,LAL QUILA,L-6,mapped,LLQA,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,LLQA | id=139 | line=6 | Lal Quila
+390,JAMA MASJID,L-6,mapped,JAMD,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JAMD | id=98 | line=6 | Jama Masjid
+391,DELHI GATE,L-6,mapped,DLIG,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DLIG | id=53 | line=6 | Delhi Gate
+392,ITO,L-6,mapped,ITO,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,ITO | id=96 | line=6 | ITO
+393,JANPATH,L-6,mapped,JANP,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JANP | id=99 | line=6 | Janpath
+394,CENTRAL SECRETARIAT-6,L-6,mapped,CTST-N,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,CTST-N | id=45 | line=6 | CENTRAL SECRETARIAT
+395,KHAN MARKET,L-6,mapped,KM,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KM | id=130 | line=6 | Khan Market
+396,JLN STADIUM,L-6,mapped,JLNS,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JLNS | id=109 | line=6 | Jawahar Lal Nehru Stadium
+397,JANGPURA,L-6,mapped,JGPA,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JGPA | id=103 | line=6 | Jangpura
+398,LAJPAT NAGAR-6,L-6,mapped,LJPN,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,LJPN-6 | id=137 | line=6 | Lajpat Nagar
+399,MOOLCHAND,L-6,mapped,MLCD,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MLCD | id=165 | line=6 | Moolchand
+400,KAILASH COLONY,L-6,mapped,KHCY,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KHCY | id=121 | line=6 | Kailash Colony
+401,NEHRU PLACE,L-6,mapped,NP,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NP | id=191 | line=6 | Nehru Place
+402,KALKAJI MANDIR-6,L-6,mapped,KJMD,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KJMD-6 | id=125 | line=6 | Kalkaji Mandir
+403,GOVINDPURI,L-6,mapped,GDPI,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,GDPI | id=74 | line=6 | Govindpuri
+404,HARKESH NAGAR OKHLA,L-6,mapped,OK,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,OK | id=204 | line=6 | Harkesh Nagar Okhla
+405,JASOLA APOLLO,L-6,mapped,JLA,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JLA | id=106 | line=6 | Jasola Apollo
+406,SARITA VIHAR,L-6,mapped,STVR,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,STVR | id=270 | line=6 | Sarita Vihar
+407,MOHAN ESTATE,L-6,mapped,METE,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,METE | id=158 | line=6 | Mohan Estate
+408,TUGHLAKABAD STATION,L-6,mapped,TKBD,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,TKBD | id=274 | line=6 | TUGHLAKABAD STATION
+409,BADARPUR BORDER,L-6,mapped,BAPU,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BAPU | id=26 | line=6 | Badarpur Border
+410,SARAI,L-6,mapped,SRAI,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SRAI | id=265 | line=6 | Sarai
+411,N.H.P.C CHOWK,L-6,mapped,NHPC,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NHPC | id=186 | line=6 | NHPC Chowk
+412,MEWALA MAHARAJPUR,L-6,mapped,NMJR,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NMJR | id=188 | line=6 | MEWALA MAHARAJPUR
+413,SECTOR 28,L-6,mapped,FTTA,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,FTTA | id=73 | line=6 | Sector 28
+414,BADKAL MOR,L-6,mapped,BKMR,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BKMR | id=33 | line=6 | Badkal Mor
+415,OLD FARIDABAD,L-6,mapped,OFDB,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,OFDB | id=203 | line=6 | Old Faridabad
+416,NEELAM CHOWK AJRONDA,L-6,mapped,NCAJ,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NCAJ | id=179 | line=6 | Neelam Chowk Ajronda
+417,BATA CHOWK,L-6,mapped,BACH,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BACH | id=25 | line=6 | Bata Chowk
+418,ESCORTS MUJESAR,L-6,mapped,ECMJ,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,ECMJ | id=71 | line=6 | Escort Mujesar
+419,SANT SURDAS (SIHI),L-6,mapped,NCBC,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NCBC | id=180 | line=6 | Sant Surdas (Sihi)
+420,RAJA NAHAR SINGH (BALLABHGARH),L-6,mapped,BVHM,6,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BVHM | id=38 | line=6 | Raja Nahar Singh (Ballabhgarh)
+421,MAJLIS PARK,L-7,mapped,MKPR,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MKPR | id=163 | line=7 | Majlis Park
+422,AZADPUR-7,L-7,mapped,AZU-7,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,AZU-7 | id=23 | line=7 | AZADPUR
+423,SHALIMAR BAGH,L-7,mapped,SMBG,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SMBG | id=255 | line=7 | Shalimar Bagh
+424,NETAJI SUBHASH PLACE-7,L-7,mapped,NSHP-194,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NSHP-7 | id=197 | line=7 | NETAJI SUBHASH PLACE
+425,SHAKURPUR,L-7,mapped,SAKP,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SAKP | id=242 | line=7 | Shakurpur
+426,PUNJABI BAGH WEST,L-7,mapped,PBGW-196,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PBGW-7 | id=212 | line=7 | Punjabi Bagh West
+427,ESI - BASAIDARAPUR,L-7,mapped,ESIH,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,ESIH | id=72 | line=7 | ESI Hospital (ESI- Basaidarapur)
+428,RAJOURI GARDEN-7,L-7,mapped,RG-198,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RG-7 | id=230 | line=7 | Rajouri Garden
+429,MAYAPURI,L-7,mapped,MYPI,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MYPI | id=176 | line=7 | Mayapuri
+430,NARAINA VIHAR,L-7,mapped,NAVR,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NAVR | id=178 | line=7 | Naraina Vihar
+431,DELHI CANTT.,L-7,mapped,DLIC,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DLIC | id=52 | line=7 | Delhi Cantt
+432,DURGABAI DESHMUKH SOUTH CAMPUS,L-7,mapped,DDSC,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DDSC | id=49 | line=7 | Durgabai Deshmukh South Campus
+433,SIR M. VISHWESHWARAIAH MOTI BAGH,L-7,mapped,SVMB,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SVMB | id=271 | line=7 | Sir Vishwesharaiah Moti Bagh
+434,BHIKAJI CAMA PLACE,L-7,mapped,BKCP,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BKCP | id=32 | line=7 | Bhikaji Cama Place
+435,SAROJINI NAGAR,L-7,mapped,SOJI,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SOJI | id=261 | line=7 | Sarojini Nagar
+436,DILLI HAAT - INA-7,L-7,mapped,INA-207,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,INA-7 | id=94 | line=7 | Dilli Haat INA
+437,SOUTH EXTENSION,L-7,mapped,SOEN,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SOEN | id=260 | line=7 | South Extension
+438,LAJPAT NAGAR-7,L-7,mapped,LJPN-209,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,LJPN-7 | id=138 | line=7 | Lajpat Nagar
+439,VINOBA PURI,L-7,mapped,VNPR,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,VNPR | id=287 | line=7 | Vinoba Puri
+440,ASHRAM,L-7,mapped,AHRM,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,AHRM | id=14 | line=7 | Ashram
+441,SARAI KALE KHAN - NIZAMUDDIN,L-7,mapped,NIZM,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NIZM | id=187 | line=7 | SARAI KALE KHAN-Nizamuddin
+442,MAYUR VIHAR I-7,L-7,mapped,MVPI-7,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MVPI-7 | id=174 | line=7 | Sri Ram Mandir/Mayur Vihar Phase I
+443,MAYUR VIHAR POCKET I,L-7,mapped,MVPO,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MVPO | id=175 | line=7 | Mayur Vihar Pocket-I (Shree Ram Mandir Mayur Vihar)
+444,TRILOKPURI - SANJAY LAKE,L-7,mapped,TKPR,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,TKPR | id=277 | line=7 | Trilokpuri- Sanjay Lake
+445,EAST VINOD NAGAR - MAYUR VIHAR-II,L-7,mapped,VENT,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,VENT | id=285 | line=7 | East Vinod Nagar- Mayur Vihar II
+446,MANDAWALI - WEST VINOD NAGAR,L-7,mapped,VNNR,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,VNNR | id=286 | line=7 | Mandawali - West Vinod Nagar
+447,I. P. EXTENSION,L-7,mapped,IPE,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,IPE | id=95 | line=7 | IP Extension
+448,KARKARDUMA-7,L-7,mapped,KKDA-220,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KKDA-7 | id=128 | line=7 | Karkarduma
+449,KARKARDUMA COURT,L-7,mapped,KKDC,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KKDC | id=129 | line=7 | Karkarduma Court
+450,ANAND VIHAR ISBT-7,L-7,mapped,AVIT-219,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,AVIT-7 | id=21 | line=7 | Anand Vihar ISBT
+451,KRISHNA NAGAR,L-7,mapped,KHNA,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KHNA | id=122 | line=7 | Krishna Nagar
+452,EAST AZAD NAGAR,L-7,mapped,EANR,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,EANR | id=70 | line=7 | East Azad Nagar
+453,WELCOME-7,L-7,mapped,WC-224,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,WC-7 | id=292 | line=7 | WELCOME
+454,JAFRABAD,L-7,mapped,JFRB,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JFRB | id=102 | line=7 | JAFRABAD
+455,MAUJPUR - BABARPUR,L-7,mapped,MUPR-226,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MUPR-7 | id=170 | line=7 | Maujpur-Babarpur
+456,GOKULPURI,L-7,mapped,GKPR,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,GKPR | id=79 | line=7 | Gokulpuri
+457,JOHRI ENCLAVE,L-7,mapped,JIEE,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JIEE | id=105 | line=7 | Johri Enclave
+458,SHIV VIHAR,L-7,mapped,SVVR,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SVVR | id=272 | line=7 | Shiv Vihar
+459,JANAKPURI WEST-8,L-8,mapped,JPW-254,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JPW-8 | id=113 | line=8 | Janakpuri West
+460,DABRI MOR - JANAKPURI SOUTH,L-8,mapped,DBMR,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DBMR | id=48 | line=8 | Dabri Mor- Janakpuri South
+461,DHASRATH PURI,L-8,mapped,DSHP,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DSHP | id=60 | line=8 | Dashrathpuri
+462,PALAM,L-8,mapped,PALM,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PALM | id=208 | line=8 | Palam
+463,SADAR BAZAR CANTONMENT,L-8,mapped,SABR,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SABR | id=241 | line=8 | Sadar Bazar Cantonment
+464,TERMINAL 1-IGI AIRPORT,L-8,mapped,IGDA,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,IGDA | id=88 | line=8 | Terminal 1 IGI Airport
+465,SHANKAR VIHAR,L-8,mapped,?,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SKVR | id=12 | line=8 | Shankar Vihar
+466,VASANT VIHAR,L-8,mapped,VTVR,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,VTVR | id=289 | line=8 | Vasant Vihar
+467,MUNIRKA,L-8,mapped,MIRK,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MIRK | id=162 | line=8 | Munirka
+468,R. K. PURAM,L-8,mapped,RKPM,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,RKPM | id=238 | line=8 | R K Puram
+469,I.I.T,L-8,mapped,IIT,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,IIT | id=90 | line=8 | IIT
+470,HAUZ KHAS-8,L-8,mapped,HKS-243,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,HKS-8 | id=85 | line=8 | HAUZ KHAS
+471,PANCHSEEL PARK,L-8,mapped,PSPK,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PSPK | id=216 | line=8 | Panchsheel Park
+472,CHIRAG DELHI,L-8,mapped,CDLI,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,CDLI | id=39 | line=8 | Chirag Delhi
+473,GREATER KAILASH,L-8,mapped,GKEI,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,GKEI | id=78 | line=8 | Greater Kailash
+474,NEHRU ENCLAVE,L-8,mapped,NUEE,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NUEE | id=199 | line=8 | Nehru Enclave
+475,KALKAJI MANDIR-8,L-8,mapped,KJMD-238,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KJMD-8 | id=126 | line=8 | Kalkaji Mandir
+476,OKHLA NSIC,L-8,mapped,OKNS,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,OKNS | id=205 | line=8 | Okhla NSIC
+477,SUKHDEV VIHAR,L-8,mapped,IWNR,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,IWNR | id=97 | line=8 | Sukhdev Vihar
+478,JAMIA MILLIA ISLAMIA,L-8,mapped,JANR,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JANR | id=100 | line=8 | Jamia Milia Islamia
+479,OKHLA VIHAR,L-8,mapped,OVA,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,OVA | id=206 | line=8 | Okhla Vihar
+480,JASOLA VIHAR SHAHEEN BAGH,L-8,mapped,JLA-8,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JLA-8 | id=107 | line=8 | Jasola Vihar-Shaheen Bagh
+481,KALINDI KUNJ,L-8,mapped,KIKJ,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KIKJ | id=123 | line=8 | Kalindi Kunj
+482,OKHLA BIRD SANCTUARY,L-8,mapped,OBC,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,OBC | id=202 | line=8 | Okhla Bird Sanctuary
+483,BOTANICAL GARDEN-8,L-8,mapped,BCGN-230,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BCGN-8 | id=28 | line=8 | Botanical Garden
+484,DWARKA-9,L-9,mapped,DW-256,9,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DW-9 | id=68 | line=9 | Dwarka
+485,NANGLI,L-9,mapped,NNGI,9,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NNGI | id=189 | line=9 | NANGLI SAKRAWATI
+486,NAJAFGARH,L-9,mapped,DNBT,9,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DNBT | id=55 | line=9 | NAJAFGARH
+487,NEW DELHI-AEL,AEL,mapped,NDRU-260,AEL,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NDRU | id=183 | line=AEL | NEW DELHI
+488,SHIVAJI STADIUM,AEL,mapped,SJSU,AEL,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SJSU | id=251 | line=AEL | SHIVAJI STADIUM
+489,DHAULA KUAN,AEL,mapped,DKV-262,AEL,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DKV-AEL | id=51 | line=AEL | DHAULA KUAN
+490,DELHI AEROCITY,AEL,mapped,DACY,AEL,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DACY | id=47 | line=AEL | DELHI AEROCITY
+491,AIRPORT,AEL,mapped,APOT,AEL,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,APOT | id=17 | line=AEL | IGI AIRPORT
+492,DWARKA SECTOR 21,L-3/AEL,choose_line,DSTO;DSTO-265,3/AEL,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DSTO | id=64 | line=3 | DWARKA 21; DSTO-AEL | id=65 | line=AEL | DWARKA 21
+493,Mansarovar Park,L-1,mapped,MPK,1,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MPK | id=168 | line=1 | MANSAROVAR PARK
+494,I.I.C.C. - Dwarka Sector 25,AEL,mapped,IICC,AEL,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,IICC | id=89 | line=AEL | IICC YASHOBHOOMI (Yashobhoomi Dwarka sector -25)
+495,KRISHNA PARK EXTN.,L-8,mapped,KPEN,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KPEN | id=135 | line=8 | Krishna Park Extn.
+496,BURARI,L-7,mapped,BURI,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BURI | id=36 | line=7 | Burari
+497,JHARODA MAJRA,L-7,mapped,JRMJ,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JRMJ | id=114 | line=7 | Jharoda Majra
+498,JAGATPUR VILLAGE,L-7,mapped,JPVE,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,JPVE | id=111 | line=7 | Jagatput Village (Jagatpur-Wazirabad)
+499,Punjabi Bagh Halt Station Line-5,L-5,mapped,PBGW,5,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PBGW | id=211 | line=5 | Punjabi Bagh West
+500,Sonia Vihar,L-7,mapped,SNVH,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,SNVH | id=259 | line=7 | Sonia Vihar (Nanksar- Sonia Vihar)
+501,Khajuri Khas,L-7,mapped,KJKS,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,KJKS | id=124 | line=7 | Khajuri Khas
+502,Bhajan Pura,L-7,mapped,BJPU,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BJPU | id=31 | line=7 | Bhajanpura
+503,Yamuna Vihar,L-7,mapped,YMVR,7,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,YMVR | id=295 | line=7 | Yamuna Vihar
+504,Majlis Park (Line-8),L-8,mapped,MKPR-275,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,MKPR-8 | id=164 | line=8 | Majlis Park
+505,Bhalaswa,L-8,mapped,BLSW,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BLSW | id=34 | line=8 | Bhalaswa
+506,Haiderpur Badli Mor (Line-8),L-8,mapped,BIMR-277,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,BIMR-8 | id=30 | line=8 | Haiderpur Badli Mor
+507,North Pitampura,L-8,choose_line,NPPR;PHVR,8/8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,NPPR | id=192 | line=8 | Haiderpur Village; PHVR | id=213 | line=8 | Uttari Pitampura-Prashant Vihar
+508,Prashant Vihar,L-8,mapped,PHVR,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PHVR | id=213 | line=8 | Uttari Pitampura-Prashant Vihar
+509,Pitampura (Line-8),L-8,mapped,PTP-280,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,PTP-8 | id=220 | line=8 | Madhuban Chowk
+510,Deepali Chowk,L-8,mapped,DPCK,8,Candidates reviewed and approved by owner. Local targets verified using shared station master references.,DPCK | id=56 | line=8 | Deepali Chowk

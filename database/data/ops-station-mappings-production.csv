@@ -1,0 +1,265 @@
+ops_id,ops_name,ops_line,status,station_code,station_line,reason,candidates
+247,DHANSA BUS STAND,L-9,mapped,NFGH,9,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NFGH | id=185 | line=9 | DHANSA BUS STAND
+248,SHAHEED STHAL (NEW BUS ADDA),L-1,mapped,NBAA,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NBAA | id=2 | line=1 | SHAHEED STHAL NEW BUS ADDA
+249,HINDON RIVER,L-1,mapped,HDNR,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,HDNR | id=83 | line=1 | HINDON RIVER
+250,ARTHALA,L-1,mapped,ATHA,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,ATHA | id=19 | line=1 | ARTHALA
+251,MOHAN NAGAR,L-1,mapped,MNGM,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MNGM | id=167 | line=1 | MOHAN NAGAR
+252,SHYAM PARK,L-1,mapped,SMPK,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SMPK | id=256 | line=1 | SHYAM PARK
+253,MAJOR MOHIT SHARMA RAJENDRA NAGAR,L-1,mapped,RJNM,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RJNM | id=235 | line=1 | MAJOR MOHIT SHARMA RAJENDRA NAGAR
+254,RAJ BAGH,L-1,mapped,RJBH,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RJBH | id=234 | line=1 | RAJ BAGH
+255,SHAHID NAGAR,L-1,mapped,SHDN,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SHDN | id=247 | line=1 | SHAHID NAGAR
+256,DILSHAD GARDEN,L-1,mapped,DSG,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DSG | id=59 | line=1 | DILSHAD GARDEN
+257,JHILMIL,L-1,mapped,JLML,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JLML | id=108 | line=1 | JHILMIL
+258,SHAHDARA,L-1,mapped,SHD,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SHD | id=246 | line=1 | SHAHDARA
+259,WELCOME-1,L-1,mapped,WC,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,WC | id=291 | line=1 | WELCOME
+260,SEELAMPUR,L-1,mapped,SLAP,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SLAP | id=253 | line=1 | SEELAMPUR
+261,SHASTRI PARK,L-1,mapped,SHPK,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SHPK | id=248 | line=1 | SHASTRI PARK
+262,KASHMERE GATE,L-1/2,choose_line,KGR;KGM,1/2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KGR | id=118 | line=1 | KASHMERE GATE; KGM | id=120 | line=2 | KASHMERE GATE
+263,TIS HAZARI,L-1,mapped,TZI,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,TZI | id=279 | line=1 | TIS HAZARI
+264,PULBANGASH,L-1,mapped,PBGH,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PBGH | id=210 | line=1 | PUL BANGASH
+265,PRATAP NAGAR,L-1,mapped,PRA,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PRA | id=215 | line=1 | PRATAP NAGAR
+266,SHASTRI NAGAR,L-1,mapped,SHT,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SHT | id=249 | line=1 | SHASTRI NAGAR
+267,INDERLOK,L-1/5,choose_line,ILOK;ILOK-5,1/5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,ILOK | id=91 | line=1 | INDERLOK; ILOK-5 | id=92 | line=5 | Inderlok
+268,KANHAIYA NAGAR,L-1,mapped,KN,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KN | id=131 | line=1 | KANHAIYA NAGAR
+269,KESHAV PURAM,L-1,mapped,KP,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KP | id=134 | line=1 | KESHAVPURAM
+270,NETAJI SUBHASH PLACE-1,L-1,mapped,NSHP,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NSHP | id=196 | line=1 | NETAJI SUBHASH PLACE
+271,KOHAT ENCLAVE,L-1,mapped,KE,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KE | id=117 | line=1 | KOHAT ENCLAVE
+272,PITAMPURA,L-1,mapped,PTP,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PTP | id=219 | line=1 | PITAMPURA (MADHUBAN CHOWK)
+273,ROHINI EAST,L-1,mapped,RHE,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RHE | id=231 | line=1 | ROHIINI
+274,ROHINI WEST,L-1,mapped,RHW,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RHW | id=232 | line=1 | ROHINI /DR. B.R AMBEDKAR HOSPITA
+275,RITHALA,L-1,mapped,RI,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RI | id=1 | line=1 | RITHALA
+276,SAMAYPUR BADLI,L-2,mapped,SPBI,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SPBI | id=264 | line=2 | SAMAYPUR BADLI
+277,"ROHINI SECTOR 18, 19",L-2,mapped,RISE,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,"RISE | id=233 | line=2 | ROHINI SECT. 18,19"
+278,HAIDERPUR BADLI MOR,L-2,mapped,BIMR,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BIMR | id=29 | line=2 | HAIDERPUR BADLI MOR
+279,JAHANGIRPURI,L-2,mapped,JGPI,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JGPI | id=104 | line=2 | JAHANGIRPURI
+280,ADARSH NAGAR,L-2,mapped,AHNR,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,AHNR | id=13 | line=2 | ADARSH NAGAR
+281,AZADPUR-2,L-2,mapped,AZU,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,AZU | id=22 | line=2 | AZADPUR
+282,MODEL TOWN,L-2,mapped,MDTW,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MDTW | id=157 | line=2 | MODEL TOWN
+283,G.T.B. NAGAR,L-2,mapped,GTBR,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,GTBR | id=81 | line=2 | GTB NAGAR
+284,VISHWAVIDYALAYA,L-2,mapped,VV,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,VV | id=290 | line=2 | VISHWA VIDYALAYA
+285,VIDHAN SABHA,L-2,mapped,VS,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,VS | id=288 | line=2 | VIDHAN SABHA
+286,CIVIL LINES,L-2,mapped,CL,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,CL | id=43 | line=2 | CIVIL LINES
+287,CHANDNI CHOWK,L-2,mapped,CHK,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,CHK | id=40 | line=2 | CHANDNI CHOWK
+288,CHAWRI BAZAR,L-2,mapped,CWBR,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,CWBR | id=46 | line=2 | CHAWRI BAZAR
+289,NEW DELHI-2,L-2,mapped,NDI,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NDI | id=182 | line=2 | NEW DELHI
+290,RAJIV CHOWK,L-2/3,choose_line,RCK;RCK-3,2/3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RCK | id=226 | line=2 | RAJIV CHOWK; RCK-3 | id=227 | line=3 | RAJIV CHOWK
+291,PATEL CHOWK,L-2,mapped,PTCK,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PTCK | id=217 | line=2 | PATEL CHOWK
+292,CENTRAL SECRETARIAT-2,L-2,mapped,CTST,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,CTST | id=44 | line=2 | CENTRAL SECRETARIAT
+293,UDYOG BHAWAN,L-2,mapped,UDB,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,UDB | id=280 | line=2 | SEVA TEERTH (FORMERLY UDYOG BHAWAN)
+294,LOK KALYAN MARG,L-2,mapped,RCC,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RCC | id=225 | line=2 | LOK KALYAN MARG
+295,JOR BAGH,L-2,mapped,JB,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JB | id=101 | line=2 | JOR BAGH
+296,DILLI HAAT - INA-2,L-2,mapped,INA,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,INA | id=93 | line=2 | DILLI HAAT INA
+297,AIIMS,L-2,mapped,AIIM,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,AIIM | id=15 | line=2 | AIIMS
+298,GREEN PARK,L-2,mapped,GNPK,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,GNPK | id=80 | line=2 | GREEN PARK
+299,HAUZ KHAS-2,L-2,mapped,HKS,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,HKS | id=84 | line=2 | HAUZ KHAS
+300,MALVIYA NAGAR,L-2,mapped,MVNR,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MVNR | id=171 | line=2 | MALVIYA NAGAR
+301,SAKET,L-2,mapped,SAKT,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SAKT | id=243 | line=2 | SAKET
+302,QUTUB MINAR,L-2,mapped,QM,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,QM | id=224 | line=2 | QUTAB MINAR
+303,CHHATTARPUR,L-2,mapped,CHTP,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,CHTP | id=41 | line=2 | CHHATARPUR
+304,SULTANPUR,L-2,mapped,SLTP,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SLTP | id=254 | line=2 | SULTANPUR
+305,GHITORNI,L-2,mapped,GTNI,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,GTNI | id=82 | line=2 | GHITORNI
+306,ARJANGARH,L-2,mapped,AJG,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,AJG | id=16 | line=2 | ARJANGARH
+307,GURU DRONACHARYA,L-2,mapped,GE,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,GE | id=75 | line=2 | GURU DRONACHARYA
+308,SIKANDERPUR,L-2,mapped,SKRP,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SKRP | id=252 | line=2 | SIKANDERPUR
+309,M G ROAD,L-2,mapped,MGRO,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MGRO | id=159 | line=2 | MG ROAD
+310,IFFCO CHOWK,L-2,mapped,IFOC,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,IFOC | id=87 | line=2 | IFFCO CHOWK
+311,HUDA CITY CENTRE,L-2,mapped,HCC,2,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,HCC | id=4 | line=2 | Huda City Centre
+312,DWARKA SECTOR 08,L-3,mapped,DWET,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DWET | id=69 | line=3 | Dwarka Sector 8
+313,DWARKA SECTOR 09,L-3,mapped,DSN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DSN | id=61 | line=3 | Dwarka Sector 9
+314,DWARKA SECTOR 10,L-3,mapped,DST,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DST | id=62 | line=3 | Dwarka Sector 10
+315,DWARKA SECTOR 11,L-3,mapped,DSE,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DSE | id=57 | line=3 | Dwarka Sector 11
+316,DWARKA SECTOR 12,L-3,mapped,DSW,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DSW | id=66 | line=3 | Dwarka Sector 12
+317,DWARKA SECTOR 13,L-3,mapped,DSTN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DSTN | id=63 | line=3 | Dwarka Sector 13
+318,DWARKA SECTOR 14,L-3,mapped,DSFN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DSFN | id=58 | line=3 | Dwarka Sector 14
+319,DWARKA-3,L-3,mapped,DW,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DW | id=67 | line=3 | DWARKA-KAKROLA
+320,DWARKA MOR,L-3,mapped,DM,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DM | id=54 | line=3 | Dwarka Mor
+321,NAWADA,L-3,mapped,NWD,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NWD | id=201 | line=3 | Nawada
+322,UTTAM NAGAR WEST,L-3,mapped,UNW,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,UNW | id=283 | line=3 | Uttam Nagar West
+323,UTTAM NAGAR EAST,L-3,mapped,UNE,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,UNE | id=281 | line=3 | Uttam Nagar East
+324,JANAKPURI WEST-3,L-3,mapped,JPW-3,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JPW-3 | id=112 | line=3 | Janakpuri West
+325,JANAKPURI EAST,L-3,mapped,JPE,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JPE | id=110 | line=3 | Janakpuri East
+326,TILAK NAGAR,L-3,mapped,TN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,TN | id=278 | line=3 | Tilak Nagar
+327,SUBHASH NAGAR,L-3,mapped,SN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SN | id=258 | line=3 | Subhash Nagar
+328,TAGORE GARDEN,L-3,mapped,TG,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,TG | id=273 | line=3 | Tagore Garden
+329,RAJOURI GARDEN-3,L-3,mapped,RG-3,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RG-3 | id=229 | line=3 | Rajouri Garden
+330,RAMESH NAGAR,L-3,mapped,RN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RN | id=239 | line=3 | Ramesh Nagar
+331,MOTI NAGAR,L-3,mapped,MN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MN | id=166 | line=3 | Moti Nagar
+332,KIRTI NAGAR,L-3/5,choose_line,KNR-3;KNR-5,3/5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KNR-5 | id=132 | line=5 | Kirti Nagar; KNR-3 | id=133 | line=3 | Kirtinagar
+333,SHADIPUR,L-3,mapped,SP,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SP | id=263 | line=3 | Shadipur
+334,PATEL NAGAR,L-3,mapped,PN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PN | id=214 | line=3 | Patel Nagar
+335,RAJENDRA PLACE,L-3,mapped,RP,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RP | id=240 | line=3 | Rajendra Place
+336,KAROL BAGH,L-3,mapped,KB,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KB | id=116 | line=3 | Karol Bagh
+337,JHANDEWALAN,L-3,mapped,JW,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JW | id=115 | line=3 | Jhandewalan
+338,RAMAKRISHNA ASHRAM MARG,L-3,mapped,RKAM,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RKAM | id=236 | line=3 | RK Ashram Marg
+339,BARAKHAMBA ROAD,L-3,mapped,BRKR,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BRKR | id=35 | line=3 | Barakhamba
+340,MANDI HOUSE,L-3/6,choose_line,MDHS-3;MDHS-6,3/6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MDHS-3 | id=155 | line=3 | Mandi House; MDHS-6 | id=156 | line=6 | Mandi House
+341,PRAGATI MAIDAN,L-3,mapped,PTMD,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PTMD | id=218 | line=3 | Supreme Court
+342,INDRAPRASTHA,L-3,mapped,IDPT,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,IDPT | id=86 | line=3 | Indraprastha
+343,YAMUNA BANK,L-3,mapped,YB,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,YB | id=293 | line=3 | Yamuna Bank
+344,AKSHARDHAM,L-3,mapped,ASDM,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,ASDM | id=18 | line=3 | Akshardham
+345,MAYUR VIHAR I-3,L-3,mapped,MVPI-3,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MVPI-3 | id=173 | line=3 | MAYUR VIHAR -1
+346,MAYUR VIHAR EXT.,L-3,mapped,MVPE,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MVPE | id=172 | line=3 | Mayur Vihar Phase Ext.
+347,NEW ASHOK NAGAR,L-3,mapped,NAKR,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NAKR | id=177 | line=3 | New Ashok Nagar
+348,NOIDA SECTOR 15,L-3,mapped,NSFT,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NSFT | id=195 | line=3 | Noida Sector 15
+349,NOIDA SECTOR 16,L-3,mapped,NSST,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NSST | id=198 | line=3 | Noida Sector 16
+350,NOIDA SECTOR 18,L-3,mapped,NSET,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NSET | id=194 | line=3 | Noida Sector 18
+351,BOTANICAL GARDEN-3,L-3,mapped,BCGN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BCGN | id=27 | line=3 | Botanical Garden
+352,GOLF COURSE,L-3,mapped,GEC,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,GEC | id=76 | line=3 | Golf Course
+353,NOIDA CITY CENTRE,L-3,mapped,NCC,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NCC | id=181 | line=3 | Noida City Centre
+354,SECTOR 34 NOIDA,L-3,mapped,STFN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,STFN | id=269 | line=3 | Noida Sector 34
+355,SECTOR 52 NOIDA,L-3,mapped,SFTN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SFTN | id=245 | line=3 | Noida Sector 52
+356,SECTOR 61 NOIDA,L-3,mapped,SSON,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SSON | id=267 | line=3 | Noida Sector 61
+357,SECTOR 59 NOIDA,L-3,mapped,SFNN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SFNN | id=244 | line=3 | Noida Sector 59
+358,SECTOR 62 NOIDA,L-3,mapped,SSTN,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SSTN | id=268 | line=3 | Noida Sector 62
+359,NOIDA ELECTRONIC CITY,L-3,mapped,NECC,3,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NECC | id=184 | line=3 | Noida Electronic City
+360,LAXMI NAGAR,L-4,mapped,LN,4,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,LN | id=140 | line=4 | Laxmi Nagar
+361,NIRMAN VIHAR,L-4,mapped,NV,4,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NV | id=200 | line=4 | Nirman Vihar
+362,PREET VIHAR,L-4,mapped,PTVR,4,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PTVR | id=221 | line=4 | Preet Vihar
+363,KARKARDUMA-4,L-4,mapped,KKDA-4,4,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KKDA-4 | id=127 | line=4 | Karkarduma
+364,ANAND VIHAR ISBT,L-4,mapped,AVIT-3,4,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,AVIT-3 | id=20 | line=4 | Anand Vihar ISBT
+365,KAUSHAMBI,L-4,mapped,KSHI,4,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KSHI | id=136 | line=4 | Kaushambi
+366,VAISHALI,L-4,mapped,VASI,4,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,VASI | id=284 | line=4 | Vaishali
+367,SATGURU RAM SINGH MARG,L-5,mapped,SRSM,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SRSM | id=266 | line=5 | Satguru Ramsingh Marg
+368,ASHOK PARK MAIN,L-5,mapped,APMN,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,APMN | id=3 | line=5 | Ashok Park Main
+369,PUNJABI BAGH,L-5,mapped,PBGA,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PBGA | id=209 | line=5 | Punjabi Bagh
+370,SHIVAJI PARK,L-5,mapped,SHVP,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SHVP | id=250 | line=5 | Shivaji Park
+371,MADIPUR,L-5,mapped,MAPR,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MAPR | id=141 | line=5 | Madipur
+372,PASCHIM VIHAR (EAST),L-5,mapped,PVE,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PVE | id=222 | line=5 | Paschim Vihar East
+373,PASCHIM VIHAR (WEST),L-5,mapped,PVW,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PVW | id=223 | line=5 | Paschim Vihar West
+374,PEERAGARHI,L-5,mapped,PAGI,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PAGI | id=207 | line=5 | Peeragarhi
+375,UDYOG NAGAR,L-5,mapped,UNRG,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,UNRG | id=282 | line=5 | Udyog Nagar
+376,MAHARAJA SURAJMAL STADIUM,L-5,mapped,SMSM,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SMSM | id=257 | line=5 | Surajmal Stadium (Maharaja Surajmal Stadum)
+377,NANGLOI,L-5,mapped,NNOI,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NNOI | id=190 | line=5 | Nangloi
+378,NANGLOI RAILWAY STATION,L-5,mapped,NRSN,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NRSN | id=193 | line=5 | Nangloi Railway Station
+379,RAJDHANI PARK,L-5,mapped,RDPK,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RDPK | id=228 | line=5 | Rajdhani Park
+380,MUNDKA,L-5,mapped,MUDK,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MUDK | id=169 | line=5 | Mundka
+381,MUNDKA INDUSTRIAL AREA (MIA),L-5,mapped,MIAA,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MIAA | id=160 | line=5 | Mundka Industrial Area
+382,GHEVRA METRO STATION,L-5,mapped,GHEM,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,GHEM | id=77 | line=5 | Ghewra Metro Station
+383,TIKRI KALAN,L-5,mapped,TKLM,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,TKLM | id=276 | line=5 | Tikri Kalan
+384,TIKRI BORDER,L-5,mapped,TKBR,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,TKBR | id=275 | line=5 | Tikri Border
+385,PANDIT SHREE RAM SHARMA,L-5,mapped,MIEE,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MIEE | id=161 | line=5 | Pandit Shri Ram Sharma
+386,BAHADURGARH CITY,L-5,mapped,BUSS,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BUSS | id=37 | line=5 | Bahadurgarh City
+387,BRIG. HOSHIAR SINGH,L-5,mapped,CIPK,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,CIPK | id=42 | line=5 | Brig Hoshiar Singh
+388,KASHMERE GATE-6,L-6,mapped,KG-6,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KG-6 | id=119 | line=6 | KASHMERE GATE
+389,LAL QUILA,L-6,mapped,LLQA,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,LLQA | id=139 | line=6 | Lal Quila
+390,JAMA MASJID,L-6,mapped,JAMD,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JAMD | id=98 | line=6 | Jama Masjid
+391,DELHI GATE,L-6,mapped,DLIG,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DLIG | id=53 | line=6 | Delhi Gate
+392,ITO,L-6,mapped,ITO,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,ITO | id=96 | line=6 | ITO
+393,JANPATH,L-6,mapped,JANP,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JANP | id=99 | line=6 | Janpath
+394,CENTRAL SECRETARIAT-6,L-6,mapped,CTST-N,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,CTST-N | id=45 | line=6 | CENTRAL SECRETARIAT
+395,KHAN MARKET,L-6,mapped,KM,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KM | id=130 | line=6 | Khan Market
+396,JLN STADIUM,L-6,mapped,JLNS,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JLNS | id=109 | line=6 | Jawahar Lal Nehru Stadium
+397,JANGPURA,L-6,mapped,JGPA,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JGPA | id=103 | line=6 | Jangpura
+398,LAJPAT NAGAR-6,L-6,mapped,LJPN-6,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,LJPN-6 | id=137 | line=6 | Lajpat Nagar
+399,MOOLCHAND,L-6,mapped,MLCD,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MLCD | id=165 | line=6 | Moolchand
+400,KAILASH COLONY,L-6,mapped,KHCY,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KHCY | id=121 | line=6 | Kailash Colony
+401,NEHRU PLACE,L-6,mapped,NP,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NP | id=191 | line=6 | Nehru Place
+402,KALKAJI MANDIR-6,L-6,mapped,KJMD-6,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KJMD-6 | id=125 | line=6 | Kalkaji Mandir
+403,GOVINDPURI,L-6,mapped,GDPI,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,GDPI | id=74 | line=6 | Govindpuri
+404,HARKESH NAGAR OKHLA,L-6,mapped,OK,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,OK | id=204 | line=6 | Harkesh Nagar Okhla
+405,JASOLA APOLLO,L-6,mapped,JLA,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JLA | id=106 | line=6 | Jasola Apollo
+406,SARITA VIHAR,L-6,mapped,STVR,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,STVR | id=270 | line=6 | Sarita Vihar
+407,MOHAN ESTATE,L-6,mapped,METE,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,METE | id=158 | line=6 | Mohan Estate
+408,TUGHLAKABAD STATION,L-6,mapped,TKBD,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,TKBD | id=274 | line=6 | TUGHLAKABAD STATION
+409,BADARPUR BORDER,L-6,mapped,BAPU,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BAPU | id=26 | line=6 | Badarpur Border
+410,SARAI,L-6,mapped,SRAI,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SRAI | id=265 | line=6 | Sarai
+411,N.H.P.C CHOWK,L-6,mapped,NHPC,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NHPC | id=186 | line=6 | NHPC Chowk
+412,MEWALA MAHARAJPUR,L-6,mapped,NMJR,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NMJR | id=188 | line=6 | MEWALA MAHARAJPUR
+413,SECTOR 28,L-6,mapped,FTTA,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,FTTA | id=73 | line=6 | Sector 28
+414,BADKAL MOR,L-6,mapped,BKMR,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BKMR | id=33 | line=6 | Badkal Mor
+415,OLD FARIDABAD,L-6,mapped,OFDB,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,OFDB | id=203 | line=6 | Old Faridabad
+416,NEELAM CHOWK AJRONDA,L-6,mapped,NCAJ,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NCAJ | id=179 | line=6 | Neelam Chowk Ajronda
+417,BATA CHOWK,L-6,mapped,BACH,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BACH | id=25 | line=6 | Bata Chowk
+418,ESCORTS MUJESAR,L-6,mapped,ECMJ,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,ECMJ | id=71 | line=6 | Escort Mujesar
+419,SANT SURDAS (SIHI),L-6,mapped,NCBC,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NCBC | id=180 | line=6 | Sant Surdas (Sihi)
+420,RAJA NAHAR SINGH (BALLABHGARH),L-6,mapped,BVHM,6,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BVHM | id=38 | line=6 | Raja Nahar Singh (Ballabhgarh)
+421,MAJLIS PARK,L-7,mapped,MKPR,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MKPR | id=163 | line=7 | Majlis Park
+422,AZADPUR-7,L-7,mapped,AZU-7,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,AZU-7 | id=23 | line=7 | AZADPUR
+423,SHALIMAR BAGH,L-7,mapped,SMBG,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SMBG | id=255 | line=7 | Shalimar Bagh
+424,NETAJI SUBHASH PLACE-7,L-7,mapped,NSHP-7,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NSHP-7 | id=197 | line=7 | NETAJI SUBHASH PLACE
+425,SHAKURPUR,L-7,mapped,SAKP,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SAKP | id=242 | line=7 | Shakurpur
+426,PUNJABI BAGH WEST,L-7,mapped,PBGW-7,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PBGW-7 | id=212 | line=7 | Punjabi Bagh West
+427,ESI - BASAIDARAPUR,L-7,mapped,ESIH,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,ESIH | id=72 | line=7 | ESI Hospital (ESI- Basaidarapur)
+428,RAJOURI GARDEN-7,L-7,mapped,RG-7,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RG-7 | id=230 | line=7 | Rajouri Garden
+429,MAYAPURI,L-7,mapped,MYPI,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MYPI | id=176 | line=7 | Mayapuri
+430,NARAINA VIHAR,L-7,mapped,NAVR,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NAVR | id=178 | line=7 | Naraina Vihar
+431,DELHI CANTT.,L-7,mapped,DLIC,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DLIC | id=52 | line=7 | Delhi Cantt
+432,DURGABAI DESHMUKH SOUTH CAMPUS,L-7,mapped,DDSC,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DDSC | id=49 | line=7 | Durgabai Deshmukh South Campus
+433,SIR M. VISHWESHWARAIAH MOTI BAGH,L-7,mapped,SVMB,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SVMB | id=271 | line=7 | Sir Vishwesharaiah Moti Bagh
+434,BHIKAJI CAMA PLACE,L-7,mapped,BKCP,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BKCP | id=32 | line=7 | Bhikaji Cama Place
+435,SAROJINI NAGAR,L-7,mapped,SOJI,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SOJI | id=261 | line=7 | Sarojini Nagar
+436,DILLI HAAT - INA-7,L-7,mapped,INA-7,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,INA-7 | id=94 | line=7 | Dilli Haat INA
+437,SOUTH EXTENSION,L-7,mapped,SOEN,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SOEN | id=260 | line=7 | South Extension
+438,LAJPAT NAGAR-7,L-7,mapped,LJPN-7,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,LJPN-7 | id=138 | line=7 | Lajpat Nagar
+439,VINOBA PURI,L-7,mapped,VNPR,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,VNPR | id=287 | line=7 | Vinoba Puri
+440,ASHRAM,L-7,mapped,AHRM,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,AHRM | id=14 | line=7 | Ashram
+441,SARAI KALE KHAN - NIZAMUDDIN,L-7,mapped,NIZM,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NIZM | id=187 | line=7 | SARAI KALE KHAN-Nizamuddin
+442,MAYUR VIHAR I-7,L-7,mapped,MVPI-7,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MVPI-7 | id=174 | line=7 | Sri Ram Mandir/Mayur Vihar Phase I
+443,MAYUR VIHAR POCKET I,L-7,mapped,MVPO,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MVPO | id=175 | line=7 | Mayur Vihar Pocket-I (Shree Ram Mandir Mayur Vihar)
+444,TRILOKPURI - SANJAY LAKE,L-7,mapped,TKPR,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,TKPR | id=277 | line=7 | Trilokpuri- Sanjay Lake
+445,EAST VINOD NAGAR - MAYUR VIHAR-II,L-7,mapped,VENT,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,VENT | id=285 | line=7 | East Vinod Nagar- Mayur Vihar II
+446,MANDAWALI - WEST VINOD NAGAR,L-7,mapped,VNNR,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,VNNR | id=286 | line=7 | Mandawali - West Vinod Nagar
+447,I. P. EXTENSION,L-7,mapped,IPE,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,IPE | id=95 | line=7 | IP Extension
+448,KARKARDUMA-7,L-7,mapped,KKDA-7,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KKDA-7 | id=128 | line=7 | Karkarduma
+449,KARKARDUMA COURT,L-7,mapped,KKDC,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KKDC | id=129 | line=7 | Karkarduma Court
+450,ANAND VIHAR ISBT-7,L-7,mapped,AVIT-7,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,AVIT-7 | id=21 | line=7 | Anand Vihar ISBT
+451,KRISHNA NAGAR,L-7,mapped,KHNA,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KHNA | id=122 | line=7 | Krishna Nagar
+452,EAST AZAD NAGAR,L-7,mapped,EANR,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,EANR | id=70 | line=7 | East Azad Nagar
+453,WELCOME-7,L-7,mapped,WC-7,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,WC-7 | id=292 | line=7 | WELCOME
+454,JAFRABAD,L-7,mapped,JFRB,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JFRB | id=102 | line=7 | JAFRABAD
+455,MAUJPUR - BABARPUR,L-7,mapped,MUPR-7,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MUPR-7 | id=170 | line=7 | Maujpur-Babarpur
+456,GOKULPURI,L-7,mapped,GKPR,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,GKPR | id=79 | line=7 | Gokulpuri
+457,JOHRI ENCLAVE,L-7,mapped,JIEE,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JIEE | id=105 | line=7 | Johri Enclave
+458,SHIV VIHAR,L-7,mapped,SVVR,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SVVR | id=272 | line=7 | Shiv Vihar
+459,JANAKPURI WEST-8,L-8,mapped,JPW-8,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JPW-8 | id=113 | line=8 | Janakpuri West
+460,DABRI MOR - JANAKPURI SOUTH,L-8,mapped,DBMR,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DBMR | id=48 | line=8 | Dabri Mor- Janakpuri South
+461,DHASRATH PURI,L-8,mapped,DSHP,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DSHP | id=60 | line=8 | Dashrathpuri
+462,PALAM,L-8,mapped,PALM,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PALM | id=208 | line=8 | Palam
+463,SADAR BAZAR CANTONMENT,L-8,mapped,SABR,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SABR | id=241 | line=8 | Sadar Bazar Cantonment
+464,TERMINAL 1-IGI AIRPORT,L-8,mapped,IGDA,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,IGDA | id=88 | line=8 | Terminal 1 IGI Airport
+465,SHANKAR VIHAR,L-8,mapped,SKVR,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SKVR | id=12 | line=8 | Shankar Vihar
+466,VASANT VIHAR,L-8,mapped,VTVR,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,VTVR | id=289 | line=8 | Vasant Vihar
+467,MUNIRKA,L-8,mapped,MIRK,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MIRK | id=162 | line=8 | Munirka
+468,R. K. PURAM,L-8,mapped,RKPM,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,RKPM | id=238 | line=8 | R K Puram
+469,I.I.T,L-8,mapped,IIT,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,IIT | id=90 | line=8 | IIT
+470,HAUZ KHAS-8,L-8,mapped,HKS-8,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,HKS-8 | id=85 | line=8 | HAUZ KHAS
+471,PANCHSEEL PARK,L-8,mapped,PSPK,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PSPK | id=216 | line=8 | Panchsheel Park
+472,CHIRAG DELHI,L-8,mapped,CDLI,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,CDLI | id=39 | line=8 | Chirag Delhi
+473,GREATER KAILASH,L-8,mapped,GKEI,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,GKEI | id=78 | line=8 | Greater Kailash
+474,NEHRU ENCLAVE,L-8,mapped,NUEE,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NUEE | id=199 | line=8 | Nehru Enclave
+475,KALKAJI MANDIR-8,L-8,mapped,KJMD-8,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KJMD-8 | id=126 | line=8 | Kalkaji Mandir
+476,OKHLA NSIC,L-8,mapped,OKNS,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,OKNS | id=205 | line=8 | Okhla NSIC
+477,SUKHDEV VIHAR,L-8,mapped,IWNR,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,IWNR | id=97 | line=8 | Sukhdev Vihar
+478,JAMIA MILLIA ISLAMIA,L-8,mapped,JANR,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JANR | id=100 | line=8 | Jamia Milia Islamia
+479,OKHLA VIHAR,L-8,mapped,OVA,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,OVA | id=206 | line=8 | Okhla Vihar
+480,JASOLA VIHAR SHAHEEN BAGH,L-8,mapped,JLA-8,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JLA-8 | id=107 | line=8 | Jasola Vihar-Shaheen Bagh
+481,KALINDI KUNJ,L-8,mapped,KIKJ,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KIKJ | id=123 | line=8 | Kalindi Kunj
+482,OKHLA BIRD SANCTUARY,L-8,mapped,OBC,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,OBC | id=202 | line=8 | Okhla Bird Sanctuary
+483,BOTANICAL GARDEN-8,L-8,mapped,BCGN-8,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BCGN-8 | id=28 | line=8 | Botanical Garden
+484,DWARKA-9,L-9,mapped,DW-9,9,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DW-9 | id=68 | line=9 | Dwarka
+485,NANGLI,L-9,mapped,NNGI,9,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NNGI | id=189 | line=9 | NANGLI SAKRAWATI
+486,NAJAFGARH,L-9,mapped,DNBT,9,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DNBT | id=55 | line=9 | NAJAFGARH
+487,NEW DELHI-AEL,AEL,mapped,NDRU,AEL,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NDRU | id=183 | line=AEL | NEW DELHI
+488,SHIVAJI STADIUM,AEL,mapped,SJSU,AEL,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SJSU | id=251 | line=AEL | SHIVAJI STADIUM
+489,DHAULA KUAN,AEL,mapped,DKV-AEL,AEL,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DKV-AEL | id=51 | line=AEL | DHAULA KUAN
+490,DELHI AEROCITY,AEL,mapped,DACY,AEL,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DACY | id=47 | line=AEL | DELHI AEROCITY
+491,AIRPORT,AEL,mapped,APOT,AEL,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,APOT | id=17 | line=AEL | IGI AIRPORT
+492,DWARKA SECTOR 21,L-3/AEL,choose_line,DSTO;DSTO-AEL,3/AEL,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DSTO | id=64 | line=3 | DWARKA 21; DSTO-AEL | id=65 | line=AEL | DWARKA 21
+493,Mansarovar Park,L-1,mapped,MPK,1,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MPK | id=168 | line=1 | MANSAROVAR PARK
+494,I.I.C.C. - Dwarka Sector 25,AEL,mapped,IICC,AEL,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,IICC | id=89 | line=AEL | IICC YASHOBHOOMI (Yashobhoomi Dwarka sector -25)
+495,KRISHNA PARK EXTN.,L-8,mapped,KPEN,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KPEN | id=135 | line=8 | Krishna Park Extn.
+496,BURARI,L-7,mapped,BURI,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BURI | id=36 | line=7 | Burari
+497,JHARODA MAJRA,L-7,mapped,JRMJ,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JRMJ | id=114 | line=7 | Jharoda Majra
+498,JAGATPUR VILLAGE,L-7,mapped,JPVE,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,JPVE | id=111 | line=7 | Jagatput Village (Jagatpur-Wazirabad)
+499,Punjabi Bagh Halt Station Line-5,L-5,mapped,PBGW,5,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PBGW | id=211 | line=5 | Punjabi Bagh West
+500,Sonia Vihar,L-7,mapped,SNVH,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,SNVH | id=259 | line=7 | Sonia Vihar (Nanksar- Sonia Vihar)
+501,Khajuri Khas,L-7,mapped,KJKS,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,KJKS | id=124 | line=7 | Khajuri Khas
+502,Bhajan Pura,L-7,mapped,BJPU,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BJPU | id=31 | line=7 | Bhajanpura
+503,Yamuna Vihar,L-7,mapped,YMVR,7,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,YMVR | id=295 | line=7 | Yamuna Vihar
+504,Majlis Park (Line-8),L-8,mapped,MKPR-8,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,MKPR-8 | id=164 | line=8 | Majlis Park
+505,Bhalaswa,L-8,mapped,BLSW,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BLSW | id=34 | line=8 | Bhalaswa
+506,Haiderpur Badli Mor (Line-8),L-8,mapped,BIMR-8,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,BIMR-8 | id=30 | line=8 | Haiderpur Badli Mor
+507,North Pitampura,L-8,choose_line,NPPR;PHVR,8/8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,NPPR | id=192 | line=8 | Haiderpur Village; PHVR | id=213 | line=8 | Uttari Pitampura-Prashant Vihar
+508,Prashant Vihar,L-8,mapped,PHVR,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PHVR | id=213 | line=8 | Uttari Pitampura-Prashant Vihar
+509,Pitampura (Line-8),L-8,mapped,PTP-8,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,PTP-8 | id=220 | line=8 | Madhuban Chowk
+510,Deepali Chowk,L-8,mapped,DPCK,8,Candidates reviewed and approved by owner. Target codes correspond to the supplied production station export.,DPCK | id=56 | line=8 | Deepali Chowk

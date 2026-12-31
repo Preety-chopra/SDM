@@ -67,10 +67,12 @@ final class OpsStationMappingService
     {
         $lines = explode('/', substr($mapping->ops_line, 2));
         $stations = $mapping->lineStations;
+        $storedLines = $stations->pluck('pivot.line_code')->unique()->sort()->values()->all();
+        sort($lines);
 
-        return $mapping->station_id === null && count($lines) >= 2 && $stations->count() === count($lines)
+        return $mapping->station_id === null && $stations->count() >= 2 && $storedLines === $lines
             && $stations->every(fn (Station $station): bool => in_array($station->pivot->line_code, $lines, true)
-                && $this->matchesLine($station, $mapping->normalized_name, $station->pivot->line_code));
+                && $this->matchesLine($station, $station->pivot->station_name ?? $mapping->normalized_name, $station->pivot->line_code));
     }
 
     private function matchesLine(Station $station, string $name, string $line): bool
@@ -85,12 +87,15 @@ final class OpsStationMappingService
     {
         $name = OpsStationName::normalize($row['ops_name']);
         $choices = [];
-        foreach (explode('/', $row['station_line']) as $line) {
-            $matches = $stations->filter(fn (Station $station): bool => $this->matchesLine($station, $name, $line));
+        $codes = $row['station_code'] !== '' ? explode(';', $row['station_code']) : null;
+        foreach (explode('/', $row['station_line']) as $index => $line) {
+            $matches = $stations->filter(fn (Station $station): bool => $codes !== null
+                ? $station->code === $codes[$index] && $this->matchesLine($station, OpsStationName::normalize($station->name), $line)
+                : $this->matchesLine($station, $name, $line));
             if ($matches->count() !== 1) {
                 return [];
             }
-            $choices[$matches->first()->id] = ['line_code' => $line];
+            $choices[$matches->first()->id] = ['line_code' => $line, 'station_name' => OpsStationName::normalize($matches->first()->name)];
         }
 
         return $choices;
@@ -113,7 +118,7 @@ final class OpsStationMappingService
                     $choices = $this->lineChoices($row, $stations);
                     if ($choices === []) {
                         $row['status'] = 'review';
-                        $row['reason'] = 'Each approved line must have exactly one active station matching the full OPS name.';
+                        $row['reason'] = 'Each approved candidate must refer to one active station on its approved line.';
                     }
                 }
                 if ($row['status'] === 'mapped') {
@@ -145,7 +150,7 @@ final class OpsStationMappingService
                 $mapping = $existing->get((int) $row['ops_id']) ?? new OpsStationMapping;
                 $before = $mapping->exists ? $mapping->only(array_keys($attributes)) : [];
                 $previousChoices = $mapping->exists ? $mapping->lineStations->mapWithKeys(
-                    fn (Station $target): array => [$target->id => ['line_code' => $target->pivot->line_code]],
+                    fn (Station $target): array => [$target->id => ['line_code' => $target->pivot->line_code, 'station_name' => $target->pivot->station_name]],
                 )->all() : [];
                 $mapping->fill($attributes);
 
@@ -202,7 +207,7 @@ final class OpsStationMappingService
                 $name = OpsStationName::normalize($row['ops_name']);
                 if (! preg_match('/^[1-9][0-9]{0,8}$/D', $row['ops_id']) || $name === '' || strlen($name) > 50
                     || $row['ops_line'] === '' || mb_strlen($row['ops_line']) > 20
-                    || mb_strlen($row['station_code']) > 30 || mb_strlen($row['station_line']) > 20
+                    || mb_strlen($row['station_code']) > 255 || mb_strlen($row['station_line']) > 20
                     || ! in_array($row['status'], ['mapped', 'review', 'choose_line'], true)
                     || $row['reason'] === '' || mb_strlen($row['reason']) > 500
                     || ($row['status'] === 'mapped' && ($row['station_code'] === '' || $row['station_line'] === ''))
@@ -211,9 +216,11 @@ final class OpsStationMappingService
                 }
                 if ($row['status'] === 'choose_line') {
                     $lines = explode('/', $row['station_line']);
-                    if ($row['station_code'] !== '' || $row['ops_line'] !== 'L-'.$row['station_line']
-                        || count($lines) < 2 || in_array('', $lines, true) || $lines !== array_unique($lines)) {
-                        throw new RuntimeException("OPS {$row['ops_id']} requires distinct lines matching the OPS line list and an empty station code.");
+                    $codes = $row['station_code'] !== '' ? explode(';', $row['station_code']) : null;
+                    if (($codes !== null && (count($codes) !== count($lines) || in_array('', $codes, true) || count($codes) !== count(array_unique($codes))))
+                        || $row['ops_line'] !== 'L-'.implode('/', array_unique($lines))
+                        || count($lines) < 2 || in_array('', $lines, true) || ($codes === null && $lines !== array_unique($lines))) {
+                        throw new RuntimeException("OPS {$row['ops_id']} requires the approved OPS lines and one station code per line, or an empty code for full-name matching.");
                     }
                 }
                 if (isset($ids[$row['ops_id']]) || isset($names[$name])) {

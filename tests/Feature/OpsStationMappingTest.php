@@ -236,6 +236,72 @@ class OpsStationMappingTest extends TestCase
         $this->assertSame('2', AuditLog::latest('id')->first()->before_values['line_choices'][$second->id]['line_code']);
     }
 
+    #[TestWith(['267', 'INDERLOK', '1/5', 'Inderlok', 'Inderlok'])]
+    #[TestWith(['290', 'RAJIV CHOWK', '2/3', 'Rajiv Chowk', 'Rajiv Chowk'])]
+    #[TestWith(['332', 'KIRTI NAGAR', '3/5', 'Kirtinagar', 'Kirti Nagar'])]
+    #[TestWith(['340', 'MANDI HOUSE', '3/6', 'Mandi House', 'Mandi House'])]
+    #[TestWith(['492', 'DWARKA SECTOR 21', '3/AEL', 'DWARKA 21', 'DWARKA 21'])]
+    public function test_reviewed_interchanges_keep_both_explicit_targets(string $id, string $name, string $lines, string $firstName, string $secondName): void
+    {
+        $targets = [];
+        foreach (explode('/', $lines) as $index => $code) {
+            $line = Line::query()->create(['code' => $code, 'name' => 'Metro '.$code, 'is_active' => true]);
+            $targets[] = Station::factory()->create([
+                'code' => 'CHOICE-'.$index, 'name' => $index === 0 ? $firstName : $secondName,
+                'line_id' => $line->id, 'line_code' => $code,
+            ]);
+        }
+        $file = $this->mappingFile([$this->row([
+            'ops_id' => $id, 'ops_name' => $name, 'ops_line' => 'L-'.$lines, 'status' => 'choose_line',
+            'station_code' => 'CHOICE-0;CHOICE-1', 'station_line' => $lines, 'reason' => 'Both candidates approved by owner.',
+        ])]);
+
+        $this->artisan('sso:stations-import', ['file' => $file])->assertSuccessful();
+        $this->artisan('sso:stations-import', ['file' => $file])->assertSuccessful();
+
+        $this->assertSame(array_map(fn ($station) => $station->id, $targets),
+            app(OpsStationMappingService::class)->memoChoices($name)->modelKeys());
+        $this->assertDatabaseCount('audit_logs', 1);
+        $targets[1]->update(['is_active' => false]);
+        $this->expectException(SsoAuthenticationException::class);
+        app(OpsStationMappingService::class)->forLogin($name);
+    }
+
+    public function test_duplicate_full_names_do_not_silently_select_one_mapping(): void
+    {
+        $station = Station::factory()->create();
+        foreach ([262, 600] as $id) {
+            OpsStationMapping::query()->create([
+                'ops_id' => $id, 'ops_name' => 'KASHMERE GATE', 'normalized_name' => 'KASHMERE GATE',
+                'ops_line' => 'L-1', 'station_id' => $station->id, 'status' => 'mapped', 'reason' => 'Test duplicate.',
+            ]);
+        }
+
+        $this->expectException(SsoAuthenticationException::class);
+        $this->expectExceptionMessage('station_mapping_required');
+        app(OpsStationMappingService::class)->forLogin('KASHMERE GATE');
+    }
+
+    public function test_north_pitampura_keeps_both_approved_stations_on_line_eight(): void
+    {
+        $line = Line::query()->create(['code' => '8', 'name' => 'Magenta Line', 'is_active' => true]);
+        foreach (['NPPR' => 'Haiderpur Village', 'PHVR' => 'Uttari Pitampura-Prashant Vihar'] as $code => $name) {
+            Station::factory()->create(['code' => $code, 'name' => $name, 'line_id' => $line->id, 'line_code' => '8']);
+        }
+        $row = $this->row([
+            'ops_id' => '507', 'ops_name' => 'North Pitampura', 'ops_line' => 'L-8',
+            'status' => 'choose_line', 'station_code' => 'NPPR;PHVR', 'station_line' => '8/8',
+        ]);
+
+        $this->artisan('sso:stations-import', ['file' => $this->mappingFile([$row])])->assertSuccessful();
+
+        $this->assertSame(['NPPR', 'PHVR'], app(OpsStationMappingService::class)->memoChoices('NORTH PITAMPURA')->pluck('code')->all());
+        $migration = require database_path('migrations/2026_12_31_144410_add_approved_names_to_ops_station_line_choices.php');
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Cannot roll back while a mapping has multiple approved stations on the same line.');
+        $migration->down();
+    }
+
     private function row(array $overrides = []): array
     {
         return array_replace([

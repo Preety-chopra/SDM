@@ -18,7 +18,7 @@ class OpsStationMapping extends Model
     public function lineStations(): BelongsToMany
     {
         return $this->belongsToMany(Station::class, 'ops_station_line_choices', 'mapping_id', 'station_id')
-            ->withPivot('line_code')->orderByPivot('line_code');
+            ->withPivot(['line_code', 'station_name'])->orderByPivot('line_code')->orderBy('stations.id');
     }
 
     protected function casts(): array

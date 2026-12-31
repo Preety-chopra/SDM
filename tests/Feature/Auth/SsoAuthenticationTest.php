@@ -539,6 +539,29 @@ class SsoAuthenticationTest extends TestCase
         $this->assertStringStartsWith('L-2/KGM/CFA/', $memo->serial_number);
     }
 
+    public function test_north_pitampura_offers_two_named_stations_on_line_eight(): void
+    {
+        $this->signInAtInterchange();
+        $line = Line::query()->create(['code' => '8', 'name' => 'Magenta Line', 'is_active' => true]);
+        $targets = [];
+        foreach (['NPPR' => 'Haiderpur Village', 'PHVR' => 'Uttari Pitampura-Prashant Vihar'] as $code => $name) {
+            $targets[] = Station::factory()->create(['code' => $code, 'name' => $name, 'line_id' => $line->id, 'line_code' => '8']);
+        }
+        $this->artisan('sso:stations-import')->assertSuccessful();
+        $this->browser()->get('/sso-login?'.http_build_query(['token' => $this->token(['station' => 'North Pitampura'])]))
+            ->assertRedirect('/sdm-memos/create');
+
+        $form = $this->get(route('sdm-memos.create'))->assertOk()
+            ->assertSeeText('Line and station of incident')
+            ->assertSeeText('Haiderpur Village')->assertSeeText('Uttari Pitampura-Prashant Vihar');
+        $this->assertSame(array_map(fn ($target) => $target->id, $targets), $form->viewData('issuanceStations')->modelKeys());
+        foreach ($targets as $target) {
+            $this->post(route('sdm-memos.store'), ['station_id' => $target->id, 'service_type' => 'customer_facilitation'])
+                ->assertSessionHasNoErrors()->assertRedirect();
+            $this->assertSame($target->id, ServiceDeficiencyMemo::latest('id')->first()->station_id);
+        }
+    }
+
     private function signInAtInterchange(): array
     {
         $this->seed(RolesAndPermissionsSeeder::class);

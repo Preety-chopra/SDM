@@ -11,9 +11,11 @@ final class OpsStationMappingRepository implements OpsStationMappingRepositoryIn
 {
     public function findByNormalizedName(string $name): ?OpsStationMapping
     {
-        return OpsStationMapping::query()
+        $matches = OpsStationMapping::query()
             ->with(['station', 'lineStations.metroLine', 'lineStations.lineSection'])
-            ->where('normalized_name', $name)->first();
+            ->where('normalized_name', $name)->limit(2)->get();
+
+        return $matches->count() === 1 ? $matches->first() : null;
     }
 
     public function lockForImport(): Collection

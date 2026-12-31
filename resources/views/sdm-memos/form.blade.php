@@ -29,6 +29,7 @@
     $isStationManagerConfirmation = request()->user()->hasRole(\App\Enums\UserRole::StationManager->value);
     $displayLineCode = \App\Support\LineCode::display($memo?->line_code ?? $station?->operationalLineCode());
     $displayLineName = $memo?->line_name ?? $station?->operationalLineName();
+    $sameLineChoices = $interchangeName && $issuanceStations->pluck('metroLine.code')->duplicates()->isNotEmpty();
     $confirmationFields = [
         $selectIssuanceLine
             ? ['label' => 'Line', 'name' => 'line_code']
@@ -36,7 +37,9 @@
                 ? ['label' => 'Line', 'name' => 'station_id', 'optionData' => 'line']
                 : ['label' => 'Line', 'value' => collect([$displayLineCode, $displayLineName])->filter()->join(' · ')]),
         $interchangeName
-            ? ['label' => 'Station', 'value' => $interchangeName]
+            ? ($sameLineChoices
+                ? ['label' => 'Station', 'name' => 'station_id', 'optionData' => 'stationName']
+                : ['label' => 'Station', 'value' => $interchangeName])
             : ($issuanceStations->isNotEmpty()
                 ? ['label' => $selectIssuanceLine ? 'Station' : 'Inspected station', 'name' => 'station_id']
                 : ['label' => 'Station', 'value' => collect([$station?->code, $station?->name])->filter()->join(' · ')]),
@@ -117,11 +120,11 @@
                                 <p class="mt-1 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">{{ $interchangeName }}</p>
                             </div>
                             <div>
-                                <x-input-label for="station_id" value="Line of incident" required/>
+                                <x-input-label for="station_id" :value="$sameLineChoices ? 'Line and station of incident' : 'Line of incident'" required/>
                                 <select id="station_id" name="station_id" x-model="stationId" @change="syncContractor()" class="{{ $inputClass }}" required>
                                     <option value="">Select line</option>
                                     @foreach($issuanceStations as $choice)
-                                        <option value="{{ $choice->id }}" data-station-name="{{ $interchangeName }}" data-line="Line {{ $choice->metroLine->code }} · {{ $choice->metroLine->name }}">Line {{ $choice->metroLine->code }} · {{ $choice->metroLine->name }}</option>
+                                        <option value="{{ $choice->id }}" data-station-name="{{ $choice->name }}" data-line="Line {{ $choice->metroLine->code }} · {{ $choice->metroLine->name }}">Line {{ $choice->metroLine->code }} · {{ $choice->metroLine->name }} @if($sameLineChoices) · {{ $choice->name }} ({{ $choice->code }}) @endif</option>
                                     @endforeach
                                 </select>
                                 <x-input-error :messages="$errors->get('station_id')" class="mt-2"/>
