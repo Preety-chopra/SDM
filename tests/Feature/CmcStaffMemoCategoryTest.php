@@ -31,7 +31,7 @@ class CmcStaffMemoCategoryTest extends TestCase
     #[TestWith(['urgent_pending_action', 'Pending SDMs'])]
     #[TestWith(['processed', 'Processed SDMs'])]
     #[TestWith(['reverted', 'Reverted SDMs'])]
-    public function test_cmc_staff_have_matching_category_tabs_and_sidebar_submenus(?string $category, string $activeLabel): void
+    public function test_cmc_staff_have_category_tabs_and_sidebar_submenus_with_drafts(?string $category, string $activeLabel): void
     {
         $staff = $this->staff();
 
@@ -44,8 +44,12 @@ class CmcStaffMemoCategoryTest extends TestCase
 
         foreach (['//nav[@aria-label="SDM categories"]', '//ul[@aria-label="SDM submenus"]'] as $navigation) {
             $links = $xpath->query($navigation.'//a');
-            $this->assertSame(['All SDMs', 'Pending SDMs', 'Processed SDMs', 'Reverted SDMs'], array_map(
-                fn ($link): string => trim($link->textContent), iterator_to_array($links),
+            $expectedLabels = ['All SDMs', 'Pending SDMs', 'Processed SDMs', 'Reverted SDMs'];
+            if ($navigation === '//ul[@aria-label="SDM submenus"]') {
+                $expectedLabels[] = 'Drafts';
+            }
+            $this->assertSame($expectedLabels, array_map(
+                fn ($link): string => trim($xpath->query('./span[1]', $link)->item(0)?->textContent ?? $link->textContent), iterator_to_array($links),
             ));
             $this->assertSame($activeLabel, trim($xpath->query($navigation.'//a[@aria-current="page"]')->item(0)?->textContent ?? ''));
             $this->assertSame(route('sdm-memos.index', ['category' => 'processed']), $links->item(2)->getAttribute('href'));

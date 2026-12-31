@@ -88,7 +88,7 @@ class CmcTeamLeadMemoTableTest extends TestCase
         $this->assertSame($expectedLine, CmcSdmTableRow::fromMemo($assignmentMemo)['line']);
     }
 
-    public function test_submitted_on_suggestions_filter_by_the_displayed_submission_date(): void
+    public function test_submitted_on_calendar_filters_by_the_displayed_submission_date_without_suggestions(): void
     {
         $cmcSm = $this->user(UserRole::CmcTeamLead, 'CMC-SM-DATE');
         $matching = $this->memoAtStage('CMC-DATE-MATCH', $cmcSm, WorkflowStepType::CmcAssignment);
@@ -100,8 +100,9 @@ class CmcTeamLeadMemoTableTest extends TestCase
             'submitted_date_from' => '2026-12-01', 'submitted_date_to' => '2026-12-01',
         ]))->assertOk()
             ->assertViewHas('memos', fn ($memos): bool => $memos->pluck('id')->all() === [$matching->id])
-            ->assertSee('data-from="submitted_date_from" data-to="submitted_date_to"', false)
-            ->assertSee('>01-12-2026</option>', false);
+            ->assertSee('name="submitted_date_from" type="date"', false)
+            ->assertSee('name="submitted_date_to" type="date"', false)
+            ->assertDontSee('aria-label="Suggested dates"', false);
     }
 
     public function test_am_line_and_cmc_workflow_roles_use_the_cmc_sm_header_filter_table(): void

@@ -33,8 +33,8 @@
         <div class="mt-3 grid gap-3 md:grid-cols-3" x-show="selectedClauses.includes('{{ $clause->id }}')">
             <input type="hidden" name="{{ $itemName }}[contract_penalty_clause_id]" value="{{ $clause->id }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')">
             @if($clause->calculation_type === \App\Enums\PenaltyCalculationType::PerDayPerWorker)
-                <div><x-input-label :for="$itemId.'-days'" value="Days"/><input id="{{ $itemId }}-days" name="{{ $itemName }}[calculation_inputs][days]" type="number" min="0" value="{{ old("$itemKey.calculation_inputs.days", data_get($prefillItem, 'calculation_inputs.days')) }}" data-calculation-clause="{{ $clause->id }}" data-calculation-field="days" @input="updateCalculation('{{ $clause->id }}', 'days', $event.target.value)" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')"></div>
-                <div><x-input-label :for="$itemId.'-workers'" value="Workmen"/><input id="{{ $itemId }}-workers" name="{{ $itemName }}[calculation_inputs][workers]" type="number" min="0" value="{{ old("$itemKey.calculation_inputs.workers", data_get($prefillItem, 'calculation_inputs.workers')) }}" data-calculation-clause="{{ $clause->id }}" data-calculation-field="workers" @input="updateCalculation('{{ $clause->id }}', 'workers', $event.target.value)" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')"></div>
+                <div><x-input-label :for="$itemId.'-days'" value="Days"/><input id="{{ $itemId }}-days" name="{{ $itemName }}[calculation_inputs][days]" data-integer="true" type="number" min="0" value="{{ old("$itemKey.calculation_inputs.days", data_get($prefillItem, 'calculation_inputs.days')) }}" data-calculation-clause="{{ $clause->id }}" data-calculation-field="days" @input="updateCalculation('{{ $clause->id }}', 'days', $event.target.value)" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')"></div>
+                <div><x-input-label :for="$itemId.'-workers'" value="Workmen"/><input id="{{ $itemId }}-workers" name="{{ $itemName }}[calculation_inputs][workers]" data-integer="true" type="number" min="0" value="{{ old("$itemKey.calculation_inputs.workers", data_get($prefillItem, 'calculation_inputs.workers')) }}" data-calculation-clause="{{ $clause->id }}" data-calculation-field="workers" @input="updateCalculation('{{ $clause->id }}', 'workers', $event.target.value)" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')"></div>
             @elseif($clause->calculation_type === \App\Enums\PenaltyCalculationType::FixedPlusCost)
                 <div><x-input-label :for="$itemId.'-additional-cost'" value="Loss/damage cost"/><input id="{{ $itemId }}-additional-cost" name="{{ $itemName }}[calculation_inputs][additional_cost]" type="number" min="0" step="1" value="{{ old("$itemKey.calculation_inputs.additional_cost", $wholeAmountInput(data_get($prefillItem, 'calculation_inputs.additional_cost'))) }}" data-calculation-clause="{{ $clause->id }}" data-calculation-field="additional_cost" @input="updateCalculation('{{ $clause->id }}', 'additional_cost', $event.target.value)" class="{{ $inputClass }}" :disabled="!selectedClauses.includes('{{ $clause->id }}')"></div>
             @endif
@@ -49,6 +49,7 @@
 @endforeach
 <button
     type="button"
+    data-add-assessment-clause
     x-cloak
     x-show="! showAllClauses"
     @click="showAllClauses = true"

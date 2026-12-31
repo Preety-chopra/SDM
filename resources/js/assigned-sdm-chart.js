@@ -3,7 +3,7 @@ import { Chart, registerables } from 'chart.js';
 Chart.register(...registerables);
 
 const colors = {
-    customer_facilitation: '#047857', token_vending: '#0369a1', watch_and_ward: '#92400e',
+    customer_facilitation: '#F6AA54', token_vending: '#0369a1', watch_and_ward: '#9FDEF0',
     marshal: '#6d28d9', baggage_handling: '#be123c',
 };
 
@@ -30,7 +30,7 @@ export const stackedCountLabelsPlugin = {
                 if (!value || !bar) return;
                 total += value;
                 top = Math.min(top, bar.y);
-                ctx.fillStyle = '#ffffff';
+                ctx.fillStyle = ['#F6AA54', '#9FDEF0'].includes(dataset.backgroundColor) ? '#111827' : '#ffffff';
                 ctx.fillText(String(value), bar.x, (bar.y + bar.base) / 2);
             });
 
@@ -59,11 +59,11 @@ export function createAssignedSdmChart(config, ChartClass = Chart) {
             return this.rows.some((row) => row.counts.some((count) => count > 0));
         },
         get widthClass() {
-            if (this.rows.length > 48) return 'min-w-[576rem]';
-            if (this.rows.length > 24) return 'min-w-[288rem]';
-            if (this.rows.length > 12) return 'min-w-[144rem]';
-            if (this.rows.length > 6) return 'min-w-[72rem]';
-            return 'min-w-[40rem]';
+            if (this.rows.length > 48) return 'min-w-[288rem]';
+            if (this.rows.length > 24) return 'min-w-[144rem]';
+            if (this.rows.length > 12) return 'min-w-[72rem]';
+            if (this.rows.length > 6) return 'min-w-[36rem]';
+            return 'min-w-[24rem]';
         },
         total(row) {
             return row.counts.reduce((sum, count) => sum + count, 0);
@@ -74,7 +74,17 @@ export function createAssignedSdmChart(config, ChartClass = Chart) {
                 const textColor = dark ? '#d1d5db' : '#4b5563';
                 chart = new ChartClass(this.$refs.stacked, {
                     type: 'bar',
-                    plugins: [stackedCountLabelsPlugin],
+                    plugins: [stackedCountLabelsPlugin, {
+                        id: 'assignedSdmStationNames',
+                        afterEvent: (activeChart, { event }) => {
+                            const axis = activeChart.scales.x;
+                            const overStationLabel = this.selectedLine && event.type !== 'mouseout'
+                                && event.x >= axis.left && event.x <= axis.right
+                                && event.y >= axis.top && event.y <= axis.bottom;
+                            const station = overStationLabel ? this.rows[axis.getValueForPixel(event.x)] : null;
+                            activeChart.canvas.title = station?.name ?? '';
+                        },
+                    }],
                     data: this.chartData(),
                     options: {
                         responsive: true,
@@ -87,7 +97,13 @@ export function createAssignedSdmChart(config, ChartClass = Chart) {
                         },
                         plugins: {
                             legend: { display: false },
-                            tooltip: { callbacks: { footer: (items) => `Total: ${items.reduce((sum, item) => sum + item.parsed.y, 0)}` } },
+                            tooltip: { callbacks: {
+                                title: (items) => {
+                                    const row = this.rows[items[0]?.dataIndex];
+                                    return row?.name ? `${row.label} — ${row.name}` : row?.label ?? '';
+                                },
+                                footer: (items) => `Total: ${items.reduce((sum, item) => sum + item.parsed.y, 0)}`,
+                            } },
                         },
                         scales: {
                             x: {
@@ -113,7 +129,7 @@ export function createAssignedSdmChart(config, ChartClass = Chart) {
                     label: service.label,
                     data: this.rows.map((row) => row.counts[index]),
                     backgroundColor: colors[service.service_type],
-                    maxBarThickness: 80,
+                    maxBarThickness: 40,
                 })),
             };
         },
@@ -130,6 +146,7 @@ export function createAssignedSdmChart(config, ChartClass = Chart) {
             this.$nextTick(() => this.$refs.lineSelect?.focus());
         },
         refresh() {
+            chart.canvas.title = '';
             chart.data = this.chartData();
             chart.update();
         },

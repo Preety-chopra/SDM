@@ -67,7 +67,7 @@
 <section data-table-output-ignore data-table-pagination-ignore class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div><h3 class="font-semibold text-gray-900 dark:text-white">Contract assessment</h3><p class="mt-1 text-sm text-gray-500">{{ $memo->serviceContract?->contract_number }} · {{ $memo->service_type->label() }}</p></div>
-        @if($currentStep)<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Current: {{ $isLineManagerViewer ? $memoStatusLabel : $memo->currentWorkflowStageLabel(auth()->user()) }}</span>@endif
+        @if($currentStep)<span class="rounded-md bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Current: {{ $isLineManagerViewer ? $memoStatusLabel : $memo->currentWorkflowStageLabel(auth()->user()) }}</span>@endif
     </div>
 
     
@@ -247,7 +247,7 @@
                                     <h5 class="text-sm font-semibold leading-5 text-gray-950 dark:text-white">SDM created</h5>
                                     <p class="text-xs leading-5 text-gray-600 dark:text-gray-300">Created by <strong>{{ $memo->creator?->name ?? 'Unknown user' }}</strong>@if($memo->creator?->employee_number) · {{ $memo->creator->employee_number }}@endif</p>
                                 </div>
-                                <span class="shrink-0 rounded-full bg-emerald-200 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100">Created</span>
+                                <span class="shrink-0 rounded-md bg-emerald-200 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100">Created</span>
                             </div>
                             <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">{{ $memo->created_at?->format('d-m-Y H:i') }}</p>
                         </div>
@@ -308,7 +308,7 @@
                                                 <h5 class="text-sm font-semibold leading-5 text-gray-950 dark:text-white">{{ $isCurrent ? $memo->currentWorkflowStageLabel(auth()->user()) : $step->stage->label() }}</h5>
                                                 <p class="text-xs leading-5 text-gray-600 dark:text-gray-300">Assigned to <strong>{{ $step->assigned_name }}</strong>@if($step->assigned_employee_number) · {{ $step->assigned_employee_number }}@endif</p>
                                             </div>
-                                            <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide {{ $statusClasses }}">{{ $statusLabel }}</span>
+                                            <span class="shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide {{ $statusClasses }}">{{ $statusLabel }}</span>
                                         </div>
                                         @if($step->acted_at)<p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">{{ $statusLabel }} by {{ $step->actor_name }} on {{ $step->acted_at->format('d-m-Y H:i') }}</p>@endif
                                         @if(filled($step->remarks))<p class="mt-1.5 whitespace-pre-wrap break-words rounded-md bg-white/60 px-2.5 py-1.5 text-xs leading-5 text-gray-700 dark:bg-black/10 dark:text-gray-200">{{ $step->remarks }}</p>@endif
@@ -351,6 +351,8 @@
             action="{{ route('sdm-memos.workflow.store', $memo) }}"
             class="mt-4 flex flex-col gap-5"
             x-data="sdmActionForm"
+            data-sdm-validate="true"
+            data-sdm-requires-assessment="{{ $assessmentStage ? 'true' : 'false' }}"
             @submit="requestSdmConfirmation($event)"
             data-confirmation-show-action="{{ $isStationManagerConfirmation || $lineReviewStage ? 'false' : 'true' }}"
             data-confirmation-layout="{{ $lineReviewStage ? 'line-manager' : ($isStationManagerConfirmation ? 'station-manager' : 'default') }}"
@@ -360,7 +362,7 @@
             @if($assignmentStage)
                 <div>
                     <x-input-label for="cmc_staff_id" value="Assign CMC Staff" required/>
-                    <select id="cmc_staff_id" name="cmc_staff_id" class="{{ $inputClass }}" required>
+                    <select id="cmc_staff_id" name="cmc_staff_id" class="{{ $inputClass }}" required data-required-actions="assign">
                         <option value="">Select CMC Staff</option>
                         @foreach($cmcStaffUsers as $cmcUser)
                             <option value="{{ $cmcUser->id }}" @selected((string) old('cmc_staff_id') === (string) $cmcUser->id)>{{ $cmcUser->name }}@if($cmcUser->employee_number) · {{ $cmcUser->employee_number }}@endif</option>
@@ -396,8 +398,8 @@
                             </div> --}}
                         </dl>
 
-                        <input type="hidden" name="negative_points" x-model="negativePoints">
-                        <input type="hidden" name="proposed_total" x-model="proposedTotal">
+                        <input type="hidden" name="negative_points" x-model="negativePoints" data-integer="true" data-min="0">
+                        <input type="hidden" name="proposed_total" x-model="proposedTotal" data-whole-rupees="true" data-min="0">
 
                     @endif
                     @if($staffAssessmentTotals !== null)
@@ -422,17 +424,17 @@
                         <p id="assessment-proposed-total-error" x-cloak x-show="proposedTotalError" x-text="proposedTotalError" role="status" class="mt-2 text-sm text-red-600 dark:text-red-400"></p>
                         <x-input-error :messages="$errors->get('proposed_total')" class="mt-2"/>
                     </div>
-                    <div><x-input-label value="Negative points" required/><input name="negative_points" type="number" min="0" value="{{ old('negative_points', $negativePointsPrefill) }}" x-model="negativePoints" class="{{ $inputClass }}" required></div>
-                    <x-memo-staff-action-select :value="$proposedStaffAction->value" :suggested-action="$proposedStaffAction->label()" />
+                    <div><x-input-label value="Negative points" required/><input name="negative_points" type="number" min="0" value="{{ old('negative_points', $negativePointsPrefill) }}" data-integer="true" x-model="negativePoints" class="{{ $inputClass }}" required></div>
+                    <x-memo-staff-action-select :value="$proposedStaffAction->value" :suggested-action="$proposedStaffAction->label()" required-actions="forward" />
                 </div>
                 <div>
                     <x-input-label for="assessment_pdf" value="Assessment PDF (optional)"/>
-                    <input id="assessment_pdf" name="assessment_pdf" type="file" accept=".pdf,application/pdf" class="{{ $inputClass }} p-2">
+                    <input id="assessment_pdf" name="assessment_pdf" type="file" accept=".pdf,application/pdf" data-max-file-size="10485760" class="{{ $inputClass }} p-2">
                     <p class="mt-1 text-xs text-emerald-800 dark:text-emerald-200">PDF only, up to 10 MB.</p>
                     <x-input-error :messages="$errors->get('assessment_pdf')" class="mt-2"/>
                 </div>
             @elseif($latestAssessment?->status === 'proposed' && ($cmcVerificationStage || $amCmcToDgmStage || $dgmStage))
-                <x-memo-staff-action-select :value="$latestAssessment->staff_action" />
+                <x-memo-staff-action-select :value="$latestAssessment->staff_action" required-actions="" />
             @endif
             @if($showAttachmentsInLineAction)
                 @include('sdm-memos.partials.attachments')
@@ -440,7 +442,7 @@
             @unless($assignmentStage)
                 <div>
                     <x-input-label for="workflow-remarks" :value="$remarksLabel" :required="$dgmStage || $cmcVerificationStage || $amCmcToDgmStage"/>
-                    <x-remarks-input id="workflow-remarks" name="remarks" rows="3" class="{{ $inputClass }}" />
+                    <x-remarks-input id="workflow-remarks" name="remarks" rows="3" data-required-actions="return return_to_line return_to_cmc_manager return_to_cmc_sm cancel cancel_after_counselling" class="{{ $inputClass }}" />
                     <x-input-error :messages="$errors->get('remarks')" class="mt-2"/>
                 </div>
             @endunless
@@ -455,7 +457,7 @@
                     <x-input-error :messages="$errors->get('forward_to_employee_number')" class="mt-2"/>
                 </div>
             @endif
-            @if($dgmStage && $latestAssessment?->cap_warning)<label class="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200"><input type="checkbox" name="cap_acknowledged" value="1" class="rounded border-gray-300 text-emerald-700"> <span>I acknowledge the advisory 10% monthly-bill warning. <span data-required-marker aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span><span class="sr-only"> (required for approval)</span></span></label>@endif
+            @if($dgmStage && $latestAssessment?->cap_warning)<label class="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200"><input type="checkbox" name="cap_acknowledged" value="1" data-required-actions="approve" class="rounded border-gray-300 text-emerald-700"> <span>I acknowledge the advisory 10% monthly-bill warning. <span data-required-marker aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span><span class="sr-only"> (required for approval)</span></span></label>@endif
             <div class="flex flex-wrap justify-end gap-3">
                 @if($cmcRevertLabel)
                     <x-memo-revert-button :memo="$memo" :label="$cmcRevertLabel" />
@@ -594,6 +596,7 @@
                     <select id="reassign_cmc_staff_id" name="cmc_staff_id" class="{{ $inputClass }}" required>
                         <option value="">Select CMC Staff</option>
                         @foreach($cmcStaffUsers as $cmcUser)
+                            @continue($cmcUser->id === $memo->cmc_staff_id)
                             <option value="{{ $cmcUser->id }}" @selected((string) old('cmc_staff_id', $memo->cmc_staff_id) === (string) $cmcUser->id)>
                                 {{ $cmcUser->name }}@if($cmcUser->employee_number) · {{ $cmcUser->employee_number }}@endif
                             </option>
@@ -654,11 +657,11 @@
                 </div>
                 <div>
                     <x-input-label value="Signed letter" required/>
-                    <input name="letter" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" class="{{ $inputClass }} p-2" required>
+                    <input name="letter" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" data-max-file-size="20971520" class="{{ $inputClass }} p-2" required>
                 </div>
                 <div class="md:col-span-2">
                     <x-input-label value="Delivery details" required/>
-                    <textarea name="delivery_details" class="{{ $inputClass }}" required></textarea>
+                    <textarea name="delivery_details" maxlength="5000" class="{{ $inputClass }}" required></textarea>
                 </div>
                 <button class="rounded-lg bg-emerald-700 px-5 py-2.5 font-semibold text-white md:col-span-2">Issue signed letter</button>
             </form>
@@ -670,7 +673,7 @@
                     <h4 class="font-semibold">Record objection</h4>
                     <div>
                         <x-input-label value="Objection received date" required/>
-                        <input name="received_at" type="date" class="{{ $inputClass }}" required>
+                        <input name="received_at" type="date" min="{{ $memo->currentPenaltyLetter?->issued_at?->toDateString() }}" max="{{ $memo->currentPenaltyLetter?->objection_due_at?->toDateString() }}" class="{{ $inputClass }}" required>
                     </div>
                     <div>
                         <x-input-label value="Objection remarks" required/>
@@ -678,14 +681,14 @@
                     </div>
                     <div>
                         <x-input-label value="Supporting attachment (optional)"/>
-                        <input name="attachment" type="file" class="{{ $inputClass }} p-2"></div>
+                        <input name="attachment" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" data-max-file-size="20971520" class="{{ $inputClass }} p-2"></div>
                         <button class="rounded-lg bg-amber-600 px-4 py-2 font-semibold text-white">Record and reassess</button>
                     </form>
                     <form method="POST" action="{{ route('sdm-memos.no-objection.store', $memo) }}" class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
                         @csrf
                         <h4 class="font-semibold">No objection received</h4>
                         <p class="mt-2 text-sm text-gray-500">Available after {{ $memo->currentPenaltyLetter?->objection_due_at?->format('d-m-Y') }}.</p>
-                        <button class="mt-3 rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white">Confirm no objection</button>
+                        <button @disabled(! now()->startOfDay()->gt($memo->currentPenaltyLetter?->objection_due_at)) class="mt-3 rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Confirm no objection</button>
                     </form>
                 </div>
         @endif
@@ -698,7 +701,7 @@
                 </div>
                 <div>
                     <x-input-label value="Bill/reference number" required/>
-                    <input name="bill_reference" class="{{ $inputClass }}" required>
+                    <input name="bill_reference" maxlength="100" class="{{ $inputClass }}" required>
                 </div>
                 <div>
                     <x-input-label value="Deduction date" required/>
@@ -706,7 +709,7 @@
                 <div>
                     <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Approved amount</p>
                     <p class="mt-1 font-semibold tabular-nums">₹{{ \App\Support\WholeRupees::format($approvedTotal) }}</p>
-                    <input type="hidden" name="amount" value="{{ $approvedTotal }}">
+                    <input type="hidden" name="amount" value="{{ $approvedTotal }}" data-min="0" data-equals="{{ $approvedTotal }}" required>
                 </div>
                 <button class="rounded-lg bg-emerald-700 px-5 py-2.5 font-semibold text-white md:col-span-2">Record deduction and close</button>
             </form>

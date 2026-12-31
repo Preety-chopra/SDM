@@ -23,7 +23,7 @@
                         <h2 id="quick-actions-heading" class="text-lg font-bold text-gray-950 dark:text-white">Quick actions</h2>
                         <p class="text-sm text-gray-500 dark:text-gray-400">Your most useful tools, one click away.</p>
                     </div>
-                    <span class="hidden rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 sm:inline-flex">Direct access</span>
+                    <span class="hidden rounded-md bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 sm:inline-flex">Direct access</span>
                 </div>
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
@@ -176,7 +176,7 @@
                                     </div>
 
                                     <span @class([
-                                        'inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-bold',
+                                        'inline-flex shrink-0 items-center rounded-md px-2.5 py-1 text-xs font-bold',
                                         'bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:ring-amber-800' => $hasPendingMemos,
                                         'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-900' => ! $hasPendingMemos,
                                     ])>

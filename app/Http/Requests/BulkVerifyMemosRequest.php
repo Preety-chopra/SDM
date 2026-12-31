@@ -10,8 +10,6 @@ class BulkVerifyMemosRequest extends FormRequest
 {
     public const PENDING_CATEGORIES = ['pending', 'pending_action', 'urgent_pending_action'];
 
-    private const PAGE_SIZE = 15;
-
     public function authorize(): bool
     {
         return $this->user()->can('bulkVerify', ServiceDeficiencyMemo::class);
@@ -21,7 +19,7 @@ class BulkVerifyMemosRequest extends FormRequest
     {
         return [
             'category' => ['nullable', Rule::in(self::PENDING_CATEGORIES)],
-            'memo_ids' => ['required', 'array', 'list', 'min:1', 'max:'.self::PAGE_SIZE],
+            'memo_ids' => ['required', 'array', 'list', 'min:1'],
             'memo_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
         ];
     }

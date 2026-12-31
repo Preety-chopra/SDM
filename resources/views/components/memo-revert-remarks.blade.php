@@ -1,7 +1,7 @@
 @props(['memo'])
 
 @if($label = $memo->revertedStageLabel(auth()->user()))
-    <span aria-label="Reverted SDM" class="mt-2 inline-flex max-w-xs whitespace-normal rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-200">{{ $label }}</span>
+    <span aria-label="Reverted SDM" class="mt-2 inline-flex max-w-xs whitespace-normal rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-200">{{ $label }}</span>
 @endif
 
 @if($remarks = $memo->revertRemarks(auth()->user()))

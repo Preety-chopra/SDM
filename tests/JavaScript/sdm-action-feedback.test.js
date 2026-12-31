@@ -2,6 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSdmActionFeedback } from '../../resources/js/sdm-action-feedback.js';
 
+test('selection errors open the existing popup and restore focus to the selection control', () => {
+    const state = feedback();
+    let focused = false;
+    state.showActionValidationError({ detail: {
+        messages: ['Select at least one contractual clause before forwarding.'],
+        field: { focus: () => { focused = true; } },
+    } });
+
+    assert.equal(state.type, 'error');
+    assert.equal(state.$refs.dialog.open, true);
+    assert.deepEqual(state.messages, ['Select at least one contractual clause before forwarding.']);
+    state.dismiss();
+    assert.equal(focused, true);
+});
+
 const feedback = (messages = []) => {
     const dialog = { open: false, showModal() { this.open = true; }, close() { this.open = false; } };
     const state = createSdmActionFeedback();

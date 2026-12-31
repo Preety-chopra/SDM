@@ -25,6 +25,8 @@
         id="{{ $name }}"
         name="{{ $name }}"
         type="text"
+        required
+        maxlength="100"
         x-model="query"
         @input="open = true"
         @focus="open = true"

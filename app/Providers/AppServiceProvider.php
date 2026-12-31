@@ -63,9 +63,12 @@ use App\Support\TableDateSorting;
 use App\Support\TablePagination;
 use App\View\Composers\NavigationComposer;
 use Closure;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -116,6 +119,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        foreach ([
+            'exports' => 30,
+            'sdm-staff-lookups' => 60,
+            'recall-staff-lookups' => 60,
+            'operator-suggestions' => 60,
+            'imports' => 5,
+            'feedback' => 10,
+        ] as $name => $maxAttempts) {
+            RateLimiter::for($name, fn (Request $request): Limit => Limit::perMinute($maxAttempts)
+                ->by($request->user()->getAuthIdentifier()));
+        }
+
         Paginator::defaultView('pagination.table');
         Gate::policy(AftCashCheckReport::class, AftCashCheckReportPolicy::class);
         Password::defaults(fn (): Password => Password::min(8)->mixedCase()->numbers()->rules([

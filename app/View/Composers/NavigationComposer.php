@@ -32,6 +32,9 @@ final class NavigationComposer
             'navigationRoles' => $this->roles->managedRoles(),
             'unreadMemoCounts' => $user?->can('viewAny', ServiceDeficiencyMemo::class)
                 ? $this->memos->unreadCountsFor($user) : [],
+            'savedDraftCount' => $user?->can('viewAny', ServiceDeficiencyMemo::class)
+                && $user->can('create', ServiceDeficiencyMemo::class)
+                ? $this->memos->countDraftsBy($user) : 0,
             'feedbackInboxUrl' => $feedbackInboxUrl,
             'unreadFeedbackReplyCount' => $user && $feedbackInboxUrl ? $this->feedback->unreadReplyCount($user) : 0,
             'pendingCashCheckCount' => $user?->can('viewAny', AftCashCheckReport::class)

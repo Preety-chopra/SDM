@@ -21,21 +21,28 @@ class LineSdmSidebarTest extends TestCase
 
     #[TestWith(['station_manager'])]
     #[TestWith(['assistant_manager'])]
-    public function test_line_sidebar_links_to_four_queues_from_other_pages(string $role): void
+    public function test_line_sidebar_links_to_queues_and_permitted_drafts_from_other_pages(string $role): void
     {
         $user = $this->manager($role);
         $response = $this->actingAs($user)->get(route('profile.edit'))->assertOk();
         $links = $this->links($response->getContent());
 
-        $this->assertSame(['All SDMs', 'Pending SDMs', 'Transferred SDMs', 'Reverted SDMs'], array_map(
-            fn (\DOMElement $link): string => $link->getAttribute('title'), $links,
-        ));
-        $this->assertSame([
+        $expectedLabels = ['All SDMs', 'Pending SDMs', 'Transferred SDMs', 'Reverted SDMs'];
+        $expectedUrls = [
             route('sdm-memos.index', ['acknowledge_notifications' => 1]),
             route('sdm-memos.index', ['category' => 'pending']),
             route('sdm-memos.index', ['category' => 'transferred']),
             route('sdm-memos.index', ['category' => 'reverted']),
-        ], array_map(fn (\DOMElement $link): string => $link->getAttribute('href'), $links));
+        ];
+        if ($role === 'station_manager') {
+            $expectedLabels[] = 'Drafts';
+            $expectedUrls[] = route('sdm-memos.drafts');
+        }
+
+        $this->assertSame($expectedLabels, array_map(
+            fn (\DOMElement $link): string => $link->getAttribute('title'), $links,
+        ));
+        $this->assertSame($expectedUrls, array_map(fn (\DOMElement $link): string => $link->getAttribute('href'), $links));
         $this->assertSame([0, 0, 0, 0], $this->counts($response->getContent()));
     }
 
@@ -188,6 +195,6 @@ class LineSdmSidebarTest extends TestCase
             $this->assertCount(1, $badges);
 
             return (int) $badges->item(0)->getAttribute('data-sdm-unread-count');
-        }, $this->links($html));
+        }, array_values(array_filter($this->links($html), fn (\DOMElement $link): bool => $link->getAttribute('title') !== 'Drafts')));
     }
 }

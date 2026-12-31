@@ -284,13 +284,16 @@ class ServiceDeficiencyMemoController extends Controller
         return $isDirectCancellationStage && $user->can('act', $memo);
     }
 
-    public function drafts(Request $request): View
+    public function drafts(ListMemosRequest $request): View
     {
-        abort_unless($request->user()->isStationController(), 403);
         Gate::authorize('viewAny', ServiceDeficiencyMemo::class);
+        Gate::authorize('create', ServiceDeficiencyMemo::class);
+
+        $filters = array_filter($request->safe()->only(['updated_date']), filled(...));
 
         return view('sdm-memos.station-controller.drafts', [
-            'memos' => $this->memos->paginateDraftsBy($request->user()),
+            'memos' => $this->memos->paginateDraftsBy($request->user(), $filters),
+            'filters' => $filters,
         ]);
     }
 
@@ -421,7 +424,11 @@ class ServiceDeficiencyMemoController extends Controller
                 : null,
             'stationManagerCandidates' => $request->user()->can('reassignStationManager', $sdmMemo)
                 ? $this->users->enabledForRole(UserRole::StationManager)
-                    ->filter(fn (User $user): bool => filled($user->employee_number) && $user->id !== $request->user()->id)
+                    ->filter(fn (User $user): bool => filled($user->employee_number)
+                        && $user->id !== $request->user()->id
+                        && $user->id !== ($sdmMemo->workflow_version >= 2
+                            ? $sdmMemo->currentWorkflowStep?->assigned_to
+                            : $sdmMemo->approvals->firstWhere('role', WorkflowStage::StationManager)?->assigned_to))
                     ->values()
                 : collect(),
             'lineManagerCandidates' => ($sdmMemo->current_stage === WorkflowStage::StationManager

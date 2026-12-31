@@ -54,7 +54,8 @@ class StationControllerHeaderFilterTest extends TestCase
             ->assertSee('list="sdm-filter-form-serial-options"', false)
             ->assertSee('value="VISIBLE-SDM"', false)
             ->assertSee('value="SM-VISIBLE" label="Visible Manager"', false)
-            ->assertSee('>01-12-2026</option>', false)
+            ->assertSee('name="submitted_date_from" type="date"', false)
+            ->assertDontSee('aria-label="Suggested dates"', false)
             ->assertDontSee('PRIVATE-SDM')
             ->assertDontSee('SM-PRIVATE');
     }

@@ -47,64 +47,167 @@ final class SsoService
         return URL::query($launchUrl, ['state' => $state]);
     }
 
+    // public function login(#[\SensitiveParameter] string $token): string
+    // {
+    //     $this->requireSecureTransport();
+
+    //     try {
+    //         $claims = $this->tokens->verify($token);
+    //         $state = $this->request->session()->get('sso.state');
+    //         $startedAt = $this->request->session()->get('sso.started_at');
+    //         $now = now()->getTimestamp();
+
+    //         if (! is_string($state) || ! hash_equals($state, $claims['state']) || ! is_int($startedAt)
+    //             || $startedAt > $now || $now - $startedAt >= config('sso.max_lifetime')) {
+    //             throw new SsoAuthenticationException('invalid_browser_state');
+    //         }
+
+    //         $user = $this->users->findByLoginIdentifier($claims['userid']);
+    //         if ($user === null || ! $user->is_enabled) {
+    //             throw new SsoAuthenticationException('user_unavailable');
+    //         }
+
+    //         // The signed OPS station is the selection, just as on the normal login form.
+    //         $station = $this->stations->findActiveByCode($claims['station']);
+    //         if ($station === null) {
+    //             throw new SsoAuthenticationException('station_unavailable');
+    //         }
+
+    //         // Redis's add operation is atomic; never replace this with get followed by put.
+    //         $replayKey = 'sso:used:'.hash('sha256', $claims['iss']."\0".$claims['jti']);
+    //         if (! Cache::add($replayKey, true, $claims['time'] - $now + config('sso.clock_skew'))) {
+    //             throw new SsoAuthenticationException('token_already_used');
+    //         }
+    //     } catch (SsoAuthenticationException $exception) {
+    //         $this->reject($exception->reason, $exception->status);
+    //     }
+
+    //     $returnTo = $this->returnUrls->validated($this->request->session()->get('sso.pending_return_to'));
+
+    //     try {
+    //         return DB::transaction(function () use ($user, $station, $returnTo): string {
+    //             if ($previous = Auth::guard('web')->user()) {
+    //                 $this->audit->record($previous, $previous, 'auth.logout', after: ['reason' => 'sso_sign_in']);
+    //             }
+
+    //             $this->request->session()->invalidate();
+    //             $this->request->session()->regenerateToken();
+    //             Auth::guard('web')->login($user);
+    //             $destination = $this->loginSessions->initialize($this->request, $station->id);
+    //             if ($returnTo !== null) {
+    //                 $this->request->session()->put('sso.return_to', $returnTo);
+    //             }
+    //             $this->audit->record($user, $user, 'sso.login', after: ['station_id' => $station->id]);
+
+    //             return $destination;
+    //         });
+    //     } catch (Throwable $exception) {
+    //         // A database rollback cannot undo a guard or session change.
+    //         Auth::guard('web')->forgetUser();
+    //         $this->request->session()->invalidate();
+    //         $this->request->session()->regenerateToken();
+
+    //         throw $exception;
+    //     }
+    // }
+
+    
     public function login(#[\SensitiveParameter] string $token): string
     {
         $this->requireSecureTransport();
 
         try {
+            // Verify RS256 signature and JWT claims.
             $claims = $this->tokens->verify($token);
-            $state = $this->request->session()->get('sso.state');
-            $startedAt = $this->request->session()->get('sso.started_at');
-            $now = now()->getTimestamp();
+            logger()->info('OPS SSO TOKEN RECEIVED', [
+    'userid' => $claims['userid'],
+    'station' => $claims['station'],
+]);
 
-            if (! is_string($state) || ! hash_equals($state, $claims['state']) || ! is_int($startedAt)
-                || $startedAt > $now || $now - $startedAt >= config('sso.max_lifetime')) {
-                throw new SsoAuthenticationException('invalid_browser_state');
-            }
+            // Find OPS employee.
+            $user = $this->users->findByLoginIdentifier(
+                $claims['userid']
+            );
 
-            $user = $this->users->findByLoginIdentifier($claims['userid']);
-            if ($user === null || ! $user->is_enabled) {
+            if ($user === null || !$user->is_enabled) {
                 throw new SsoAuthenticationException('user_unavailable');
             }
 
-            // The signed OPS station is the selection, just as on the normal login form.
-            $station = $this->stations->findActiveByCode($claims['station']);
+            // Find authorized active station.
+            $station = $this->stations->findActiveByName(
+    $claims['station']
+);
+
             if ($station === null) {
                 throw new SsoAuthenticationException('station_unavailable');
             }
 
-            // Redis's add operation is atomic; never replace this with get followed by put.
-            $replayKey = 'sso:used:'.hash('sha256', $claims['iss']."\0".$claims['jti']);
-            if (! Cache::add($replayKey, true, $claims['time'] - $now + config('sso.clock_skew'))) {
+            // Prevent JWT replay.
+            $now = now()->getTimestamp();
+
+            $replayKey = 'sso:used:' .
+                hash('sha256', $claims['iss'] . "\0" . $claims['jti']);
+
+            $ttl = $claims['time'] - $now +
+                config('sso.clock_skew');
+
+            if (
+                $ttl <= 0 ||
+                !Cache::add($replayKey, true, $ttl)
+            ) {
                 throw new SsoAuthenticationException('token_already_used');
             }
+
         } catch (SsoAuthenticationException $exception) {
-            $this->reject($exception->reason, $exception->status);
+
+            $this->reject(
+                $exception->reason,
+                $exception->status
+            );
         }
 
-        $returnTo = $this->returnUrls->validated($this->request->session()->get('sso.pending_return_to'));
-
         try {
-            return DB::transaction(function () use ($user, $station, $returnTo): string {
+
+            return DB::transaction(function () use ($user, $station): string {
+
                 if ($previous = Auth::guard('web')->user()) {
-                    $this->audit->record($previous, $previous, 'auth.logout', after: ['reason' => 'sso_sign_in']);
+                    $this->audit->record(
+                        $previous,
+                        $previous,
+                        'auth.logout',
+                        after: ['reason' => 'sso_sign_in']
+                    );
                 }
 
+                // Regenerate authenticated session.
                 $this->request->session()->invalidate();
+
                 $this->request->session()->regenerateToken();
+
                 Auth::guard('web')->login($user);
-                $destination = $this->loginSessions->initialize($this->request, $station->id);
-                if ($returnTo !== null) {
-                    $this->request->session()->put('sso.return_to', $returnTo);
-                }
-                $this->audit->record($user, $user, 'sso.login', after: ['station_id' => $station->id]);
+
+                // Initialize employee station session.
+                $destination = $this->loginSessions->initialize(
+                    $this->request,
+                    $station->id
+                );
+
+                $this->audit->record(
+                    $user,
+                    $user,
+                    'sso.login',
+                    after: ['station_id' => $station->id]
+                );
 
                 return $destination;
             });
+
         } catch (Throwable $exception) {
-            // A database rollback cannot undo a guard or session change.
+
             Auth::guard('web')->forgetUser();
+
             $this->request->session()->invalidate();
+
             $this->request->session()->regenerateToken();
 
             throw $exception;

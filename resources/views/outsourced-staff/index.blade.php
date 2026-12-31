@@ -65,7 +65,7 @@
                                 <td class="px-4 py-3">{{ $member->designation ?? '—' }}</td>
                                 <td class="px-4 py-3">{{ $member->entry_permit_number ?? '—' }}</td>
                                 <td class="px-4 py-3">{{ $member->verification_status ?? 'Not recorded' }}</td>
-                                <td class="px-4 py-3"><span @class(['inline-flex rounded-full px-2 py-1 text-xs font-semibold', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' => $member->is_active, 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => ! $member->is_active])>{{ $member->is_active ? 'Active' : 'Inactive' }}</span></td>
+                                <td class="px-4 py-3"><span @class(['inline-flex rounded-md px-2 py-1 text-xs font-semibold', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' => $member->is_active, 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => ! $member->is_active])>{{ $member->is_active ? 'Active' : 'Inactive' }}</span></td>
                                 <td class="px-4 py-3"><a href="{{ route('outsourced-staff.edit', $member) }}" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-300" aria-label="Edit {{ $member->name }}">Edit</a></td>
                             </tr>
                         @empty

@@ -79,7 +79,9 @@ interface ServiceDeficiencyMemoRepositoryInterface
      */
     public function paginateSubmittedBy(User $user, array $filters = [], ?string $category = null): LengthAwarePaginator;
 
-    public function paginateDraftsBy(User $user): LengthAwarePaginator;
+    public function paginateDraftsBy(User $user, array $filters = []): LengthAwarePaginator;
+
+    public function countDraftsBy(User $user): int;
 
     /** @return array<string, array{memos: Collection, total: int}> */
     public function pendingByStage(int $limit = 5, ?string $serialNumber = null): array;
@@ -89,7 +91,7 @@ interface ServiceDeficiencyMemoRepositoryInterface
 
     public function pendingActionCount(User $user): int;
 
-    /** @return array{total: int, urgent: int, transferred?: int, reverted?: int} */
+    /** @return array{total: int, urgent: int, reverted?: int} */
     public function pendingActionSummary(User $user): array;
 
     /** @return Collection<int, ServiceDeficiencyMemo> */

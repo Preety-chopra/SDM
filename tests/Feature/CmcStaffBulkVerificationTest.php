@@ -106,6 +106,26 @@ class CmcStaffBulkVerificationTest extends TestCase
         $this->assertSame(2, $first->assessments()->count());
     }
 
+    public function test_cmc_staff_can_verify_more_than_fifteen_selected_sdms(): void
+    {
+        $memos = collect();
+        foreach (range(1, 16) as $number) {
+            $memo = $this->pendingMemo('UNCAPPED-VERIFY-'.$number);
+            $this->existingAssessment($memo);
+            $memos->push($memo);
+        }
+
+        $this->actingAs($this->cmcStaff)->post(route('sdm-memos.bulk-verify.store'), [
+            'category' => 'pending', 'memo_ids' => $memos->pluck('id')->all(),
+        ])->assertRedirect()->assertSessionHasNoErrors()
+            ->assertSessionHas('status', '16 SDMs verified and forwarded to CMC SM.');
+
+        foreach ($memos as $memo) {
+            $this->assertSame(WorkflowStepType::CmcVerification, $memo->fresh()->currentWorkflowStep->stage);
+            $this->assertSame($this->cmcStaff->id, $memo->auditLogs()->where('event', 'memo.workflow.forward')->sole()->actor_id);
+        }
+    }
+
     #[TestWith([false])]
     #[TestWith([true])]
     public function test_cmc_submission_snapshots_history_and_preserves_it_through_all_review_levels(bool $bulk): void

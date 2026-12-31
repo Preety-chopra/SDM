@@ -1,3 +1,5 @@
+import { validateSdmAction } from './sdm-action-validation.js';
+
 export const createMemoCancellationDialog = () => ({
     cancellationOpen: false,
     confirmationOpen: false,
@@ -8,7 +10,7 @@ export const createMemoCancellationDialog = () => ({
     },
 
     reviewCancellation(form) {
-        if (!form.reportValidity()) {
+        if (!validateSdmAction(form)) {
             return;
         }
 

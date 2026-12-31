@@ -361,6 +361,25 @@ class BulkMemoForwardingTest extends TestCase
         $this->assertSame(MemoStatus::AmCmcReview, $outsideDateRange->fresh()->status);
     }
 
+    public function test_select_all_respects_the_last_updated_calendar_filter(): void
+    {
+        $amCmc = $this->user(UserRole::ManagerOperations);
+        $cmcTeamSm = $this->user(UserRole::CmcTeamLead);
+        $matching = $this->memoAtAmStage('UPDATED-MATCH', $amCmc, WorkflowStepType::AmCmcToScrutiny, $cmcTeamSm);
+        $matching->forceFill(['updated_at' => '2026-12-14 23:59:59'])->save();
+        $other = $this->memoAtAmStage('UPDATED-OTHER', $amCmc, WorkflowStepType::AmCmcToScrutiny, $cmcTeamSm);
+        $other->forceFill(['updated_at' => '2026-12-15 00:00:00'])->save();
+
+        $this->actingAs($amCmc)->post(route('sdm-memos.bulk-forward'), [
+            'destination' => WorkflowStepType::AmCmcToScrutiny->value,
+            'select_all' => '1',
+            'updated_date' => '2026-12-14',
+        ])->assertRedirect(route('sdm-memos.index', ['updated_date' => '2026-12-14']));
+
+        $this->assertSame(MemoStatus::CmcAssignment, $matching->fresh()->status);
+        $this->assertSame(MemoStatus::AmCmcReview, $other->fresh()->status);
+    }
+
     public function test_select_all_without_filters_forwards_every_memo_at_the_selected_stage(): void
     {
         $amCmc = $this->user(UserRole::ManagerOperations);

@@ -14,6 +14,7 @@ import { createMemoForm } from './memo-form';
 import { createMemoAssessment } from './memo-assessment';
 import { createAftCashCheckForm } from './aft-cash-check-form';
 import { createSdmActionFeedback } from './sdm-action-feedback';
+import { installSdmActionValidation } from './sdm-action-validation';
 import { createFeedbackForm } from './feedback-form';
 import { createRecallLetterEmployee, createRecallLetterNumber } from './recall-letter-form';
 import { preventInputWheelChanges } from './input-wheel-guard';
@@ -136,6 +137,7 @@ Alpine.data('cmcSdmSummary', createCmcSdmSummary);
 
 Alpine.start();
 Alpine.nextTick(() => {
+    installSdmActionValidation();
     installTablePagination();
     installTableOutputs();
     installTableDateSorting();

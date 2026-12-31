@@ -25,8 +25,8 @@ class EmployeeHistoryController extends Controller
     public function index(EmployeeHistoryRequest $request, TablePagination $pagination): View
     {
         $filters = $request->safe()->only(['contractor_id', 'employee_number', 'serial_number', ...array_keys(CmcSdmTableRow::ASSESSMENT_COLUMNS)]);
-        $report = $request->filled('contractor_id') && $request->filled('employee_number')
-            ? $this->history->workingRecord((int) $filters['contractor_id'], $filters['employee_number'], $filters['serial_number'] ?? null)
+        $report = $request->filled('employee_number')
+            ? $this->history->workingRecord($request->filled('contractor_id') ? (int) $filters['contractor_id'] : null, $filters['employee_number'], $filters['serial_number'] ?? null)
             : null;
 
         $working = $report === null ? [] : $this->history->filterWorkingRecord($report, $filters);

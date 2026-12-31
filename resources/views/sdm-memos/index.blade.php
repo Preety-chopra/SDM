@@ -12,7 +12,7 @@
             @endunless
         </div>
     </x-slot> --}}
-    <div class="py-10"><div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="py-6"><div class="mx-auto max-w-none px-4">
         @php
             $showStatusColumn = ! in_array($category, ['pending', 'pending_action', 'urgent_pending_action'], true);
             $queueTab = $verificationTab ?? $receivedTab;
@@ -105,19 +105,19 @@
 
                 <div>
                     <x-input-label for="incident_date" value="Incident date" />
-                    <x-text-input id="incident_date" name="incident_date" type="date" :value="$filters['incident_date'] ?? ''" class="mt-1 block w-full" />
+                    <x-text-input id="incident_date" name="incident_date" type="date" autocomplete="off" :value="$filters['incident_date'] ?? ''" class="mt-1 block w-full" />
                     <x-input-error :messages="$errors->get('incident_date')" class="mt-2" />
                 </div>
 
                 <div>
                     <x-input-label for="incident_date_from" value="Incident date from" />
-                    <x-text-input id="incident_date_from" name="incident_date_from" type="date" :value="$filters['incident_date_from'] ?? ''" class="mt-1 block w-full" />
+                    <x-text-input id="incident_date_from" name="incident_date_from" type="date" autocomplete="off" :value="$filters['incident_date_from'] ?? ''" class="mt-1 block w-full" />
                     <x-input-error :messages="$errors->get('incident_date_from')" class="mt-2" />
                 </div>
 
                 <div>
                     <x-input-label for="incident_date_to" value="Incident date to" />
-                    <x-text-input id="incident_date_to" name="incident_date_to" type="date" :value="$filters['incident_date_to'] ?? ''" class="mt-1 block w-full" />
+                    <x-text-input id="incident_date_to" name="incident_date_to" type="date" autocomplete="off" :value="$filters['incident_date_to'] ?? ''" class="mt-1 block w-full" />
                     <x-input-error :messages="$errors->get('incident_date_to')" class="mt-2" />
                 </div>
 
@@ -162,22 +162,28 @@
                 $cmcStaffAssignmentTab => 'assign',
                 default => old('action', 'forward'),
             };
+            $selectionScope = ['category' => $category, 'pending_stage' => $pendingStage?->value, 'queue_tab' => $queueTab?->value, 'filters' => $filters];
+            ksort($selectionScope['filters']);
+            $bulkSelectionKey = 'sdm-bulk:'.auth()->id().':'.json_encode($selectionScope);
         @endphp
         @if($bulkFormId)
         <div
             x-data="{{ $bulkForwardLineReceipts ? 'bulkMemoSelection' : 'cmcMemoSelection' }}"
+            data-selection-key="{{ $bulkSelectionKey }}"
+            data-selection-restored="{{ session()->hasOldInput('memo_ids') ? 'true' : 'false' }}"
+            data-selected="{{ \Illuminate\Support\Js::encode(old('memo_ids', [])) }}"
             @if($bulkForwardLineReceipts)
                 data-destinations='@json($lineReceiptDestinations)'
             @else
                 data-actions="{{ \Illuminate\Support\Js::encode($bulkLineManagerHandover ? $lineManagerHandoverActions : $bulkCmcActions) }}"
                 data-initial-action="{{ $bulkInitialAction }}"
-                data-selected="{{ \Illuminate\Support\Js::encode(old('memo_ids', [])) }}"
             @endif
             class="flex flex-col gap-4"
         >
             @if($bulkLineManagerHandover)
-            <form id="bulk-line-manager-handover-form" method="POST" action="{{ route('sdm-memos.bulk-line-manager-handover') }}" class="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+            <form id="bulk-line-manager-handover-form" method="POST" action="{{ route('sdm-memos.bulk-line-manager-handover') }}" data-sdm-requires-selection="true" @submit="clearStoredSelection()" class="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
                 @csrf
+                <x-bulk-memo-selection-state />
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
                     <div class="w-full sm:max-w-md">
                         <x-employee-autocomplete
@@ -194,8 +200,9 @@
                 <x-input-error :messages="array_merge($errors->get('memo_ids'), \Illuminate\Support\Arr::flatten($errors->get('memo_ids.*')))" />
             </form>
             @elseif($bulkForwardLineReceipts)
-            <form id="bulk-line-receipts-form" method="POST" action="{{ route('sdm-memos.bulk-forward') }}" class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
+            <form id="bulk-line-receipts-form" method="POST" action="{{ route('sdm-memos.bulk-forward') }}" data-sdm-requires-selection="true" @submit="clearStoredSelection()" class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
                 @csrf
+                <x-bulk-memo-selection-state />
                 <input type="hidden" name="category" value="{{ $category }}">
                 <input type="hidden" name="destination" value="{{ \App\Enums\WorkflowStepType::AmCmcToScrutiny->value }}">
                 @foreach($filters as $filterName => $filterValue)
@@ -206,15 +213,17 @@
                 <x-input-error :messages="$errors->get('memo_ids')" />
             </form>
             @elseif($bulkCmcStaffVerification)
-            <form id="bulk-verify-form" method="POST" action="{{ route('sdm-memos.bulk-verify.store') }}" class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
+            <form id="bulk-verify-form" method="POST" action="{{ route('sdm-memos.bulk-verify.store') }}" data-sdm-requires-selection="true" @submit="clearStoredSelection()" class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
                 @csrf
+                <x-bulk-memo-selection-state />
                 <input type="hidden" name="category" value="{{ $category }}">
                 <button type="submit" disabled :disabled="selected.length === 0" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50">Verify and forward selected SDMs</button>
                 <p class="text-sm text-gray-600 dark:text-gray-300" aria-live="polite"><span x-text="selected.length">0</span> selected</p>
             </form>
             @else
-            <form id="bulk-cmc-form" method="POST" action="{{ route('sdm-memos.bulk-cmc-action') }}" @unless($cmcStaffAssignmentTab || $verificationTab) x-show="selected.length > 0" x-cloak @endunless class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm dark:border-emerald-900 dark:bg-emerald-950/40">
+            <form id="bulk-cmc-form" method="POST" action="{{ route('sdm-memos.bulk-cmc-action') }}" data-sdm-requires-selection="true" @submit="clearStoredSelection()" @unless($cmcStaffAssignmentTab || $verificationTab) x-show="selected.length > 0" x-cloak @endunless class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm dark:border-emerald-900 dark:bg-emerald-950/40">
                 @csrf
+                <x-bulk-memo-selection-state />
                 @if($category)
                     <input type="hidden" name="category" value="{{ $category }}">
                 @endif
@@ -275,7 +284,7 @@
             @include('sdm-memos.partials.transferred-table', ['transfers' => $sentTransfers])
         @else
         <x-scrollable-table label="SDM list">
-                <table data-server-paginated x-ref="table" class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <table data-server-paginated x-ref="table" class="sdm-table min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                     <thead class="bg-gray-50 dark:bg-gray-900">
                         <tr><x-table-serial-heading />
                             @if($bulkFormId)
@@ -298,7 +307,9 @@
                                     @if($dateColumn = ['Incident date' => 'incident_date', 'Submitted on' => 'submitted_at', 'Last Updated On' => 'updated_at'][$heading] ?? null)
                                         <x-table-date-sort :column="$dateColumn" :label="$heading" />
                                     @endif
-                                    @if($heading === 'SDM serial number')
+                                    @if($heading === 'Last Updated On')
+                                        <x-sdm-date-column-filter label="Last Updated On" name="updated_date" :value="$filters['updated_date'] ?? ''" />
+                                    @elseif($heading === 'SDM serial number')
                                         {{ $heading }}
                                         <x-sdm-serial-search form="sdm-filter-form" :suggestions="$serialSuggestions" />
                                     @elseif($headerFilterTable || $heading === 'SDM deficiency')
@@ -334,17 +345,13 @@
                                                 </x-column-filter-dropdown>
                                                 @break
                                             @case('Incident date')
-                                                <x-column-filter-dropdown label="Incident date" :active="filled($filters['incident_date'] ?? null)">
-                                                    <x-sdm-date-suggestions :dates="$memos->pluck('incident_date')" from="incident_date" />
-                                                    <input x-ref="picker" data-filter-picker form="sdm-filter-form" name="incident_date" type="date" value="{{ $filters['incident_date'] ?? '' }}" aria-label="Filter by incident date" @change="$el.form.requestSubmit()" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
-                                                </x-column-filter-dropdown>
+                                                <x-sdm-date-column-filter label="Incident date" name="incident_date" :value="$filters['incident_date'] ?? ''" />
                                                 @break
                                             @case('Submitted on')
                                                 <x-column-filter-dropdown label="Submitted on" :active="filled($filters['submitted_date_from'] ?? null) || filled($filters['submitted_date_to'] ?? null)">
-                                                    <x-sdm-date-suggestions :dates="$memos->pluck('submitted_at')" from="submitted_date_from" to="submitted_date_to" />
                                                     <fieldset aria-label="Submitted date range" class="grid gap-3">
-                                                        <label class="grid min-w-0 gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300">From<input form="sdm-filter-form" name="submitted_date_from" type="date" value="{{ $filters['submitted_date_from'] ?? '' }}" aria-label="Submitted from" class="block min-w-0 w-full rounded-md border-gray-300 text-sm font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"></label>
-                                                        <label class="grid min-w-0 gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300">Till<input form="sdm-filter-form" name="submitted_date_to" type="date" value="{{ $filters['submitted_date_to'] ?? '' }}" aria-label="Submitted till" class="block min-w-0 w-full rounded-md border-gray-300 text-sm font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"></label>
+                                                        <label class="grid min-w-0 gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300">From<input form="sdm-filter-form" name="submitted_date_from" type="date" autocomplete="off" value="{{ $filters['submitted_date_from'] ?? '' }}" aria-label="Submitted from" class="block min-w-0 w-full rounded-md border-gray-300 text-sm font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"></label>
+                                                        <label class="grid min-w-0 gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300">Till<input form="sdm-filter-form" name="submitted_date_to" type="date" autocomplete="off" value="{{ $filters['submitted_date_to'] ?? '' }}" aria-label="Submitted till" class="block min-w-0 w-full rounded-md border-gray-300 text-sm font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"></label>
                                                     </fieldset>
                                                     <button form="sdm-filter-form" type="submit" class="mt-3 w-full rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Apply date range</button>
                                                 </x-column-filter-dropdown>
@@ -405,7 +412,7 @@
                                         @endif
                                     </td>
                                 @endif
-                                <td class="min-w-64 px-5 py-4 text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                <td class="sdm-table-serial px-5 py-4 text-sm font-semibold text-gray-900 dark:text-gray-100">
                                     @if($canSeeSerial && $memo->serial_number)
                                         <div class="flex flex-col items-start gap-2">
                                             <div class="flex flex-wrap items-center gap-2">
@@ -417,7 +424,7 @@
                                                 <x-memo-priority :memo="$memo" />
                                             </div>
                                             @if(($stationManagerStatusView || $lineManagerStatusView) && $memo->hasPendingStationManagerCancellationRequest())
-                                                <span class="inline-flex rounded-full bg-orange-100 px-2.5 py-1 text-xs font-semibold text-orange-900 dark:bg-orange-950 dark:text-orange-200">Cancellation requested by SM</span>
+                                                <span class="inline-flex rounded-md bg-orange-100 px-2.5 py-1 text-xs font-semibold text-orange-900 dark:bg-orange-950 dark:text-orange-200">Cancellation requested by SM</span>
                                             @endif
                                             <x-memo-revert-remarks :memo="$memo" />
                                             @if(($stationManagerStatusView || $lineManagerStatusView) && ($handover = $memo->unreadHandoverFor(auth()->user())))
@@ -438,28 +445,28 @@
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->service_type->code() }}</td>
                                 @if($cmcSdmTable)
-                                    <td class="min-w-40 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ filled($memo->contractor_name) ? $memo->contractor_name : '—' }}</td>
+                                    <td class="sdm-table-text px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ filled($memo->contractor_name) ? $memo->contractor_name : '—' }}</td>
                                 @endif
-                                <td class="min-w-64 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->deficiencyLabels()->join(', ') ?: '—' }}</td>
+                                <td class="sdm-table-description px-5 py-4 text-sm text-gray-600 dark:text-gray-300" data-export-value="{{ $memo->deficiencyLabels()->join(', ') ?: '—' }}"><x-sdm-deficiency-list :labels="$memo->deficiencyLabels()" /></td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm font-medium text-gray-900 dark:text-gray-100">
                                     {{ \App\Support\LineCode::display($memo->line_code) ?: ($memo->line_name ?: '—') }}
                                 </td>
-                                <td class="min-w-40 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->station_name ?: '—' }}</td>
+                                <td class="sdm-table-text px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->station_name ?: '—' }}</td>
                                 @if($cmcSdmTable)
                                     @foreach(['staff_name', 'employee_number'] as $column)
-                                        <td class="min-w-40 px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ filled($memo->{$column}) ? $memo->{$column} : '—' }}</td>
+                                        <td class="sdm-table-text px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ filled($memo->{$column}) ? $memo->{$column} : '—' }}</td>
                                     @endforeach
                                     <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300"><x-cmc-cash-mismatch :amounts="\App\Support\CmcSdmTableRow::cashMismatch($memo)" /></td>
                                 @endif
-                                <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ \App\Support\IncidentDateTime::format($memo->incident_date, $memo->incident_time, 'd-m-Y') ?? '—' }}</td>
+                                <td class="sdm-table-date px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ \App\Support\IncidentDateTime::format($memo->incident_date, $memo->incident_time, 'd-m-Y') ?? '—' }}</td>
                                 @if($cmcSdmTable)
                                     <x-cmc-sdm-assessment-cells :row="\App\Support\CmcSdmTableRow::fromMemo($memo)" />
                                 @endif
-                                <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->submitted_at?->format('d-m-Y H:i') ?? '—' }}</td>
+                                <td class="sdm-table-date px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->submitted_at?->format('d-m-Y H:i') ?? '—' }}</td>
                                 @if($showStatusColumn)
-                                <td class="whitespace-nowrap px-5 py-4">
+                                <td class="sdm-table-status px-5 py-4">
                                     <span @class([
-                                        'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold',
+                                        'inline-flex rounded-md px-2.5 py-1 text-xs font-semibold',
                                         'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200' => $memo->status === \App\Enums\MemoStatus::Draft || in_array($statusLabel, ['Pending (at SM level)', 'Cancellation requested'], true),
                                         'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200' => str_starts_with($statusLabel, 'Cancelled'),
                                         'bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200' => $statusLabel === 'Forwarded to AM',
@@ -467,9 +474,9 @@
                                     ])>{{ $statusLabel }}</span>
                                 </td>
                                 @endif
-                                <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->updated_at?->format('d-m-Y H:i') ?? '—' }}</td>
+                                <td class="sdm-table-date px-5 py-4 text-sm text-gray-600 dark:text-gray-300">{{ $memo->updated_at?->format('d-m-Y H:i') ?? '—' }}</td>
                                 @if($showActionColumn)
-                                    <td class="min-w-52 px-5 py-4">
+                                    <td class="sdm-table-actions px-5 py-4">
                                         {{-- <div class="flex items-start justify-end gap-3">
                                             @if($cmcTeamLeadTable && $memo->currentWorkflowStep?->assigned_to === auth()->id() && $memo->currentWorkflowStep?->decision === 'pending')
                                                 @if($memo->currentWorkflowStep->stage === \App\Enums\WorkflowStepType::CmcAssignment)
@@ -499,7 +506,7 @@
                                                 @endcan
                                             @endcan
                                         </div> --}}
-                                        <div class="flex items-start justify-end gap-3">
+                                        <div class="flex flex-wrap items-start justify-end gap-2">
                                             @can('markUrgent', $memo)
                                                 <form method="POST" action="{{ route('sdm-memos.mark-urgent', $memo) }}">
                                                     @csrf

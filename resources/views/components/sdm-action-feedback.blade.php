@@ -25,6 +25,7 @@
     data-feedback-type="{{ $type ?? 'success' }}"
     x-data="sdmActionFeedback"
     @invalid.capture.window="showValidationError($event)"
+    @sdm-validation-error.window="showActionValidationError($event)"
 >
     <dialog
         x-ref="dialog"

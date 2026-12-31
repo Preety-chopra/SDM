@@ -1,5 +1,5 @@
 <x-scrollable-table label="Transferred SDMs">
-    <table data-server-paginated x-ref="table" class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+    <table data-server-paginated x-ref="table" class="sdm-table min-w-full divide-y divide-gray-200 dark:divide-gray-700">
         <thead class="bg-gray-50 dark:bg-gray-900">
             <tr>
                 @foreach(['S.No.', 'SDM Serial Number', 'Received On', 'Sent To', 'Sent on'] as $heading)
@@ -12,7 +12,7 @@
                 @php($transfer = $transfers->get($memo->id))
                 <tr class="align-top">
                     <x-table-serial-cell :number="$memos->firstItem() + $loop->index" />
-                    <td class="px-5 py-4 text-sm font-semibold text-gray-900 dark:text-gray-100">{{ $memo->serial_number }}</td>
+                    <td class="sdm-table-serial px-5 py-4 text-sm font-semibold text-gray-900 dark:text-gray-100">{{ $memo->serial_number }}</td>
                     <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
                         @if($transfer['received_at'])
                             <time datetime="{{ $transfer['received_at']->format('Y-m-d') }}">{{ $transfer['received_at']->format('d-m-Y') }}</time>

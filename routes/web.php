@@ -38,11 +38,16 @@ use App\Http\Controllers\UserController;
 use App\Http\Middleware\SsoResponseHeaders;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware([SsoResponseHeaders::class, 'throttle:30,1,sso:'])->group(function () {
-    Route::get('/sso/start', [SsoController::class, 'start'])->name('sso.start');
-    Route::get('/sso-login', [SsoController::class, 'login'])->name('sso.login');
-});
+Route::middleware([
+    SsoResponseHeaders::class,
+    'throttle:30,1,sso:',
+])->group(function () {
+    Route::get('/sso/start', [SsoController::class, 'start'])
+        ->name('sso.start');
 
+    Route::get('/sso-login', [SsoController::class, 'login'])
+        ->name('sso.login');
+});
 Route::get('/', [AuthenticatedSessionController::class, 'create'])
     ->middleware('guest');
 

@@ -57,12 +57,12 @@ final class EmployeeHistoryService
         return $this->history->employeeNumberSuggestions($term, $contractorId);
     }
 
-    public function workingRecord(int $contractorId, string $employeeNumber, ?string $serialNumber = null): EmployeeHistoryReport
+    public function workingRecord(?int $contractorId, string $employeeNumber, ?string $serialNumber = null): EmployeeHistoryReport
     {
-        $agency = $this->history->agencyWithEmployee($contractorId, $employeeNumber);
-        $employee = $agency->outsourcedStaff->first();
-        $aadhaar = $employee?->aadhaar_number;
         $records = $this->history->workingRecords($contractorId, $employeeNumber);
+        $agencies = $this->history->agenciesWithEmployee($contractorId, $employeeNumber, $records->pluck('contractor_id')->filter()->unique()->all());
+        $employee = $agencies->flatMap->outsourcedStaff->first();
+        $aadhaar = $employee?->aadhaar_number;
         $total = 0;
         $rows = collect();
         $lastDatedName = null;
@@ -87,8 +87,11 @@ final class EmployeeHistoryService
         }
 
         $name = preg_replace('/^Sh\.\s+/i', '', $employee?->name ?? $lastDatedName ?? $lastName ?? '—');
-        $agencyName = $agency->code && str_starts_with($agency->name, $agency->code.' (') ? $agency->code : $agency->name;
-        $agencyName = preg_replace('~^M/s\.?\s+~i', '', $agencyName);
+        $agencyNames = $agencies->map(function ($agency): string {
+            $name = $agency->code && str_starts_with($agency->name, $agency->code.' (') ? $agency->code : $agency->name;
+
+            return 'M/s '.preg_replace('~^M/s\.?\s+~i', '', $name);
+        });
 
         return new EmployeeHistoryReport(
             'Previous working record',
@@ -97,8 +100,8 @@ final class EmployeeHistoryService
                 'name' => $name,
                 'number' => $employeeNumber,
                 'aadhaar' => $aadhaar ?? $rows->pluck('aadhaar')->filter()->last(),
-                'contractor' => 'M/s '.$agencyName,
-                'contract' => $agency->serviceContracts->pluck('contract_number')->filter()->unique()->implode("\n"),
+                'contractor' => $agencyNames->implode("\n"),
+                'contract' => $agencies->flatMap->serviceContracts->pluck('contract_number')->filter()->unique()->implode("\n"),
             ],
         );
     }

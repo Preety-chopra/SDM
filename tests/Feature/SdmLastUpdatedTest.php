@@ -45,6 +45,9 @@ class SdmLastUpdatedTest extends TestCase
         $response = $this->actingAs($user)->get(route('sdm-memos.index'));
 
         $response->assertOk();
+        $response->assertSee('aria-label="Open Last Updated On filter"', false)
+            ->assertSee('name="updated_date"', false)
+            ->assertDontSee('aria-label="Suggested dates"', false);
         $document = new DOMDocument;
         $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new DOMXPath($document);
@@ -90,5 +93,51 @@ class SdmLastUpdatedTest extends TestCase
         $this->actingAs($user)->get(route('sdm-memos.drafts'))
             ->assertOk()->assertSee('Last Updated On')->assertSee('14-12-2026 16:45')
             ->assertSee('data-date-sort="updated_at"', false);
+    }
+
+    #[TestWith([UserRole::Administrator, 'sdm-memos.index'])]
+    #[TestWith([UserRole::Station, 'sdm-memos.index'])]
+    #[TestWith([UserRole::Station, 'sdm-memos.drafts'])]
+    public function test_last_update_calendar_filters_the_whole_day_before_pagination_and_preserves_sorting(UserRole $role, string $route): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $user = User::factory()->create()->assignRole($role);
+        $attributes = [
+            'created_by' => $user->id,
+            'status' => $route === 'sdm-memos.drafts' ? MemoStatus::Draft : MemoStatus::AwaitingStationManager,
+            'incident_date' => '2026-11-01',
+            'submitted_at' => $route === 'sdm-memos.drafts' ? null : '2026-12-01 09:00:00',
+        ];
+        $first = ServiceDeficiencyMemo::factory()->create([...$attributes, 'updated_at' => '2026-12-14 00:00:00']);
+        $last = ServiceDeficiencyMemo::factory()->create([...$attributes, 'updated_at' => '2026-12-14 23:59:59']);
+        ServiceDeficiencyMemo::factory()->create([...$attributes, 'updated_at' => '2026-12-13 23:59:59']);
+        ServiceDeficiencyMemo::factory()->count(11)->create([...$attributes, 'updated_at' => '2026-12-15 00:00:00']);
+        ServiceDeficiencyMemo::factory()->create([
+            'created_by' => User::factory(), 'status' => MemoStatus::Draft,
+            'submitted_at' => null, 'updated_at' => '2026-12-14 12:00:00',
+        ]);
+
+        $response = $this->actingAs($user)->get(route($route, [
+            'updated_date' => '2026-12-14', 'sort' => 'updated_at', 'direction' => 'asc',
+        ]))->assertOk();
+
+        $this->assertSame([$first->id, $last->id], $response->viewData('memos')->pluck('id')->all());
+        $this->assertSame('2026-12-14', $response->viewData('filters')['updated_date']);
+        $response->assertSee('value="2026-12-14"', false)->assertDontSee('aria-label="Suggested dates"', false);
+
+        $cleared = $this->get(route($route, ['updated_date' => '']))->assertOk();
+        $this->assertSame(14, $cleared->viewData('memos')->total());
+    }
+
+    #[TestWith(['sdm-memos.index', 'invalid'])]
+    #[TestWith(['sdm-memos.index', '2026-02-30'])]
+    #[TestWith(['sdm-memos.drafts', 'invalid'])]
+    public function test_last_update_calendar_rejects_invalid_dates(string $route, string $date): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $user = User::factory()->create()->assignRole(UserRole::Station);
+
+        $this->actingAs($user)->get(route($route, ['updated_date' => $date]))
+            ->assertSessionHasErrors('updated_date');
     }
 }

@@ -1,4 +1,3 @@
-
 <?php
 
 return [
@@ -20,9 +19,9 @@ return [
     */
 
     'public_key_path' => env(
-        'SSO_PUBLIC_KEY_PATH',
-        storage_path('app/keys/ops_public.pem')
-    ),
+    'SSO_PUBLIC_KEY_PATH',
+    storage_path('app/keys/ops_public.pem')
+),
 
     /*
     |--------------------------------------------------------------------------

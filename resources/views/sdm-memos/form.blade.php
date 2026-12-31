@@ -75,6 +75,8 @@
         <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
             <form method="POST" enctype="multipart/form-data" action="{{ $memo ? route('sdm-memos.update', $memo) : route('sdm-memos.store') }}" class="flex flex-col gap-6" x-data="memoForm" @submit="submitMemo($event)" data-selected-deficiencies='@json($selected)' data-service-type="{{ $serviceType }}" data-deficiency-options='@json($deficiencyOptionsByType)' data-booked-shift-from="{{ $lateTime('booked_shift_from') }}" data-booked-shift-to="{{ $lateTime('booked_shift_to') }}" data-actual-reporting-time="{{ $lateTime('actual_reporting_time') }}" data-confirmation-show-action="false" data-confirmation-preview="{{ json_encode($confirmationPreview) }}" data-confirmation-fields="{{ json_encode($confirmationFields) }}"
                 data-confirmation-layout="{{ $isStationManagerConfirmation ? 'station-manager' : 'default' }}"
+                data-sdm-requires-deficiencies="true"
+                data-sdm-draft-optional-fields="{{ json_encode(['contractor_id', 'incident_date', 'incident_time', 'staff_name', 'employee_number', 'station_record_brief_remarks', 'deficiency_remarks[other]', 'station_manager_employee_number', 'line_manager_employee_number', 'outsourced_staff_acknowledged', 'number_of_days', 'shortfall_count', 'late_reporting[booked_shift_from]', 'late_reporting[booked_shift_to]', 'late_reporting[actual_reporting_time]', 'cash_check[amount]']) }}"
                 data-contractor-id="{{ old('contractor_id', $memo?->contractor_id) }}"
                 data-contractor-ids-by-service-type="{{ $contractorIdsByServiceType?->toJson() }}"
                 data-staff-lookup-url="{{ $memo ? route('sdm-memos.staff-lookup-for-edit', $memo) : route('sdm-memos.staff-lookup') }}"
@@ -201,7 +203,7 @@
 
                         <div>
                             <x-input-label for="contractor_id" value="Contractor" required/>
-                            <select id="contractor_id" name="contractor_id" x-model="contractorId" @change="contractorManuallySelected = true" class="{{ $inputClass }}">
+                            <select id="contractor_id" name="contractor_id" x-model="contractorId" @change="contractorManuallySelected = true" class="{{ $inputClass }}" required>
                                 <option value="" x-text="!serviceType ? 'Select an SDM type first' : (availableContractors.length ? 'Select contractor' : '{{ $memo ? 'No matching published contract' : 'No contractors for this SDM type' }}')">Select an SDM type first</option>
                                 <template x-for="contractor in availableContractors" :key="contractor.id">
                                     <option :value="String(contractor.id)" :selected="contractorId === String(contractor.id)" x-text="contractor.name"></option>
@@ -220,7 +222,7 @@
                         @endif
                         <div>
                             <x-input-label for="incident_date" value="Date of incident" required/>
-                            <x-text-input id="incident_date" type="date" name="incident_date" x-model="incidentDate" @change="syncContractor()" max="{{ now('Asia/Kolkata')->toDateString() }}" class="mt-1 block w-full" :value="old('incident_date', $memo?->incident_date?->toDateString() ?? now('Asia/Kolkata')->toDateString())"/>
+                            <x-text-input id="incident_date" type="date" name="incident_date" x-model="incidentDate" @change="syncContractor()" max="{{ now('Asia/Kolkata')->toDateString() }}" class="mt-1 block w-full" :value="old('incident_date', $memo?->incident_date?->toDateString() ?? now('Asia/Kolkata')->toDateString())" required/>
                         </div>
                         <div>
                             <x-input-label for="incident_time" value="Time of incident (HH:MM, IST)" required/>
@@ -233,7 +235,7 @@
                                 @keydown.arrow-down.prevent="moveStaffSuggestion(1)" @keydown.arrow-up.prevent="moveStaffSuggestion(-1)"
                                 @keydown.enter="if (staffSuggestionsOpen && staffSuggestionIndex >= 0) { $event.preventDefault(); selectStaffSuggestion(staffSuggestions[staffSuggestionIndex]); }"
                                 role="combobox" aria-autocomplete="list" aria-controls="staff-suggestions" x-bind:aria-expanded="staffSuggestionsOpen.toString()" x-bind:aria-activedescendant="staffSuggestionsOpen && staffSuggestionIndex >= 0 ? `staff-suggestion-${staffSuggestionIndex}` : null"
-                                maxlength="100" autocomplete="off" aria-describedby="staff_identifier_help staff_lookup_status" :value="old('employee_number',$memo?->employee_number)"/>
+                                maxlength="100" autocomplete="off" aria-describedby="staff_identifier_help staff_lookup_status" :value="old('employee_number',$memo?->employee_number)" required/>
                             <ul id="staff-suggestions" role="listbox" aria-label="Outsourced staff suggestions" x-cloak x-show="staffSuggestionsOpen" class="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900">
                                 <template x-for="(staff, index) in staffSuggestions" :key="staff.employee_number">
                                     <li :id="`staff-suggestion-${index}`" role="option" :aria-selected="(staffSuggestionIndex === index).toString()" @mousedown.prevent @click="selectStaffSuggestion(staff)" @mouseenter="staffSuggestionIndex=index" :class="staffSuggestionIndex === index ? 'bg-emerald-50 dark:bg-emerald-900/40' : ''" class="cursor-pointer px-3 py-2 text-sm text-gray-900 dark:text-gray-100">
@@ -248,7 +250,7 @@
                         </div>
                         <div>
                             <x-input-label for="staff_name" value="Outsourced Staff name" required/>
-                            <x-text-input id="staff_name" name="staff_name" class="mt-1 block w-full read-only:bg-gray-50 dark:read-only:bg-gray-900" x-model="staffName" x-bind:readonly="staffNameReadOnly" maxlength="255" :value="old('staff_name',$memo?->staff_name)"/>
+                            <x-text-input id="staff_name" name="staff_name" class="mt-1 block w-full read-only:bg-gray-50 dark:read-only:bg-gray-900" x-model="staffName" x-bind:readonly="staffNameReadOnly" maxlength="255" :value="old('staff_name',$memo?->staff_name)" required/>
                             <x-input-error :messages="$errors->get('staff_name')" class="mt-1"/>
                         </div>
                     </div>
@@ -285,13 +287,13 @@
                     <div x-cloak x-show="has('late_reporting')" class="mt-6 rounded-xl bg-gray-50 p-4 dark:bg-gray-900">
                         <div class="grid gap-4 md:grid-cols-3">
                             <div><x-input-label for="booked_shift_from" value="Booked shift from" required/>
-                                <input id="booked_shift_from" type="time" name="late_reporting[booked_shift_from]" value="{{ $lateTime('booked_shift_from') }}" x-model="bookedShiftFrom" @input="$data.syncBookedShiftTo($event.target.value)" @change="bookedShiftFrom = $event.target.value; $data.syncBookedShiftTo(bookedShiftFrom)" class="{{ $inputClass }}">
+                                <input id="booked_shift_from" type="time" name="late_reporting[booked_shift_from]" value="{{ $lateTime('booked_shift_from') }}" x-model="bookedShiftFrom" :disabled="!has('late_reporting')" :required="has('late_reporting')" @input="$data.syncBookedShiftTo($event.target.value)" @change="bookedShiftFrom = $event.target.value; $data.syncBookedShiftTo(bookedShiftFrom)" class="{{ $inputClass }}">
                             </div>
                             <div><x-input-label for="booked_shift_to" value="Booked shift to" required/>
-                                <input id="booked_shift_to" type="time" name="late_reporting[booked_shift_to]" value="{{ $lateTime('booked_shift_to') }}" x-model="bookedShiftTo" class="{{ $inputClass }}">
+                                <input id="booked_shift_to" type="time" name="late_reporting[booked_shift_to]" value="{{ $lateTime('booked_shift_to') }}" x-model="bookedShiftTo" :disabled="!has('late_reporting')" :required="has('late_reporting')" class="{{ $inputClass }}">
                             </div>
                             <div><x-input-label for="actual_reporting_time" value="Actual reporting time" required/>
-                                <input id="actual_reporting_time" type="time" name="late_reporting[actual_reporting_time]" value="{{ $lateTime('actual_reporting_time') }}" x-model="actualReportingTime" @error('late_reporting.actual_reporting_time') aria-invalid="true" aria-describedby="actual_reporting_time_error" @enderror class="{{ $inputClass }}">
+                                <input id="actual_reporting_time" type="time" name="late_reporting[actual_reporting_time]" value="{{ $lateTime('actual_reporting_time') }}" x-model="actualReportingTime" :disabled="!has('late_reporting')" :required="has('late_reporting')" data-shift-start="late_reporting[booked_shift_from]" data-shift-end="late_reporting[booked_shift_to]" @error('late_reporting.actual_reporting_time') aria-invalid="true" aria-describedby="actual_reporting_time_error" @enderror class="{{ $inputClass }}">
                                 <x-input-error id="actual_reporting_time_error" :messages="$errors->get('late_reporting.actual_reporting_time')"/>
                                 <p x-cloak x-show="delayLabel" class="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-300">Delay: <span x-text="delayLabel"></span></p>
                             </div>
@@ -299,19 +301,19 @@
                     </div>
                     <div x-cloak x-show="has('overcharging')" class="mt-6 flex flex-col gap-2 rounded-xl bg-gray-50 p-4 dark:bg-gray-900">
                         <x-input-label for="overcharge_amount" value="Overcharged amount (₹)" required/>
-                        <input id="overcharge_amount" type="text" name="overcharge_amount" inputmode="decimal" maxlength="13" value="{{ $overchargeAmount }}" :disabled="!has('overcharging')" :required="has('overcharging')" aria-describedby="overcharge_amount_error" @error('overcharge_amount') aria-invalid="true" @enderror class="{{ $inputClass }}">
+                        <input id="overcharge_amount" type="number" name="overcharge_amount" min="0" max="9999999999.99" step="0.01" inputmode="decimal" value="{{ $overchargeAmount }}" :disabled="!has('overcharging')" :required="has('overcharging')" aria-describedby="overcharge_amount_error" @error('overcharge_amount') aria-invalid="true" @enderror class="{{ $inputClass }}">
                         <x-input-error id="overcharge_amount_error" :messages="$errors->get('overcharge_amount')"/>
                     </div>
                     <div x-cloak x-show="has('short_deployment')" class="mt-6 flex flex-col gap-2 rounded-xl bg-gray-50 p-4 dark:bg-gray-900">
                         <x-input-label for="number_of_days" value="Number of days" :required="$isDraft"/>
-                        <input id="number_of_days" name="number_of_days" type="number" min="1" max="4294967295" step="1"
+                        <input id="number_of_days" name="number_of_days" type="number" min="1" max="4294967295" step="1" data-integer="true"
                             value="{{ is_scalar($numberOfDays) ? $numberOfDays : '' }}" :disabled="!has('short_deployment')"
                             @if($isDraft) :required="has('short_deployment')" @endif
                             @error('number_of_days') aria-invalid="true" aria-describedby="number_of_days_error" @enderror
                             class="{{ $inputClass }}">
                         <x-input-error id="number_of_days_error" :messages="$errors->get('number_of_days')"/>
                         <x-input-label for="shortfall_count" value="Staff short by" :required="$isDraft"/>
-                        <input id="shortfall_count" name="shortfall_count" type="number" min="1" max="4294967295" step="1"
+                        <input id="shortfall_count" name="shortfall_count" type="number" min="1" max="4294967295" step="1" data-integer="true"
                             value="{{ is_scalar($shortfallCount) ? $shortfallCount : '' }}" :disabled="!has('short_deployment')"
                             @if($isDraft) :required="has('short_deployment')" @endif
                             @error('shortfall_count') aria-invalid="true" aria-describedby="shortfall_count_error" @enderror
@@ -364,22 +366,22 @@
                     @endif
                 </section>
 
-                <section x-cloak x-show="serviceType === '{{ \App\Enums\SdmType::Ticketing->value }}' && has('cash_check')" class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                <fieldset x-cloak x-show="serviceType === '{{ \App\Enums\SdmType::Ticketing->value }}' && has('cash_check')" :disabled="serviceType !== '{{ \App\Enums\SdmType::Ticketing->value }}' || !has('cash_check')" class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white">TOM / CCC inspection and cash checking</h3>
                     <div class="mt-5 grid gap-5 md:grid-cols-2">
                         @foreach(['tom_ccc_number'=>'TOM/CCC number','end_of_shift_receipt_number'=>'End-of-shift receipt number'] as $name=>$label)
                             <div>
                                 <x-input-label :for="$name" :value="$label"/>
-                                <x-text-input :id="$name" :name="'cash_check['.$name.']'" class="mt-1 block w-full" :value="old('cash_check.'.$name,$memo?->cashCheck?->$name)"/>
+                                <x-text-input :id="$name" :name="'cash_check['.$name.']'" maxlength="100" class="mt-1 block w-full" :value="old('cash_check.'.$name,$memo?->cashCheck?->$name)"/>
                             </div>
                         @endforeach
                         <div>
                             <x-input-label for="cash_check_date" value="Date"/>
-                            <x-text-input id="cash_check_date" type="date" name="cash_check[check_date]" max="{{ now()->toDateString() }}" class="mt-1 block w-full" :value="old('cash_check.check_date', $memo?->cashCheck?->checked_at?->toDateString() ?? now()->toDateString())"/>
+                            <x-text-input id="cash_check_date" type="date" name="cash_check[check_date]" data-required-with="cash_check[check_time]" max="{{ now()->toDateString() }}" class="mt-1 block w-full" :value="old('cash_check.check_date', $memo?->cashCheck?->checked_at?->toDateString() ?? now()->toDateString())"/>
                         </div>
                         <div>
                             <x-input-label for="cash_check_time" value="Time of check (24 hour) in hh:mm format"/>
-                            <input id="cash_check_time" type="time" name="cash_check[check_time]" value="{{ old('cash_check.check_time', $memo?->cashCheck?->checked_at?->format('H:i') ?? now('Asia/Kolkata')->format('H:i')) }}" class="{{ $inputClass }}">
+                            <input id="cash_check_time" type="time" name="cash_check[check_time]" value="{{ old('cash_check.check_time', $memo?->cashCheck?->checked_at?->format('H:i') ?? now('Asia/Kolkata')->format('H:i')) }}" data-required-with="cash_check[check_date]" class="{{ $inputClass }}">
                         </div>
                         <div x-data="{ cashAmountType: @js($cashAmountType), hiddenCashAmount: @js($hiddenCashAmount) }" class="flex flex-col gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50 md:col-span-2">
                             <fieldset>
@@ -387,7 +389,7 @@
                                 <div class="flex flex-wrap gap-3">
                                     @foreach(['excess' => 'Excess amount', 'short' => 'Short amount'] as $value => $label)
                                         <label for="cash_check_{{ $value }}" class="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:border-emerald-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:border-emerald-500">
-                                            <input id="cash_check_{{ $value }}" type="radio" name="cash_check[amount_type]" value="{{ $value }}" x-model="cashAmountType" @checked($cashAmountType === $value) class="border-gray-300 text-emerald-700 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900">
+                                            <input id="cash_check_{{ $value }}" type="radio" name="cash_check[amount_type]" value="{{ $value }}" data-required-with="cash_check[amount]" x-model="cashAmountType" @checked($cashAmountType === $value) class="border-gray-300 text-emerald-700 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900">
                                             <span>{{ $label }}</span>
                                         </label>
                                     @endforeach
@@ -398,12 +400,12 @@
                             <div class="grid gap-4 md:grid-cols-2">
                                 <div class="flex flex-col gap-1">
                                     <x-input-label for="cash_check_amount" value="Mismatch amount"/>
-                                    <x-text-input id="cash_check_amount" type="number" min="1" max="9999999999" step="1" inputmode="numeric" x-ref="cashMismatchAmount" name="cash_check[amount]" ::required="serviceType === 'ticketing' && has('cash_check') && !hiddenCashAmount" class="block w-full" aria-describedby="cash_check_amount_error" :aria-invalid="$errors->has('cash_check.amount') ? 'true' : null" :value="old('cash_check.amount', $cashInputAmount($memo?->cashCheck?->amount))"/>
+                                    <x-text-input id="cash_check_amount" type="number" min="1" max="9999999999" step="1" inputmode="numeric" x-ref="cashMismatchAmount" name="cash_check[amount]" data-integer="true" ::required="serviceType === 'token_vending' && has('cash_check') && !hiddenCashAmount" class="block w-full" aria-describedby="cash_check_amount_error" :aria-invalid="$errors->has('cash_check.amount') ? 'true' : null" :value="old('cash_check.amount', $cashInputAmount($memo?->cashCheck?->amount))"/>
                                     <x-input-error id="cash_check_amount_error" :messages="$errors->get('cash_check.amount')"/>
                                 </div>
                                 <div class="flex flex-col gap-1">
                                     <x-input-label for="cash_check_hidden_cash_amount" value="Hidden cash amount"/>
-                                    <x-text-input id="cash_check_hidden_cash_amount" type="number" min="1" max="9999999999" step="1" inputmode="numeric" x-model="hiddenCashAmount" name="cash_check[hidden_cash_amount]" class="block w-full" aria-describedby="cash_check_hidden_cash_amount_error" :aria-invalid="$errors->has('cash_check.hidden_cash_amount') ? 'true' : null" :value="$hiddenCashAmount"/>
+                                    <x-text-input id="cash_check_hidden_cash_amount" type="number" min="1" max="9999999999" step="1" inputmode="numeric" x-model="hiddenCashAmount" name="cash_check[hidden_cash_amount]" data-integer="true" class="block w-full" aria-describedby="cash_check_hidden_cash_amount_error" :aria-invalid="$errors->has('cash_check.hidden_cash_amount') ? 'true' : null" :value="$hiddenCashAmount"/>
                                     <x-input-error id="cash_check_hidden_cash_amount_error" :messages="$errors->get('cash_check.hidden_cash_amount')"/>
                                 </div>
                             </div>
@@ -412,7 +414,7 @@
                         @foreach(['checking_official_name'=>'Checking official name','checking_official_designation'=>'Checking official designation','checking_official_employee_number'=>'Checking official employee number'] as $name=>$label)
                             <div>
                                 <x-input-label :for="$name" :value="$label"/>
-                                <x-text-input :id="$name" :name="'cash_check['.$name.']'" class="mt-1 block w-full" :value="old('cash_check.'.$name, $memo?->cashCheck?->$name ?? $checkingOfficialDefaults[$name])"/>
+                                <x-text-input :id="$name" :name="'cash_check['.$name.']'" maxlength="{{ $name === 'checking_official_name' ? 255 : 100 }}" class="mt-1 block w-full" :value="old('cash_check.'.$name, $memo?->cashCheck?->$name ?? $checkingOfficialDefaults[$name])"/>
                             </div>
                         @endforeach
                         <div class="md:col-span-2">
@@ -424,7 +426,7 @@
                             @endif
                         </div>
                     </div>
-                </section>
+                </fieldset>
 
                 <section x-cloak x-show="has('{{ \App\Enums\DeficiencyType::PublicComplaint->value }}')" class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Complaint details</h3>
@@ -434,12 +436,12 @@
                                 Public complaint number
                                 <span x-cloak x-show="serviceType === 'token_vending'" data-required-marker aria-hidden="true" class="font-bold !text-red-600 dark:!text-red-400">*</span>
                             </x-input-label>
-                            <x-text-input id="public_complaint_number" name="public_complaint[number]" ::required="serviceType === 'token_vending' && has('public_complaint')" aria-describedby="public_complaint_number_error" :aria-invalid="$errors->has('public_complaint.number') ? 'true' : null" class="mt-1 block w-full" :value="old('public_complaint.number',$memo?->publicComplaint?->complaint_serial_number)"/>
+                            <x-text-input id="public_complaint_number" name="public_complaint[number]" maxlength="100" ::required="serviceType === 'token_vending' && has('public_complaint')" aria-describedby="public_complaint_number_error" :aria-invalid="$errors->has('public_complaint.number') ? 'true' : null" class="mt-1 block w-full" :value="old('public_complaint.number',$memo?->publicComplaint?->complaint_serial_number)"/>
                             <x-input-error id="public_complaint_number_error" :messages="$errors->get('public_complaint.number')"/>
                         </div>
                         <div>
                             <x-input-label for="public_complaint_station_id" value="Public complaint station"/>
-                            <select id="public_complaint_station_id" name="public_complaint[station_id]" class="{{ $inputClass }}">
+                            <select id="public_complaint_station_id" name="public_complaint[station_id]" data-required-with="public_complaint[number]" class="{{ $inputClass }}">
                                 <option value="">Select station</option>
                                 @foreach($complaintStationOptions as $option)
                                     <option value="{{ $option['id'] }}" @selected((string) $complaintStationId === (string) $option['id'])>{{ $option['label'] }}</option>

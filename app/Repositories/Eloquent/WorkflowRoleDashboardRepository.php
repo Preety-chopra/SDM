@@ -34,7 +34,7 @@ final class WorkflowRoleDashboardRepository implements WorkflowRoleDashboardRepo
     {
         return Line::query()->where('is_active', true)
             ->with(['stations' => fn (HasMany $query) => $query
-                ->select(['id', 'line_id', 'name', 'sequence_no'])
+                ->select(['id', 'line_id', 'code', 'name', 'sequence_no'])
                 ->orderByRaw('sequence_no IS NULL')->orderBy('sequence_no')->orderBy('name')->orderBy('id')])
             ->get(['id', 'code', 'name'])
             ->sortBy('code', SORT_NATURAL)->values();

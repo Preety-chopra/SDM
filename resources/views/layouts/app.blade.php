@@ -59,7 +59,7 @@
                     default => ['category' => 'pending_action'],
                 };
             @endphp
-            <x-modal name="pending-sdm-summary" :show="true" :maxWidth="$showUrgentSdmCount && ! $showLineRevertedSdmCount ? 'lg' : '2xl'" focusable>
+            <x-modal name="pending-sdm-summary" :show="true" :maxWidth="$showLineRevertedSdmCount ? '2xl' : 'lg'" focusable>
                 <section role="dialog" aria-modal="true" aria-labelledby="pending-sdm-title" aria-describedby="pending-sdm-description" class="p-6 sm:p-7">
                     <div class="flex items-start justify-between gap-4">
                         <div class="min-w-0">
@@ -70,7 +70,7 @@
                         <button type="button" x-on:click="$dispatch('close')" aria-label="Close pending SDMs" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 text-xl font-bold text-gray-600 transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">&times;</button>
                     </div>
 
-                    <div @class(['mt-5 grid grid-cols-1 gap-4', 'sm:grid-cols-2' => $showUrgentSdmCount && ! $showLineRevertedSdmCount, 'sm:grid-cols-3' => ! $showUrgentSdmCount || $showLineRevertedSdmCount])>
+                    <div @class(['mt-5 grid grid-cols-1 gap-4', 'sm:grid-cols-2' => ! $showLineRevertedSdmCount, 'sm:grid-cols-3' => $showLineRevertedSdmCount])>
                         <x-sdm-summary-card label="Pending SDMs" :count="session('pending_sdm_summary.total')" :parameters="$pendingSdmParameters" />
                         @if($showUrgentSdmCount)
                             <x-sdm-summary-card label="Urgent SDMs" :count="session('pending_sdm_summary.urgent')" :parameters="['category' => 'urgent_pending_action']" urgent />
@@ -78,9 +78,7 @@
                                 <x-sdm-summary-card label="Reverted SDMs" :count="session('pending_sdm_summary.reverted', 0)" :parameters="['category' => 'reverted']" />
                             @endif
                         @else
-                            @foreach(['transferred' => 'Transferred SDMs', 'reverted' => 'Reverted SDMs'] as $category => $label)
-                                <x-sdm-summary-card :label="$label" :count="session('pending_sdm_summary.'.$category, 0)" :parameters="['category' => $category]" />
-                            @endforeach
+                            <x-sdm-summary-card label="Reverted SDMs" :count="session('pending_sdm_summary.reverted', 0)" :parameters="['category' => 'reverted']" />
                         @endif
                     </div>
 

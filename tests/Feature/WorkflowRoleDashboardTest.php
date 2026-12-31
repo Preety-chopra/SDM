@@ -280,7 +280,7 @@ class WorkflowRoleDashboardTest extends TestCase
 
         $this->assertSame(['L-1E', 'L-2'], array_column($chart['lines'], 'label'));
         $this->assertSame([2, 1, 0, 0, 0], $chart['lines'][0]['counts']);
-        $this->assertSame(['First station', 'Central Station'], array_column($chart['lines'][0]['stations'], 'label'));
+        $this->assertSame(['FIRST', 'RED-01'], array_column($chart['lines'][0]['stations'], 'label'));
         $this->assertSame([1, 0, 0, 0, 0], $chart['lines'][0]['stations'][0]['counts']);
         $this->assertSame([1, 1, 0, 0, 0], $chart['lines'][0]['stations'][1]['counts']);
         $this->assertSame($emptyLine->id, $chart['lines'][1]['id']);

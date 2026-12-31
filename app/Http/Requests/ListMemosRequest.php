@@ -56,6 +56,7 @@ class ListMemosRequest extends FormRequest
                 }
             }],
             'incident_date' => ['nullable', 'date_format:Y-m-d'],
+            'updated_date' => ['nullable', 'date_format:Y-m-d'],
             'incident_date_from' => ['nullable', 'date_format:Y-m-d'],
             'incident_date_to' => [
                 'nullable',
@@ -124,6 +125,7 @@ class ListMemosRequest extends FormRequest
                 'station_id',
                 'line_code',
                 'incident_date',
+                'updated_date',
                 'incident_date_from',
                 'incident_date_to',
                 'submitted_date_from',

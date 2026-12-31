@@ -40,7 +40,7 @@
                                 <h3 id="station-line-{{ $line->id }}" class="text-sm font-semibold text-gray-950 dark:text-white">{{ $line->name }}</h3>
                                 <span class="text-xs text-gray-500 dark:text-gray-400">Line code: {{ \App\Support\LineCode::display($line->code) }}</span>
                             </div>
-                            <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
+                            <span class="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
                                 {{ $stations->count() }} {{ Str::plural('station', $stations->count()) }}
                             </span>
                         </div>

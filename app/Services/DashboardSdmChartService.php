@@ -46,7 +46,7 @@ final class DashboardSdmChartService
             'services' => array_map(fn (SdmType $type): array => ['label' => $type->code(), 'service_type' => $type->value], $services),
             'lines' => $this->workflow->activeLinesWithStations()->map(function (Line $line) use ($services, $counts): array {
                 $stations = $line->stations->map(fn (Station $station): array => [
-                    'id' => $station->id, 'label' => $station->name,
+                    'id' => $station->id, 'label' => $station->code, 'name' => $station->name,
                     'counts' => array_map(fn (SdmType $type): int => $counts[$station->id.'|'.$type->value] ?? 0, $services),
                 ])->all();
 

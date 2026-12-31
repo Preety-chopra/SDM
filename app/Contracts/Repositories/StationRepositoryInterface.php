@@ -24,4 +24,6 @@ interface StationRepositoryInterface
     public function lockForMasterImport(): Collection;
 
     public function saveImported(Station $station): void;
+
+    public function findActiveByName(string $name): ?Station;
 }

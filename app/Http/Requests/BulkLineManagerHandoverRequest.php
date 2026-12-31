@@ -15,7 +15,7 @@ class BulkLineManagerHandoverRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'memo_ids' => ['required', 'array', 'list', 'min:1', 'max:30'],
+            'memo_ids' => ['required', 'array', 'list', 'min:1'],
             'memo_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
             'line_manager_employee_number' => ['required', 'string', 'max:100'],
         ];

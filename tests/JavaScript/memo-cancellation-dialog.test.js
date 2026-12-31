@@ -30,6 +30,23 @@ test('invalid remarks cannot advance to confirmation', () => {
     assert.equal(state.confirmationOpen, false);
 });
 
+test('whitespace-only cancellation remarks cannot advance to confirmation', () => {
+    const state = createMemoCancellationDialog();
+    const remarks = {
+        type: 'textarea', required: true, value: ' \n ', validationMessage: '',
+        setCustomValidity(message) { this.validationMessage = message; },
+    };
+    state.openCancellation();
+
+    state.reviewCancellation({
+        elements: [remarks],
+        dataset: {},
+        reportValidity: () => !remarks.validationMessage,
+    });
+
+    assert.equal(state.confirmationOpen, false);
+});
+
 test('closing the dialog resets both cancellation steps', () => {
     const state = createMemoCancellationDialog();
 

@@ -75,7 +75,7 @@
         @if ($filters['aging'])
             <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4 text-sm dark:border-gray-700">
                 <span class="font-semibold text-gray-600 dark:text-gray-300">Table aging filter:</span>
-                <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">{{ collect(array_combine($dashboard['aging_buckets']['values'], $dashboard['aging_buckets']['labels']))->get($filters['aging']) }}</span>
+                <span class="rounded-md bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">{{ collect(array_combine($dashboard['aging_buckets']['values'], $dashboard['aging_buckets']['labels']))->get($filters['aging']) }}</span>
                 <a href="{{ route('dashboard', array_filter([...$baseFilterQuery, 'status' => $filters['status']])) }}" class="font-bold text-emerald-700 hover:underline dark:text-emerald-400">Clear aging filter</a>
             </div>
         @endif
@@ -185,7 +185,7 @@
                             <td class="whitespace-nowrap px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-200 sm:px-6">{{ $memo->service_type->code() }}</td>
                             <td class="whitespace-nowrap px-5 py-4 text-sm sm:px-6">
                                 <span @class([
-                                    'inline-flex rounded-full px-2.5 py-1 text-xs font-bold',
+                                    'inline-flex rounded-md px-2.5 py-1 text-xs font-bold',
                                     'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200' => $memo->dashboard_status === \App\Enums\MemoStatus::AwaitingStationManager->value,
                                     'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' => $memo->dashboard_status === \App\Enums\MemoStatus::LineReview->value,
                                     'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' => $memo->dashboard_status === \App\Enums\MemoStatus::Draft->value,

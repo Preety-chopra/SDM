@@ -16,6 +16,7 @@ final class SsoResponseHeaders
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
+
         $response->headers->add(self::HEADERS);
 
         return $response;

@@ -47,6 +47,13 @@ export const createSdmActionFeedback = () => ({
         this.open();
     },
 
+    showActionValidationError(event) {
+        this.messages = event.detail.messages;
+        this.invalidField = event.detail.field;
+        this.type = 'error';
+        this.open();
+    },
+
     dismiss() {
         this.$refs.dialog.close();
         this.invalidField?.focus();

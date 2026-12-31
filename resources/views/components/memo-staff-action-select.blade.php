@@ -1,4 +1,4 @@
-@props(['value' => null, 'suggestedAction' => null])
+@props(['value' => null, 'suggestedAction' => null, 'requiredActions' => null])
 
 @php
     $selectedAction = old('staff_action', $value);
@@ -8,8 +8,8 @@
 @endphp
 
 <div {{ $attributes }}>
-    <x-input-label for="staff_action" value="Proposed action on staff" required/>
-    <select id="staff_action" name="staff_action" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100" required aria-describedby="staff-action-help">
+    <x-input-label for="staff_action" value="Proposed action on staff" :required="$requiredActions !== ''"/>
+    <select id="staff_action" name="staff_action" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100" required @if($requiredActions !== null) data-required-actions="{{ $requiredActions }}" @endif aria-describedby="staff-action-help">
         @foreach(['warning' => 'Warning', 'final_warning' => 'Final Warning', 'recall' => 'Recall'] as $optionValue => $label)
             <option value="{{ $optionValue }}" @selected($selectedAction === $optionValue)>{{ $label }}</option>
         @endforeach

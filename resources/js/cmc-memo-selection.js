@@ -1,18 +1,22 @@
+import { createMemoSelectionPersistence } from './memo-selection-persistence.js';
+
 export function createCmcMemoSelection() {
     return {
+        ...createMemoSelectionPersistence(),
         action: 'assign',
         selected: [],
         actions: {},
 
+        get offPageSelected() {
+            return this.offPageIds();
+        },
+
         init() {
             this.actions = JSON.parse(this.$el.dataset.actions || '{}');
             this.action = this.$el.dataset.initialAction || 'assign';
-            const selected = JSON.parse(this.$el.dataset.selected || '[]');
-            this.selected = Array.isArray(selected)
-                ? this.availableIds().filter((id) => selected.includes(id) || selected.includes(Number(id)))
-                : [];
+            this.restoreSelection(this.$el.dataset.selected);
             this.$watch('action', () => {
-                this.selected = this.selected.filter((id) => this.isAvailable(id));
+                this.selected = this.selected.filter((id) => this.canKeepSelection(id));
             });
         },
 

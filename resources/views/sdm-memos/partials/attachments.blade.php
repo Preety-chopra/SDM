@@ -13,7 +13,7 @@
             <div class="mt-4 flex flex-col gap-3">
                 <div>
                     <x-input-label for="review-attachments" value="Upload supporting documents" />
-                    <input id="review-attachments" form="memo-attachments-{{ $memo->id }}" type="file" name="attachments[]" multiple required accept=".pdf,.jpg,.jpeg,.png" aria-describedby="review-attachments-help" class="mt-2 block w-full text-sm text-gray-700 file:mr-4 file:rounded-md file:border-0 file:bg-emerald-50 file:px-4 file:py-2 file:font-semibold file:text-emerald-700 dark:text-gray-200 dark:file:bg-emerald-950 dark:file:text-emerald-300" />
+                    <input id="review-attachments" form="memo-attachments-{{ $memo->id }}" type="file" name="attachments[]" multiple required accept=".pdf,.jpg,.jpeg,.png" data-max-files="5" data-existing-attachments="{{ $memo->attachments->count() }}" data-max-file-size="10485760" aria-describedby="review-attachments-help" class="mt-2 block w-full text-sm text-gray-700 file:mr-4 file:rounded-md file:border-0 file:bg-emerald-50 file:px-4 file:py-2 file:font-semibold file:text-emerald-700 dark:text-gray-200 dark:file:bg-emerald-950 dark:file:text-emerald-300" />
                     <p id="review-attachments-help" class="mt-2 text-sm text-gray-500 dark:text-gray-400">PDF, JPG or PNG, up to 10 MB each. Maximum five attachments per SDM, including existing documents.</p>
                     <x-input-error :messages="$errors->get('attachments')" class="mt-2" />
                     @foreach($errors->get('attachments.*') as $messages)

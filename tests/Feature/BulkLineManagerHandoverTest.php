@@ -12,11 +12,51 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Support\SdmFormSnapshot;
 use Tests\TestCase;
 
 class BulkLineManagerHandoverTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_bulk_selection_scope_stays_the_same_across_table_pages_and_posts_off_page_ids(): void
+    {
+        $manager = $this->manager();
+        foreach (range(1, 31) as $number) {
+            $this->pendingMemo($manager);
+        }
+        $snapshots = [];
+        foreach ([1, 2] as $page) {
+            $html = $this->actingAs($manager)->get(route('sdm-memos.index', [
+                'category' => 'pending', 'per_page' => 30, 'page' => $page,
+            ]))->assertOk()->getContent();
+            $snapshots[] = SdmFormSnapshot::capture($html, route('sdm-memos.bulk-line-manager-handover'));
+            $this->assertStringContainsString('x-for="id in offPageSelected"', $html);
+            $this->assertStringContainsString('Clear selection', $html);
+        }
+        $first = $snapshots[0]['selection']['data-selection-key'] ?? null;
+        $this->assertNotEmpty($first);
+        $this->assertSame($first, $snapshots[1]['selection']['data-selection-key']);
+    }
+
+    public function test_line_manager_can_handover_more_than_thirty_selected_sdms(): void
+    {
+        $manager = $this->manager();
+        $replacement = $this->manager(['employee_number' => 'UNLIMITED-REPLACEMENT']);
+        $memos = collect(range(1, 31))->map(fn () => $this->pendingMemo($manager));
+
+        $this->actingAs($manager)->post(route('sdm-memos.bulk-line-manager-handover'), [
+            'memo_ids' => $memos->pluck('id')->all(),
+            'line_manager_employee_number' => $replacement->employee_number,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        foreach ($memos as $memo) {
+            $this->assertSame($replacement->id, $memo->fresh()->currentWorkflowStep->assigned_to);
+            $this->assertDatabaseHas('audit_logs', [
+                'auditable_id' => $memo->id, 'event' => 'memo.line_manager.handed_over', 'actor_id' => $manager->id,
+            ]);
+        }
+    }
 
     protected function setUp(): void
     {

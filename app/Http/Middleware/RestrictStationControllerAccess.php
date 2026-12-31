@@ -10,6 +10,8 @@ class RestrictStationControllerAccess
 {
     /** @var list<string> */
     private const ALLOWED_ROUTES = [
+        'sso.start',
+        'sso.login',
         'profile.edit',
         'password.update',
         'tables.output',

@@ -71,7 +71,9 @@
                             </td>
                             <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300" x-text="memo.service"></td>
                             @if ($cmcSdmTable)
-                                <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300" x-text="memo.deficiency ?? '—'"></td>
+                                <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300" :data-export-value="memo.deficiency ?? '—'">
+                                    <x-sdm-deficiency-list chart />
+                                </td>
                             @endif
                             <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-600 dark:text-gray-300"
                                 @if ($cmcSdmTable) x-text="memo.line || 'Not recorded'" @else x-text="memo.line" @endif></td>

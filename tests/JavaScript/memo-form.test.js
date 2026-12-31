@@ -60,10 +60,10 @@ test('cash mismatch requires an amount only when the deficiency is selected and 
     assert.ok(required, 'A mismatch or hidden cash amount must be required');
 
     for (const [serviceType, selected, hiddenCashAmount, expected] of [
-        ['ticketing', true, '', true],
-        ['ticketing', true, '25', false],
-        ['ticketing', false, '', false],
-        ['token_vending', true, '', false],
+        ['token_vending', true, '', true],
+        ['token_vending', true, '25', false],
+        ['token_vending', false, '', false],
+        ['customer_facilitation', true, '', false],
     ]) {
         const actual = runInNewContext(required, { serviceType, hiddenCashAmount, has: () => selected });
         assert.equal(actual, expected);

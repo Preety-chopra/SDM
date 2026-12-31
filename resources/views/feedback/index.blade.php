@@ -10,7 +10,7 @@
                         <div class="flex min-w-0 flex-wrap items-start gap-2">
                             <x-feedback-sender :feedback="$item" />
                             @if ($item->has_unread_follow_ups)
-                                <span class="rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">New follow-up</span>
+                                <span class="rounded-md bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">New follow-up</span>
                             @endif
                         </div>
                         <time datetime="{{ $item->created_at->toIso8601String() }}" class="shrink-0 text-xs text-gray-500 dark:text-gray-400">{{ $item->created_at->format('d M Y, h:i A') }}</time>

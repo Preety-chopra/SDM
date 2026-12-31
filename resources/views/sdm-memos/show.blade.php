@@ -326,7 +326,7 @@
                             <li class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <p class="font-semibold text-gray-900 dark:text-white">{{ $approval->role->label() }}</p>
-                                    <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $approval->decision === 'rejected' ? 'bg-rose-100 text-rose-800' : ($approval->decision === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800') }}">{{ $approval->decision === 'approved' ? ($approval->role === \App\Enums\WorkflowStage::DeputyGeneralManager ? 'Approved' : 'Forwarded') : str($approval->decision)->headline() }}</span>
+                                    <span class="rounded-md px-2.5 py-1 text-xs font-semibold {{ $approval->decision === 'rejected' ? 'bg-rose-100 text-rose-800' : ($approval->decision === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800') }}">{{ $approval->decision === 'approved' ? ($approval->role === \App\Enums\WorkflowStage::DeputyGeneralManager ? 'Approved' : 'Forwarded') : str($approval->decision)->headline() }}</span>
                                 </div>
                                 <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">Assigned to {{ $approval->assigned_name }}
                                     @if($approval->assigned_employee_number) · {{ $approval->assigned_employee_number }}@endif
@@ -378,6 +378,7 @@
                         action="{{ route('sdm-memos.workflow.store', $memo) }}"
                         class="mt-4 flex flex-col gap-4"
                         x-data="sdmActionForm"
+                        data-sdm-validate="true"
                         @submit="requestSdmConfirmation($event)"
                         data-confirmation-show-action="{{ $isLegacyStationManagerConfirmation || $isLegacyLineManagerConfirmation ? 'false' : 'true' }}"
                         data-confirmation-layout="{{ $isLegacyLineManagerConfirmation ? 'line-manager' : ($isLegacyStationManagerConfirmation ? 'station-manager' : 'default') }}"
@@ -398,7 +399,7 @@
                                 }"
                                 :required="$memo->current_stage !== \App\Enums\WorkflowStage::StationManager"
                             />
-                            <x-remarks-input id="remarks" name="remarks" rows="4" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white" :value="$isLegacyStationManagerConfirmation && old('action') === 'request_cancellation' ? '' : old('remarks')" />
+                            <x-remarks-input id="remarks" name="remarks" rows="4" data-required-actions="return return_to_line cancel cancel_after_counselling" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white" :value="$isLegacyStationManagerConfirmation && old('action') === 'request_cancellation' ? '' : old('remarks')" />
                             <x-input-error :messages="$errors->get('remarks')" class="mt-2"/>
                         </div>
                         @if($memo->current_stage === \App\Enums\WorkflowStage::StationManager)
@@ -414,7 +415,7 @@
                         @endif
                         <div>
                             <x-input-label for="evidence" value="Supporting evidence (optional)"/>
-                            <input id="evidence" name="evidence[]" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" class="mt-1 block w-full text-sm">
+                            <input id="evidence" name="evidence[]" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" data-max-files="10" data-max-file-size="10485760" class="mt-1 block w-full text-sm">
                             <x-input-error :messages="$errors->get('evidence')" class="mt-2"/>
                         </div>
                         <div class="flex flex-wrap justify-end gap-3">

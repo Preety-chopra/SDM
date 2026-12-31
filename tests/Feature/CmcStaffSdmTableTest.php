@@ -314,6 +314,7 @@ class CmcStaffSdmTableTest extends TestCase
             ->assertJsonPath('memos.0.serial_number', 'CHART-SDM')
             ->assertJsonPath('memos.0.service', 'CFA')
             ->assertJsonPath('memos.0.deficiency', 'Late reporting')
+            ->assertJsonPath('memos.0.deficiency_labels', ['Late reporting'])
             ->assertJsonPath('memos.0.line', 'L-7')
             ->assertJsonPath('memos.0.station', 'Central Station')
             ->assertJsonPath('memos.0.incident_date', '09 Sep 2026 14:35')

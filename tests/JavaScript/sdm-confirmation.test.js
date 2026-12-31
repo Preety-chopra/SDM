@@ -232,6 +232,29 @@ test('invalid forms show validation instead of the preview', () => {
     assert.equal(state.pendingForm, null);
 });
 
+test('confirmation revalidates current fields and stays usable when validation fails', () => {
+    let valid = true;
+    let submissions = 0;
+    const form = {
+        dataset: {}, reportValidity: () => valid,
+        requestSubmit: () => submissions++,
+    };
+    const state = confirmation();
+    state.requestSdmConfirmation({ currentTarget: form, preventDefault() {},
+        submitter: { dataset: { sdmConfirm: '' }, value: 'forward' },
+    });
+    valid = false;
+
+    state.confirmSdmAction();
+
+    assert.equal(submissions, 0);
+    assert.equal(state.isSubmitting, false);
+    assert.equal(state.confirmationApproved, false);
+    valid = true;
+    state.confirmSdmAction();
+    assert.equal(submissions, 1);
+});
+
 test('preview combines safe fixed values with current form values', () => {
     const fields = new Map([
         ['incident_date', { value: '2026-09-23', type: 'date' }],

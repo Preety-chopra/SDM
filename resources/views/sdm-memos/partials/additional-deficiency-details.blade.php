@@ -36,7 +36,7 @@
                 @foreach($fields as $field => [$label, $inputType])
                     <div>
                         <x-input-label :for="$prefix.'-'.$field" :value="$label" required/>
-                        <input id="{{ $prefix }}-{{ $field }}" name="{{ $name }}[{{ $field }}]" type="{{ $inputType }}" x-model="{{ $model }}.{{ $field }}" @input="updateDeficiency('{{ $type }}')" @if($inputType === 'number') min="{{ $field === 'shortfall_count' ? 1 : 0 }}" step="{{ $field === 'overcharge_amount' ? '0.01' : 1 }}" @endif required class="{{ $inputClass }}">
+                        <input id="{{ $prefix }}-{{ $field }}" name="{{ $name }}[{{ $field }}]" type="{{ $inputType }}" x-model="{{ $model }}.{{ $field }}" @input="updateDeficiency('{{ $type }}')" @if($inputType === 'number') min="{{ $field === 'shortfall_count' ? 1 : 0 }}" max="{{ $field === 'shortfall_count' ? '4294967295' : '9999999999.99' }}" step="{{ $field === 'overcharge_amount' ? '0.01' : 1 }}" @endif @if($field === 'actual_reporting_time') data-shift-start="{{ $name }}[booked_shift_from]" data-shift-end="{{ $name }}[booked_shift_to]" @endif required class="{{ $inputClass }}">
                     </div>
                 @endforeach
                 @if($type === 'public_complaint' && $memo->service_type === \App\Enums\SdmType::Ticketing)
@@ -46,10 +46,10 @@
                 @if($type === 'cash_check')
                     <div><x-input-label :for="$prefix.'-amount-type'" value="Mismatch type"/><select id="{{ $prefix }}-amount-type" name="{{ $name }}[amount_type]" x-model="{{ $model }}.amount_type" :required="!!{{ $model }}.amount" class="{{ $inputClass }}"><option value="">Select type</option><option value="excess">Excess</option><option value="short">Short</option></select></div>
                     @foreach(['amount' => 'Mismatch amount', 'hidden_cash_amount' => 'Hidden cash amount'] as $field => $label)
-                        <div><x-input-label :for="$prefix.'-'.$field" :value="$label"/><input id="{{ $prefix }}-{{ $field }}" name="{{ $name }}[{{ $field }}]" type="number" min="1" max="9999999999" step="1" x-model="{{ $model }}.{{ $field }}" @input="updateDeficiency('{{ $type }}')" @if($field === 'amount') :required="!{{ $model }}.hidden_cash_amount" @endif class="{{ $inputClass }}"></div>
+                        <div><x-input-label :for="$prefix.'-'.$field" :value="$label"/><input id="{{ $prefix }}-{{ $field }}" name="{{ $name }}[{{ $field }}]" type="number" data-integer="true" min="1" max="9999999999" step="1" x-model="{{ $model }}.{{ $field }}" @input="updateDeficiency('{{ $type }}')" @if($field === 'amount') :required="!{{ $model }}.hidden_cash_amount" @endif class="{{ $inputClass }}"></div>
                     @endforeach
                     @foreach(['tom_ccc_number' => ['TOM/CCC number', 'text'], 'end_of_shift_receipt_number' => ['End-of-shift receipt number', 'text'], 'check_date' => ['Check date', 'date'], 'check_time' => ['Check time', 'time']] as $field => [$label, $inputType])
-                        <div><x-input-label :for="$prefix.'-'.$field" :value="$label"/><input id="{{ $prefix }}-{{ $field }}" name="{{ $name }}[{{ $field }}]" type="{{ $inputType }}" x-model="{{ $model }}.{{ $field }}" class="{{ $inputClass }}"></div>
+                        <div><x-input-label :for="$prefix.'-'.$field" :value="$label"/><input id="{{ $prefix }}-{{ $field }}" name="{{ $name }}[{{ $field }}]" type="{{ $inputType }}" x-model="{{ $model }}.{{ $field }}" @if($field === 'check_date') max="{{ now()->toDateString() }}" data-required-with="{{ $name }}[check_time]" @elseif($field === 'check_time') data-required-with="{{ $name }}[check_date]" @else maxlength="100" @endif class="{{ $inputClass }}"></div>
                     @endforeach
                 @endif
                 <div class="md:col-span-3"><x-input-label :for="$prefix.'-remarks'" value="Remarks" :required="$type === 'other'"/><textarea id="{{ $prefix }}-remarks" name="{{ $name }}[remarks]" rows="2" x-model="{{ $model }}.remarks" @required($type === 'other') maxlength="5000" class="{{ $inputClass }}"></textarea></div>
@@ -60,7 +60,7 @@
 @endforeach
 <div x-cloak x-show="additionalDeficiencies.public_complaint && @js($memo->service_type === \App\Enums\SdmType::Ticketing)">
     <x-input-label for="additional-deficiency-attachments" value="Supporting documents for public complaint" :required="$memo->attachments->isEmpty()"/>
-    <input id="additional-deficiency-attachments" name="deficiency_attachments[]" type="file" multiple accept=".pdf,.jpg,.jpeg,.png" :disabled="!additionalDeficiencies.public_complaint" @if($memo->attachments->isEmpty()) :required="!!additionalDeficiencies.public_complaint" @endif class="{{ $inputClass }} p-2">
+    <input id="additional-deficiency-attachments" name="deficiency_attachments[]" type="file" multiple accept=".pdf,.jpg,.jpeg,.png" data-max-files="5" data-existing-attachments="{{ $memo->attachments->count() }}" data-max-file-size="10485760" :disabled="!additionalDeficiencies.public_complaint" @if($memo->attachments->isEmpty()) :required="!!additionalDeficiencies.public_complaint" @endif class="{{ $inputClass }} p-2">
     <p class="mt-1 text-xs text-gray-500">PDF, JPG or PNG, up to 10 MB each. Maximum five SDM attachments, including existing documents.</p>
 </div>
 <div class="flex flex-wrap items-center justify-end gap-3">

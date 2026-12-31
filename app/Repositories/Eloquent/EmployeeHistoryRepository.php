@@ -6,7 +6,9 @@ use App\Contracts\Repositories\EmployeeHistoryRepositoryInterface;
 use App\Enums\MemoStatus;
 use App\Models\Contractor;
 use App\Models\HistoricalSdm;
+use App\Models\OutsourcedStaff;
 use App\Models\ServiceDeficiencyMemo;
+use App\Support\OutsourcedStaffIdentifier;
 use App\Support\TableDateSorting;
 use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -30,7 +32,7 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
         ];
     }
 
-    public function agencyWithEmployee(int $contractorId, string $employeeNumber): Contractor
+    public function agenciesWithEmployee(?int $contractorId, string $employeeNumber, array $recordContractorIds): Collection
     {
         return Contractor::query()->with([
             'outsourcedStaff' => fn ($query) => $query
@@ -38,19 +40,61 @@ final class EmployeeHistoryRepository implements EmployeeHistoryRepositoryInterf
             'serviceContracts' => fn ($query) => $query->where('status', 'published')
                 ->orderBy('contract_number')->orderBy('id')->select('id', 'contractor_id', 'contract_number'),
         ])
-            ->findOrFail($contractorId, ['id', 'name', 'code']);
+            ->when($contractorId !== null, fn (Builder $query) => $query->whereKey($contractorId))
+            ->when($contractorId === null, fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->whereHas('outsourcedStaff', fn (Builder $staff) => $staff->where('employee_id', $employeeNumber))
+                ->orWhereIn('id', $recordContractorIds)))
+            ->get(['id', 'name', 'code']);
     }
 
-    public function workingRecords(int $contractorId, string $employeeNumber): Collection
+    public function workingRecords(?int $contractorId, string $employeeNumber): Collection
     {
-        $imported = $this->employeeImports($contractorId, $employeeNumber)->get([
-            'id', 'incident_date', 'source_date', 'memo_number', 'source_line', 'source_station',
+        $imports = $this->employeeImports($contractorId, $employeeNumber);
+        $memos = $this->employeeMemos($contractorId, $employeeNumber);
+        $employee = OutsourcedStaff::query()->where('employee_id', $employeeNumber)
+            ->when($contractorId !== null, fn (Builder $query) => $query->where('contractor_id', $contractorId))
+            ->first(['contractor_id', 'aadhaar_number']);
+        $aadhaar = OutsourcedStaffIdentifier::aadhaar($employee?->aadhaar_number ?? '')
+            ?? (clone $imports)->select(['id', 'aadhaar_number'])->lazyById(200)
+                ->map(fn (HistoricalSdm $record) => OutsourcedStaffIdentifier::aadhaar($record->aadhaar_number ?? ''))->first(fn ($number) => $number !== null);
+
+        if ($aadhaar !== null) {
+            $staff = OutsourcedStaff::query()->where('aadhaar_lookup_hash', OutsourcedStaffIdentifier::hash($aadhaar))
+                ->when($contractorId !== null, fn (Builder $query) => $query->where('contractor_id', $contractorId))
+                ->get(['id', 'contractor_id', 'employee_id']);
+            $identities = $staff->map(fn (OutsourcedStaff $person) => [$person->contractor_id, $person->employee_id])->toBase();
+            // Imported Aadhaar values are encrypted, so compare normalized values in bounded chunks.
+            $matchingImports = $this->employeeImports($contractorId, null)
+                ->select(['id', 'contractor_id', 'employee_number', 'outsourced_staff_id', 'aadhaar_number'])->lazyById(200)
+                ->filter(function (HistoricalSdm $record) use ($aadhaar, $employee, $employeeNumber, $identities, $staff): bool {
+                    $number = OutsourcedStaffIdentifier::aadhaar($record->aadhaar_number ?? '');
+
+                    return $number !== null ? $number === $aadhaar : (($record->employee_number === $employeeNumber
+                        && ($employee === null || $record->contractor_id === $employee->contractor_id))
+                        || $staff->contains('id', $record->outsourced_staff_id)
+                        || $identities->contains(fn (array $identity) => $identity === [$record->contractor_id, $record->employee_number]));
+                })->collect();
+            $imports = $this->employeeImports($contractorId, null)->whereKey($matchingImports->pluck('id'));
+            $identities = $identities->concat($matchingImports->map(fn (HistoricalSdm $record) => [$record->contractor_id, $record->employee_number]))->unique();
+            $memos = $this->employeeMemos($contractorId, null)->where(function (Builder $query) use ($employee, $employeeNumber, $identities): void {
+                $query->where(fn (Builder $query) => $query->where('employee_number', $employeeNumber)
+                    ->when($employee !== null, fn (Builder $query) => $query->where('contractor_id', $employee->contractor_id)));
+                foreach ($identities as [$agencyId, $number]) {
+                    if (filled($number)) {
+                        $query->orWhere(fn (Builder $query) => $query->where('contractor_id', $agencyId)->where('employee_number', $number));
+                    }
+                }
+            });
+        }
+
+        $imported = $imports->get([
+            'id', 'contractor_id', 'incident_date', 'source_date', 'memo_number', 'source_line', 'source_station',
             'employee_name', 'employee_number', 'aadhaar_number', 'discrepancies', 'recommended_action',
             'contractor_penalty', 'negative_points',
         ])->toBase();
-        $memos = $this->employeeMemos($contractorId, $employeeNumber)
+        $memos = $memos
             ->with(['latestApprovedAssessment', 'latestAssessment', 'deficiencies:id,memo_id,type,remarks', 'cashCheck:id,memo_id,difference_amount,hidden_cash_amount,remarks', 'station:id,code'])
-            ->get(['id', 'incident_date', 'incident_time', 'serial_number', 'line_code', 'line_name', 'station_id', 'station_name',
+            ->get(['id', 'contractor_id', 'incident_date', 'incident_time', 'serial_number', 'line_code', 'line_name', 'station_id', 'station_name',
                 'staff_name', 'employee_number', 'service_type', 'status', 'station_record_brief_remarks', 'sm_remarks']);
 
         return $imported->concat($memos)->sortBy(fn (HistoricalSdm|ServiceDeficiencyMemo $record) => [

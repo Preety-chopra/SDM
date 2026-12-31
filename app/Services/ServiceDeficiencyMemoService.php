@@ -131,9 +131,14 @@ final class ServiceDeficiencyMemoService
         return $this->memos->paginateSubmittedBy($user, $filters, $category);
     }
 
-    public function paginateDraftsBy(User $user): LengthAwarePaginator
+    public function paginateDraftsBy(User $user, array $filters = []): LengthAwarePaginator
     {
-        return $this->memos->paginateDraftsBy($user);
+        return $this->memos->paginateDraftsBy($user, $filters);
+    }
+
+    public function countDraftsBy(User $user): int
+    {
+        return $this->memos->countDraftsBy($user);
     }
 
     public function showStaffRecallWarning(ServiceDeficiencyMemo $memo, User $viewer): bool
@@ -177,7 +182,7 @@ final class ServiceDeficiencyMemoService
         }
     }
 
-    /** @return array{total: int, urgent: int, transferred?: int, reverted?: int} */
+    /** @return array{total: int, urgent: int, reverted?: int} */
     public function pendingActionSummary(User $user): array
     {
         return $this->memos->pendingActionSummary($user);

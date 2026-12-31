@@ -22,6 +22,13 @@ final class StationRepository implements StationRepositoryInterface
     {
         return Station::query()->whereKey($id)->value('name');
     }
+    public function findActiveByName(string $name): ?Station
+{
+    return Station::query()
+        ->where('name', $name)
+        ->where('is_active', true)
+        ->first();
+}
 
     public function paginateForContractMapping(?string $stationSearch): LengthAwarePaginator
     {

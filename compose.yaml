@@ -97,4 +97,8 @@ volumes:
         driver: local
     sail-redis:
         driver: local
+    sdm-caddy-data:
+        driver: local
+    sdm-caddy-config:
+        driver: local
 

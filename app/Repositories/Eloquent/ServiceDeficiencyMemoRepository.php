@@ -269,6 +269,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->when($filters['incident_date_to'] ?? null, fn ($query, $incidentDateTo) => $query->whereDate('incident_date', '<=', $incidentDateTo))
             ->when($filters['submitted_date_from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '>=', $date))
             ->when($filters['submitted_date_to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '<=', $date))
+            ->when($filters['updated_date'] ?? null, fn (Builder $query, string $date) => $query->whereDate('updated_at', $date))
             ->when(! $isStationManager && $statusFilter, fn (Builder $query) => $user->hasRole(UserRole::AssistantManager->value)
                 ? $query->withLineManagerStatus(MemoStatus::from($statusFilter))
                 : $query->where('status', $statusFilter))
@@ -309,6 +310,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->when($filters['incident_date_to'] ?? null, fn (Builder $query, string $incidentDateTo) => $query->whereDate('incident_date', '<=', $incidentDateTo))
             ->when($filters['submitted_date_from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '>=', $date))
             ->when($filters['submitted_date_to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '<=', $date))
+            ->when($filters['updated_date'] ?? null, fn (Builder $query, string $date) => $query->whereDate('updated_at', $date))
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
             ->where('workflow_version', '>=', 2)
             ->whereHas('currentWorkflowStep', fn (Builder $query) => $query
@@ -473,6 +475,7 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->when($filters['station_id'] ?? null, fn (Builder $query, int|string $station) => $query->where('station_id', $station))
             ->when($filters['submitted_date_from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '>=', $date))
             ->when($filters['submitted_date_to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('submitted_at', '<=', $date))
+            ->when($filters['updated_date'] ?? null, fn (Builder $query, string $date) => $query->whereDate('updated_at', $date))
             ->when($filters['submitted_to'] ?? null, fn (Builder $query, string $recipient) => $this->scopeToSubmissionRecipient($query, $recipient))
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->whereIn(
                 'status',
@@ -518,17 +521,26 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
                 ->whereHas('stationManagerWorkflowStep', $matchesRecipient)));
     }
 
-    public function paginateDraftsBy(User $user): LengthAwarePaginator
+    public function paginateDraftsBy(User $user, array $filters = []): LengthAwarePaginator
     {
         return ServiceDeficiencyMemo::query()
             ->select(['id', 'service_type', 'serial_number', 'is_urgent', 'line_code', 'line_name', 'station_name', 'status', 'created_by', 'updated_at'])
             ->whereBelongsTo($user, 'creator')
             ->where('status', MemoStatus::Draft->value)
             ->with('deficiencies:id,memo_id,type')
+            ->when($filters['updated_date'] ?? null, fn (Builder $query, string $date) => $query->whereDate('updated_at', $date))
             ->latest('updated_at')
             ->latest('id')
             ->tap(fn (Builder $query) => $this->sorting->apply($query, ['updated_at']))
             ->paginate($this->pagination->perPage)->withQueryString();
+    }
+
+    public function countDraftsBy(User $user): int
+    {
+        return ServiceDeficiencyMemo::query()
+            ->whereBelongsTo($user, 'creator')
+            ->where('status', MemoStatus::Draft->value)
+            ->count();
     }
 
     private function scopeToInboxCategory(Builder $query, User $user, string $category, ?AmCmcReceivedSdmTab $receivedTab, ?CmcVerificationSdmTab $verificationTab): Builder
@@ -809,11 +821,9 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
         $summary = ['total' => (int) $counts->total, 'urgent' => (int) $counts->urgent];
 
         if ($user->hasRole(UserRole::StationManager)) {
-            foreach (['transferred', 'reverted'] as $category) {
-                $summary[$category] = $this->scopeToList(
-                    ServiceDeficiencyMemo::query(), $user, [], null, $category, null, null,
-                )->count();
-            }
+            $summary['reverted'] = $this->scopeToList(
+                ServiceDeficiencyMemo::query(), $user, [], null, 'reverted', null, null,
+            )->count();
         } elseif ($user->hasRole(UserRole::AssistantManager)) {
             $summary['reverted'] = $this->scopeToRevertedMemos($this->pendingActionQuery($user), $user)->count();
         }

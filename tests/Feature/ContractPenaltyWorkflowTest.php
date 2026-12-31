@@ -2226,6 +2226,18 @@ class ContractPenaltyWorkflowTest extends TestCase
         $this->assertContains(['label' => 'Staff employee number', 'value' => 'EMP-RETURN', 'highlight' => true], $preview);
         $this->assertSame(1, $xpath->query('.//button[@value="'.$action.'" and @data-sdm-confirm]', $form)->length);
 
+        $this->assertSame('true', $form->getAttribute('data-sdm-validate'));
+        if ($stage === WorkflowStepType::StationManager->value) {
+            $this->assertSame(1, $xpath->query('.//input[@name="forward_to_employee_number" and @required and @maxlength="100"]', $form)->length);
+        } elseif ($stage === WorkflowStepType::CmcAssignment->value) {
+            $this->assertSame(1, $xpath->query('.//select[@name="cmc_staff_id" and @data-required-actions="assign"]', $form)->length);
+        } else {
+            $this->assertSame(1, $xpath->query('.//textarea[@name="remarks" and @data-required-actions]', $form)->length);
+        }
+        if (in_array($stage, [WorkflowStepType::LineReview->value, WorkflowStepType::CmcAssessment->value], true)) {
+            $this->assertSame('true', $form->getAttribute('data-sdm-requires-assessment'));
+        }
+
         $forward = collect($fields)->firstWhere('label', 'Forward to');
         if ($stage === WorkflowStepType::StationManager->value) {
             $this->assertSame('forward_to_employee_number', $forward['name']);

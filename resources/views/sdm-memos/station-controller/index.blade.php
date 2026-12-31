@@ -17,13 +17,13 @@
         });
     @endphp
 
-    <div class="py-10">
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="py-6">
+        <div class="mx-auto max-w-none px-4">
             <x-memo-category-tabs :tabs="[['category' => null, 'label' => 'View All'], ['category' => 'reverted', 'label' => 'Reverted SDMs']]" :category="$category" :filters="$filters" />
             <form id="sdm-filter-form" method="GET" action="{{ route('sdm-memos.index') }}">
                 @if($category)<input type="hidden" name="category" value="{{ $category }}">@endif
                 @foreach($filters as $name => $value)
-                    @if(! in_array($name, ['serial_number', 'deficiency_type', 'service_type', 'line_code', 'station_id', 'submitted_date_from', 'submitted_date_to', 'submitted_to', 'status'], true))<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endif
+                    @if(! in_array($name, ['serial_number', 'deficiency_type', 'service_type', 'line_code', 'station_id', 'submitted_date_from', 'submitted_date_to', 'updated_date', 'submitted_to', 'status'], true))<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endif
                 @endforeach
             </form>
             <div class="mb-3 flex justify-end">
@@ -32,14 +32,16 @@
             <x-input-error :messages="$errors->all()" class="mb-3" />
             <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <div class="overflow-x-auto">
-                    <table data-server-paginated class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <table data-server-paginated class="sdm-table min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50 dark:bg-gray-900">
                             <tr>
                                 @foreach (['S. No.', 'SDM serial number', 'SDM type', 'Deficiency', 'Line', 'Station', 'Submitted on', 'Submitted to', 'Status', 'Last Updated On'] as $heading)
                                     <th scope="col" class="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                                         @if($heading === 'Submitted on')<x-table-date-sort column="submitted_at" :label="$heading" />@endif
                                         @if($heading === 'Last Updated On')<x-table-date-sort column="updated_at" :label="$heading" />@endif
-                                        @if($heading === 'SDM serial number')
+                                        @if($heading === 'Last Updated On')
+                                            <x-sdm-date-column-filter label="Last Updated On" name="updated_date" :value="$filters['updated_date'] ?? ''" />
+                                        @elseif($heading === 'SDM serial number')
                                             {{ $heading }}
                                             <x-sdm-serial-search form="sdm-filter-form" :suggestions="$serialSuggestions" />
                                         @elseif($heading === 'Deficiency')
@@ -64,10 +66,9 @@
                                             </x-column-filter-dropdown>
                                         @elseif($heading === 'Submitted on')
                                             <x-column-filter-dropdown label="Submitted on" :active="filled($filters['submitted_date_from'] ?? null) || filled($filters['submitted_date_to'] ?? null)">
-                                                <x-sdm-date-suggestions :dates="$memos->pluck('submitted_at')" from="submitted_date_from" to="submitted_date_to" />
                                                 <fieldset aria-label="Submission date range" class="grid gap-3">
-                                                    <label class="grid gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300">From<input form="sdm-filter-form" name="submitted_date_from" type="date" value="{{ $filters['submitted_date_from'] ?? '' }}" aria-label="Submitted from" class="block w-full rounded-md border-gray-300 text-sm font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"></label>
-                                                    <label class="grid gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300">Till<input form="sdm-filter-form" name="submitted_date_to" type="date" value="{{ $filters['submitted_date_to'] ?? '' }}" aria-label="Submitted till" class="block w-full rounded-md border-gray-300 text-sm font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"></label>
+                                                    <label class="grid gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300">From<input form="sdm-filter-form" name="submitted_date_from" type="date" autocomplete="off" value="{{ $filters['submitted_date_from'] ?? '' }}" aria-label="Submitted from" class="block w-full rounded-md border-gray-300 text-sm font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"></label>
+                                                    <label class="grid gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300">Till<input form="sdm-filter-form" name="submitted_date_to" type="date" autocomplete="off" value="{{ $filters['submitted_date_to'] ?? '' }}" aria-label="Submitted till" class="block w-full rounded-md border-gray-300 text-sm font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"></label>
                                                 </fieldset>
                                                 <button form="sdm-filter-form" type="submit" class="mt-3 w-full rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Apply date range</button>
                                             </x-column-filter-dropdown>
@@ -105,31 +106,31 @@
                                 @endphp
                                 <tr>
                                     <td class="px-4 py-4 text-sm font-semibold text-gray-900 dark:text-white">{{ $memos->firstItem() + $loop->index }}</td>
-                                    <td class="min-w-64 px-4 py-4 text-sm text-gray-700 dark:text-gray-200">
-                                        <span class="inline-flex items-center gap-2"><a href="{{ route('sdm-memos.show', $memo) }}" class="rounded font-semibold text-emerald-700 hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-400">{{ $memo->serial_number ?: '—' }}</a><x-urgent-flag :memo="$memo" /></span>
+                                    <td class="sdm-table-serial px-4 py-4 text-sm text-gray-700 dark:text-gray-200">
+                                        <span class="inline-flex flex-wrap items-center gap-1"><a href="{{ route('sdm-memos.show', $memo) }}" class="rounded font-semibold text-emerald-700 hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-400">{{ $memo->serial_number ?: '—' }}</a><x-urgent-flag :memo="$memo" /></span>
                                         <x-memo-revert-remarks :memo="$memo" />
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $typeLabel }}</td>
-                                    <td class="min-w-64 px-4 py-4 text-sm text-gray-700 dark:text-gray-200">
-                                        {{ $memo->deficiencyLabels()->join(', ') ?: '—' }}
+                                    <td class="sdm-table-description px-4 py-4 text-sm text-gray-700 dark:text-gray-200" data-export-value="{{ $memo->deficiencyLabels()->join(', ') ?: '—' }}">
+                                        <x-sdm-deficiency-list :labels="$memo->deficiencyLabels()" />
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ \App\Support\LineCode::display($memo->line_code) ?: ($memo->line_name ?: '—') }}</td>
                                     <td class="px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->station_name ?: '—' }}</td>
-                                    <td class="whitespace-nowrap px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->submitted_at?->format('d-m-Y H:i') ?? '—' }}</td>
+                                    <td class="sdm-table-date px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->submitted_at?->format('d-m-Y H:i') ?? '—' }}</td>
                                     <td class="px-4 py-4 text-sm text-gray-700 dark:text-gray-200">
                                         <span class="block font-medium text-gray-900 dark:text-white">{{ $submittedTo?->assigned_name ?: '—' }}</span>
                                         @if ($submittedTo?->assigned_employee_number)
                                             <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $submittedTo->assigned_employee_number }}</span>
                                         @endif
                                     </td>
-                                    <td class="whitespace-nowrap px-4 py-4">
+                                    <td class="sdm-table-status px-4 py-4">
                                         <span @class([
-                                            'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold',
+                                            'inline-flex rounded-md px-2.5 py-1 text-xs font-semibold',
                                             'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200' => $isPending,
                                             'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' => ! $isPending,
                                         ])>{{ $memo->revertedStageLabel(auth()->user()) ?? $memo->stationControllerStatusLabel() }}</span>
                                     </td>
-                                    <td class="whitespace-nowrap px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->updated_at?->format('d-m-Y H:i') ?? '—' }}</td>
+                                    <td class="sdm-table-date px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $memo->updated_at?->format('d-m-Y H:i') ?? '—' }}</td>
                                 </tr>
                             @empty
                                 <tr>

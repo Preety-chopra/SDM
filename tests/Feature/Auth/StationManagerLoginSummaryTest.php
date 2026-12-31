@@ -26,7 +26,7 @@ class StationManagerLoginSummaryTest extends TestCase
 
     #[TestWith([1])]
     #[TestWith([2])]
-    public function test_sm_login_shows_scoped_pending_transferred_and_reverted_counts_once(int $version): void
+    public function test_sm_login_shows_only_scoped_pending_and_reverted_counts_once(int $version): void
     {
         $this->freezeTime();
         $manager = User::factory()->create()->assignRole(UserRole::StationManager);
@@ -39,10 +39,7 @@ class StationManagerLoginSummaryTest extends TestCase
         $this->memo($manager, $station, $version, reverted: true);
         $this->memo($other, $station, $version, reverted: true);
         $transferred = $this->memo($other, $station, $version);
-        // Multiple handovers of the same SDM must still count as one SDM.
-        for ($index = 0; $index < 2; $index++) {
-            $transferred->auditLogs()->create(['actor_id' => $manager->id, 'event' => 'memo.station_manager.handed_over']);
-        }
+        $transferred->auditLogs()->create(['actor_id' => $manager->id, 'event' => 'memo.station_manager.handed_over']);
         $urgent->auditLogs()->create(['actor_id' => $other->id, 'event' => 'memo.station_manager.handed_over']);
         $processed = $this->memo($manager, $station, $version, reverted: true);
         $processed->update(['status' => MemoStatus::Closed, 'current_workflow_step_id' => null]);
@@ -51,19 +48,21 @@ class StationManagerLoginSummaryTest extends TestCase
             'username' => $manager->name, 'password' => 'password', 'station_id' => $station->id,
         ])->assertRedirect(route('dashboard', absolute: false))
             ->assertSessionHas('pending_sdm_summary.total', 3)
-            ->assertSessionHas('pending_sdm_summary.transferred', 1)
+            ->assertSessionMissing('pending_sdm_summary.transferred')
             ->assertSessionHas('pending_sdm_summary.reverted', 1);
 
         $dashboard = $this->get(route('dashboard'))->assertOk()->assertSee('Your SDM summary');
         preg_match('/<section[^>]*aria-labelledby="pending-sdm-title".*?<\/section>/s', $dashboard->getContent(), $modal);
         $this->assertNotEmpty($modal);
-        foreach (['Pending SDMs' => 3, 'Transferred SDMs' => 1, 'Reverted SDMs' => 1] as $label => $count) {
+        foreach (['Pending SDMs' => 3, 'Reverted SDMs' => 1] as $label => $count) {
             $this->assertMatchesRegularExpression('/'.$label.'<\/dt>\s*<dd[^>]*>'.$count.'<\/dd>/', $modal[0]);
         }
         $this->assertStringNotContainsString('Urgent SDMs', $modal[0]);
+        $this->assertStringNotContainsString('Transferred SDMs', $modal[0]);
+        $this->assertStringNotContainsString(route('sdm-memos.index', ['category' => 'transferred']), $modal[0]);
 
         $this->get(route('dashboard'))->assertOk()->assertDontSee('Your SDM summary');
-        foreach (['pending_action' => 3, 'transferred' => 1, 'reverted' => 1] as $category => $count) {
+        foreach (['pending_action' => 3, 'reverted' => 1] as $category => $count) {
             $url = route('sdm-memos.index', ['category' => $category]);
             $this->assertStringContainsString('href="'.$url.'"', $modal[0]);
             $this->get($url)->assertOk()->assertViewHas('memos', fn ($memos): bool => $memos->total() === $count);
@@ -71,7 +70,7 @@ class StationManagerLoginSummaryTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['actor_id' => $manager->id, 'event' => 'auth.login']);
     }
 
-    public function test_sm_login_shows_all_three_zero_counts(): void
+    public function test_sm_login_shows_both_zero_counts(): void
     {
         $manager = User::factory()->create()->assignRole(UserRole::StationManager);
         $station = Station::query()->create(['code' => 'EMPTY-SUMMARY', 'name' => 'Empty Summary', 'is_active' => true]);
@@ -80,7 +79,7 @@ class StationManagerLoginSummaryTest extends TestCase
         ])->assertRedirect();
 
         $dashboard = $this->get(route('dashboard'))->assertOk();
-        foreach (['Pending SDMs', 'Transferred SDMs', 'Reverted SDMs'] as $label) {
+        foreach (['Pending SDMs', 'Reverted SDMs'] as $label) {
             $this->assertMatchesRegularExpression('/'.$label.'<\/dt>\s*<dd[^>]*>0<\/dd>/', $dashboard->getContent());
         }
     }

@@ -15,9 +15,9 @@
             <li class="flex items-center gap-2">
                 <span @class([
                     'h-3 w-3 rounded-sm',
-                    'bg-emerald-700' => $service['service_type'] === 'customer_facilitation',
+                    'bg-[#F6AA54]' => $service['service_type'] === 'customer_facilitation',
                     'bg-sky-700' => $service['service_type'] === 'token_vending',
-                    'bg-amber-800' => $service['service_type'] === 'watch_and_ward',
+                    'bg-[#9FDEF0]' => $service['service_type'] === 'watch_and_ward',
                     'bg-violet-700' => $service['service_type'] === 'marshal',
                     'bg-rose-700' => $service['service_type'] === 'baggage_handling',
                 ]) aria-hidden="true"></span>
@@ -27,7 +27,7 @@
     </ul>
 
     <div class="mt-4 overflow-x-auto">
-        <div class="h-96" :class="widthClass">
+        <div class="h-72" :class="widthClass">
             <canvas x-ref="stacked" role="img" :aria-label="title + '. Counts and totals are available in the data table below.'">Assigned SDM counts by line and station.</canvas>
         </div>
     </div>
@@ -52,7 +52,7 @@
                     <th scope="col" class="p-2">Total</th>
                 </tr></thead>
                 <tbody><template x-for="row in rows" :key="row.id"><tr class="border-b border-gray-100 dark:border-gray-700">
-                    <th scope="row" class="p-2" x-text="row.label"></th>
+                    <th scope="row" class="p-2" :title="row.name ?? row.label" x-text="row.label"></th>
                     <template x-for="(count, index) in row.counts" :key="index"><td class="p-2" x-text="count"></td></template>
                     <td class="p-2 font-bold" x-text="total(row)"></td>
                 </tr></template></tbody>

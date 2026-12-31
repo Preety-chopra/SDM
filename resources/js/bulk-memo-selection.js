@@ -1,14 +1,22 @@
+import { createMemoSelectionPersistence } from './memo-selection-persistence.js';
+
 export function createBulkMemoSelection() {
     return {
+        ...createMemoSelectionPersistence(),
         destination: 'am_cmc_to_scrutiny',
         selected: [],
         selectAllFiltered: false,
         destinations: {},
 
+        get offPageSelected() {
+            return this.offPageIds();
+        },
+
         init() {
             this.destinations = JSON.parse(this.$el.dataset.destinations || '{}');
+            this.restoreSelection(this.$el.dataset.selected);
             this.$watch('destination', () => {
-                this.selected = this.selected.filter((id) => this.isAvailable(id));
+                this.selected = this.selected.filter((id) => this.canKeepSelection(id));
             });
         },
 

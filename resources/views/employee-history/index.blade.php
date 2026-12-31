@@ -96,7 +96,7 @@
                                         <x-cmc-proposal-label :proposal="$highlightedProposal" />
                                     </td>
                                     <td class="px-3 py-4 align-top">{{ $row['service'] ?? '—' }}</td>
-                                    <td class="min-w-56 px-3 py-4 align-top">{{ $row['deficiency'] ?? '—' }}</td>
+                                    <td class="min-w-56 px-3 py-4 align-top" data-export-value="{{ $row['deficiency'] ?? '—' }}"><x-sdm-deficiency-list :labels="$row['deficiency_labels']" /></td>
                                     <td class="whitespace-nowrap px-3 py-4 align-top">{{ $row['line'] ?? '—' }}</td>
                                     <td class="px-3 py-4 align-top">{{ $row['station'] ?? '—' }}</td>
                                     <td class="whitespace-nowrap px-3 py-4 align-top">{{ $row['incident_date'] ?? '—' }}</td>
@@ -151,7 +151,7 @@
                                     @php($row = \App\Support\CmcSdmTableRow::fromHistorical($record))
                                     <td class="whitespace-nowrap px-3 py-4 align-top font-semibold">{{ $row['serial_number'] ?? '—' }}</td>
                                     <td class="px-3 py-4 align-top">{{ $row['service'] ?? '—' }}</td>
-                                    <td class="min-w-56 px-3 py-4 align-top"><p class="max-w-xs whitespace-pre-wrap break-words">{{ $row['deficiency'] ?? '—' }}</p></td>
+                                    <td class="min-w-56 px-3 py-4 align-top" data-export-value="{{ $row['deficiency'] ?? '—' }}"><x-sdm-deficiency-list :labels="$row['deficiency']" class="max-w-xs" /></td>
                                     <td class="whitespace-nowrap px-3 py-4 align-top">{{ $row['line'] ?? '—' }}</td>
                                     <td class="whitespace-nowrap px-3 py-4 align-top">{{ $row['station'] ?? '—' }}</td>
                                     <td class="whitespace-nowrap px-3 py-4 align-top">{{ $row['incident_date'] ?? '—' }}</td>

@@ -52,7 +52,7 @@
                             <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Permissions</h4>
                             <div class="flex flex-wrap gap-2">
                                 @forelse ($role->permissions as $permission)
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                                    <span class="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
                                         <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.25 7.31a1 1 0 0 1-1.42 0l-3.25-3.277a1 1 0 1 1 1.42-1.408l2.54 2.56 6.54-6.593a1 1 0 0 1 1.414-.006Z" clip-rule="evenodd" /></svg>
                                         {{ \App\Support\PermissionLabel::for($permission->name) }}
                                     </span>

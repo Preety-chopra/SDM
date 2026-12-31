@@ -127,6 +127,27 @@
                             </a>
                         </li>
                     @endforeach
+                    @can('create', \App\Models\ServiceDeficiencyMemo::class)
+                        <li>
+                            <a
+                                href="{{ route('sdm-memos.drafts') }}"
+                                title="Drafts"
+                                @if (request()->routeIs('sdm-memos.drafts')) aria-current="page" @endif
+                                class="{{ $baseClasses }} {{ request()->routeIs('sdm-memos.drafts') ? $activeClasses : $idleClasses }}"
+                            >
+                                <span class="flex-1">Drafts</span>
+                                <span
+                                    data-sdm-draft-count="{{ $savedDraftCount }}"
+                                    aria-label="{{ $savedDraftCount }} saved {{ Str::plural('draft', $savedDraftCount) }}"
+                                    @class([
+                                        'inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold leading-none',
+                                        'bg-red-600 text-white' => $savedDraftCount > 0,
+                                        'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => $savedDraftCount === 0,
+                                    ])
+                                >{{ $savedDraftCount }}</span>
+                            </a>
+                        </li>
+                    @endcan
                 </ul>
             @endif
         @endcan

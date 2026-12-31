@@ -1,3 +1,5 @@
+import { validateSdmAction } from './sdm-action-validation.js';
+
 const parseJsonArray = (value) => {
     try {
         const parsed = JSON.parse(value || '[]');
@@ -60,7 +62,7 @@ export const createSdmConfirmation = (modalName = 'sdm-action-confirmation') => 
 
         event.preventDefault();
 
-        if (!event.currentTarget.reportValidity()) {
+        if (!validateSdmAction(event.currentTarget, submitter.value)) {
             return;
         }
 
@@ -95,6 +97,10 @@ export const createSdmConfirmation = (modalName = 'sdm-action-confirmation') => 
             }
 
             this.pendingForm.elements.namedItem('remarks').value = remarks.value;
+        }
+
+        if (!validateSdmAction(this.pendingForm, this.pendingSubmitter.value)) {
+            return;
         }
 
         this.isSubmitting = true;

@@ -1575,6 +1575,26 @@ class ServiceDeficiencyMemoTest extends TestCase
             ->assertDontSee('Misbehavior with Customer / Staff remarks');
     }
 
+    public function test_submission_fields_and_conditional_cash_checks_expose_frontend_validation(): void
+    {
+        [$user] = $this->stationUserWithLine();
+
+        $response = $this->actingAs($user)->get(route('sdm-memos.create'))->assertOk();
+        $document = new \DOMDocument;
+        // The HTML4 parser cannot read Alpine's @ event shorthand.
+        @$document->loadHTML(preg_replace('/\s@([a-z][\w.:-]*)=/i', ' x-on:$1=', $response->getContent()));
+        $xpath = new \DOMXPath($document);
+        foreach (['contractor_id', 'incident_date', 'employee_number', 'staff_name'] as $name) {
+            $this->assertSame(1, $xpath->query('//*[@name="'.$name.'" and @required]')->length, $name);
+        }
+        $this->assertSame(1, $xpath->query('//form[@data-sdm-requires-deficiencies="true"]')->length);
+        $this->assertSame(1, $xpath->query('//input[@name="cash_check[check_time]" and @data-required-with="cash_check[check_date]"]')->length);
+        $this->assertSame(1, $xpath->query('//input[@name="cash_check[check_date]" and @data-required-with="cash_check[check_time]"]')->length);
+        $this->assertSame(1, $xpath->query('//input[@name="late_reporting[actual_reporting_time]" and @data-shift-start]')->length);
+        $cashAmount = $xpath->query('//input[@name="cash_check[amount]"]')->item(0);
+        $this->assertSame("serviceType === 'token_vending' && has('cash_check') && !hiddenCashAmount", $cashAmount->getAttribute(':required'));
+    }
+
     public function test_dress_code_and_misbehavior_can_be_submitted_without_deficiency_specific_remarks(): void
     {
         [$user] = $this->stationUserWithLine();

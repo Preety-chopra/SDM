@@ -24,7 +24,13 @@ final class LoginSessionService
         }
 
         $user = $request->user();
-        if ($user->hasAnyRole([UserRole::Administrator->value, UserRole::Station->value, 'station_controller', UserRole::Aft->value, UserRole::DgmAft->value])) {
+        logger()->info('SSO SESSION DIAGNOSTIC', [
+            'user_id' => $user ? $user->id : null,
+            'auth_check' => auth('web')->check(),
+            'session_id' => $request->session()->getId(),
+            'station_id' => $request->session()->get('auth.station_id'),
+        ]);
+                if ($user->hasAnyRole([UserRole::Administrator->value, UserRole::Station->value, 'station_controller', UserRole::Aft->value, UserRole::DgmAft->value])) {
             $request->session()->forget('pending_sdm_summary');
         } else {
             $request->session()->flash('pending_sdm_summary', $this->memos->pendingActionSummary($user));

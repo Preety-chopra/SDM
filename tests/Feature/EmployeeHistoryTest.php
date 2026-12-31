@@ -146,7 +146,7 @@ class EmployeeHistoryTest extends TestCase
         $this->contract(Contractor::factory()->create(), 'OTHER-AGENCY');
         $this->historical($agency, [
             'memo_number' => '00047', 'source_line' => '2S', 'source_station' => 'HCC',
-            'employee_name' => 'Ravi Singh', 'discrepancies' => 'Left post early', 'aadhaar_number' => '123456789012',
+            'employee_name' => 'Ravi Singh', 'discrepancies' => 'Left post early', 'aadhaar_number' => '012345678901',
             'contractor_penalty' => '200', 'negative_points' => '2.50',
         ]);
         $memo = $this->memo(['contractor_id' => $agency->id, 'serial_number' => 'MEMO-2', 'staff_name' => 'Ravi Singh']);
@@ -165,7 +165,7 @@ class EmployeeHistoryTest extends TestCase
             ->assertSeeInOrder(['Download Excel', 'Print'])->assertSee(route('employee-history.print', $filters))
             ->assertDontSee('Download Word')
             ->assertDontSee(route('employee-history.assessments', $filters))->assertDontSee('Assessment details')
-            ->assertSee('012345678901')->assertDontSee('123456789012')->assertDontSee('XXXX XXXX 8901');
+            ->assertSee('012345678901')->assertDontSee('XXXX XXXX 8901');
         $document = new \DOMDocument;
         $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($document);
@@ -499,6 +499,76 @@ class EmployeeHistoryTest extends TestCase
             ->assertOk()->assertSee('FIRST-LIVE')->assertSee('SECOND-LIVE')->assertSee('FIRST-IMPORT')
             ->assertSee('SECOND-IMPORT')->assertSee('First Agency')->assertSee('Second Agency')
             ->assertDontSee('DIFFERENT-EMPLOYEE')->assertDontSee('DIFFERENT-IMPORT');
+    }
+
+    public function test_employee_number_resolves_aadhaar_and_combines_previous_numbers_in_one_table(): void
+    {
+        $agency = Contractor::factory()->create();
+        OutsourcedStaff::factory()->for($agency)->create(['employee_id' => '009001', 'aadhaar_number' => '123456789012']);
+        OutsourcedStaff::factory()->for($agency)->create(['employee_id' => 'OLD-001', 'aadhaar_number' => '123456789012']);
+        $this->memo(['contractor_id' => $agency->id, 'serial_number' => 'CURRENT-LIVE']);
+        $this->memo(['contractor_id' => $agency->id, 'employee_number' => 'OLD-001', 'serial_number' => 'PREVIOUS-LIVE']);
+        $this->memo(['contractor_id' => $agency->id, 'employee_number' => 'OLD-001', 'serial_number' => 'PRIVATE-DRAFT', 'status' => MemoStatus::Draft]);
+        $this->historical($agency, ['employee_number' => 'OLDER-002', 'memo_number' => 'PREVIOUS-IMPORT', 'aadhaar_number' => '1234-5678-9012']);
+        $this->historical($agency, ['memo_number' => 'REUSED-NUMBER', 'aadhaar_number' => '999988887777']);
+        $this->historical(Contractor::factory()->create(), ['memo_number' => 'OTHER-AGENCY', 'aadhaar_number' => '123456789012']);
+
+        $response = $this->actingAs($this->user(UserRole::CmcStaff))->get(route('employee-history.index', [
+            'contractor_id' => $agency->id, 'employee_number' => '009001',
+        ]))->assertOk()->assertSee('CURRENT-LIVE')->assertSee('PREVIOUS-LIVE')->assertSee('PREVIOUS-IMPORT')
+            ->assertDontSee('REUSED-NUMBER')->assertDontSee('PRIVATE-DRAFT')->assertDontSee('OTHER-AGENCY');
+
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertSame(1, (new \DOMXPath($document))->query('//table')->length);
+    }
+
+    public function test_employee_only_aadhaar_search_finds_previous_records_across_agencies(): void
+    {
+        $agency = Contractor::factory()->create();
+        $previousAgency = Contractor::factory()->create();
+        OutsourcedStaff::factory()->for($agency)->create(['employee_id' => '009001', 'aadhaar_number' => '123456789012']);
+        OutsourcedStaff::factory()->for($previousAgency)->create(['employee_id' => 'PREVIOUS', 'aadhaar_number' => '123456789012']);
+        $this->memo(['contractor_id' => $agency->id, 'serial_number' => 'CURRENT-LIVE']);
+        $this->memo(['contractor_id' => $previousAgency->id, 'employee_number' => 'PREVIOUS', 'serial_number' => 'PREVIOUS-LIVE']);
+        $this->historical($previousAgency, ['employee_number' => 'OLDER', 'memo_number' => 'PREVIOUS-IMPORT', 'aadhaar_number' => '123456789012']);
+        $unrelated = Contractor::factory()->create();
+        $this->memo(['contractor_id' => $unrelated->id, 'serial_number' => 'REUSED-LIVE-NUMBER']);
+        $this->historical($unrelated, ['memo_number' => 'REUSED-IMPORT-NUMBER', 'aadhaar_number' => '999988887777']);
+
+        $response = $this->actingAs($this->user(UserRole::CmcStaff))->get(route('employee-history.index', ['employee_number' => '009001']))
+            ->assertOk()->assertSee('Previous working record')->assertSee('CURRENT-LIVE')->assertSee('PREVIOUS-LIVE')->assertSee('PREVIOUS-IMPORT')
+            ->assertDontSee('REUSED-LIVE-NUMBER')->assertDontSee('REUSED-IMPORT-NUMBER');
+
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertSame(1, (new \DOMXPath($document))->query('//table')->length);
+    }
+
+    public function test_employee_only_search_without_an_aadhaar_mapping_still_uses_one_table(): void
+    {
+        $agency = Contractor::factory()->create();
+        $this->memo(['contractor_id' => $agency->id, 'serial_number' => 'LIVE-WITHOUT-AADHAAR']);
+        $this->historical($agency, ['memo_number' => 'IMPORT-WITHOUT-AADHAAR']);
+
+        $response = $this->actingAs($this->user(UserRole::CmcStaff))->get(route('employee-history.index', ['employee_number' => '009001']))
+            ->assertOk()->assertSee('LIVE-WITHOUT-AADHAAR')->assertSee('IMPORT-WITHOUT-AADHAAR');
+
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertSame(1, (new \DOMXPath($document))->query('//table')->length);
+    }
+
+    public function test_employee_aadhaar_can_be_resolved_from_imports_when_no_staff_mapping_exists(): void
+    {
+        $agency = Contractor::factory()->create();
+        $this->historical($agency, ['memo_number' => 'IDENTITY-IMPORT', 'aadhaar_number' => '1234 5678 9012']);
+        $this->historical($agency, ['memo_number' => 'OLDER-IMPORT', 'employee_number' => 'OLD', 'aadhaar_number' => '123456789012']);
+        $this->historical($agency, ['memo_number' => 'OTHER-PERSON', 'aadhaar_number' => '999988887777']);
+        $this->memo(['contractor_id' => $agency->id, 'employee_number' => 'OLD', 'serial_number' => 'OLDER-LIVE']);
+
+        $this->actingAs($this->user(UserRole::CmcStaff))->get(route('employee-history.index', ['employee_number' => '009001']))
+            ->assertOk()->assertSee('IDENTITY-IMPORT')->assertSee('OLDER-IMPORT')->assertSee('OLDER-LIVE')->assertDontSee('OTHER-PERSON');
     }
 
     public function test_employee_number_suggestions_include_history_deduplicate_and_respect_agency(): void

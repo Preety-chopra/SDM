@@ -58,7 +58,7 @@
                                     <td class="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
                                         {{ $managedUser->station ? $managedUser->station->code.' · '.$managedUser->station->name : '—' }}
                                     </td>
-                                    <td class="px-5 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $managedUser->is_enabled ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' }}">{{ $managedUser->is_enabled ? 'Enabled' : 'Disabled' }}</span></td>
+                                    <td class="px-5 py-4"><span class="inline-flex rounded-md px-2.5 py-1 text-xs font-semibold {{ $managedUser->is_enabled ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' }}">{{ $managedUser->is_enabled ? 'Enabled' : 'Disabled' }}</span></td>
                                     <td class="px-5 py-4">
                                         <div class="flex justify-end gap-2" x-data="{ confirming: false }">
                                             <a href="{{ route('users.edit', $managedUser) }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">Edit</a>

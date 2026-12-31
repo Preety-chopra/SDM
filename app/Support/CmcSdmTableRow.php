@@ -31,11 +31,13 @@ final class CmcSdmTableRow
     public static function fromMemo(ServiceDeficiencyMemo $memo): array
     {
         $assessment = $memo->latestAssessment;
+        $deficiencyLabels = $memo->deficiencyLabels();
 
         return [
             'serial_number' => $memo->serial_number,
             'service' => $memo->service_type->code(),
-            'deficiency' => $memo->deficiencyLabels()->join(', ') ?: null,
+            'deficiency' => $deficiencyLabels->join(', ') ?: null,
+            'deficiency_labels' => $deficiencyLabels->values()->all(),
             'line' => LineCode::display($memo->line_code) ?: $memo->line_name,
             'station' => $memo->station_name,
             'contractor_name' => $memo->contractor_name,

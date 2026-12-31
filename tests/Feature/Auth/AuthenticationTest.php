@@ -631,7 +631,7 @@ class AuthenticationTest extends TestCase
 
         $expectedSummary = ['total' => 2, 'urgent' => 1];
         if ($user->hasRole(UserRole::StationManager)) {
-            $expectedSummary += ['transferred' => 0, 'reverted' => 0];
+            $expectedSummary += ['reverted' => 0];
         } elseif ($user->hasRole(UserRole::AssistantManager)) {
             $expectedSummary += ['reverted' => 0];
         }
@@ -707,9 +707,7 @@ class AuthenticationTest extends TestCase
             'station_id' => $station->id,
         ])
             ->assertRedirect()
-            ->assertSessionHas('pending_sdm_summary', $showsUrgent
-                ? ['total' => 0, 'urgent' => 0, 'reverted' => 0]
-                : ['total' => 0, 'urgent' => 0, 'transferred' => 0, 'reverted' => 0]);
+            ->assertSessionHas('pending_sdm_summary', ['total' => 0, 'urgent' => 0, 'reverted' => 0]);
 
         $dashboard = $this->get($response->headers->get('Location'))
             ->assertOk()
@@ -828,6 +826,36 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
         $response->assertRedirect('/');
+    }
+
+    public function test_logout_redirects_to_the_remembered_ops_registers_page(): void
+    {
+        config(['sso.launch_url' => 'https://ops.test/sso/sdm-sso.php']);
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)
+            ->withSession(['auth.station_id' => 123, 'private_context' => 'previous-user', 'sso.return_to' => 'https://ops.test/registers'])
+            ->post('/logout', ['redirect' => 'https://untrusted.test']);
+
+        $response->assertRedirect('https://ops.test/registers')
+            ->assertSessionMissing('auth.station_id')
+            ->assertSessionMissing('private_context');
+        $this->assertGuest();
+        $this->assertDatabaseHas('audit_logs', ['event' => 'auth.logout', 'actor_id' => $user->id]);
+    }
+
+    public function test_normal_login_clears_a_previous_ops_return_page(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole(UserRole::Administrator->value);
+
+        $this->withSession([
+            'sso.return_to' => 'https://ops.test/previous-user-register',
+            'sso.pending_return_to' => 'https://ops.test/pending-register',
+        ])->post(route('login'), ['username' => $user->name, 'password' => 'password'])
+            ->assertRedirect('/dashboard')
+            ->assertSessionMissing('sso.return_to')
+            ->assertSessionMissing('sso.pending_return_to');
     }
 
     public function test_logout_ends_only_the_current_browser_session(): void
