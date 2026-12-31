@@ -3,12 +3,11 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Contracts\Repositories\StationRepositoryInterface;
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Services\AuthenticationService;
-use App\Services\FeedbackService;
-use App\Services\ServiceDeficiencyMemoService;
+use App\Services\LoginSessionService;
+use App\Services\SsoReturnUrlService;
 use App\Services\UserSessionService;
 use App\Support\StationOptions;
 use Illuminate\Http\RedirectResponse;
@@ -20,8 +19,8 @@ class AuthenticatedSessionController extends Controller
 {
     public function __construct(
         private StationRepositoryInterface $stations,
-        private ServiceDeficiencyMemoService $memos,
-        private FeedbackService $feedback,
+        private LoginSessionService $loginSessions,
+        private SsoReturnUrlService $returnUrls,
         private UserSessionService $sessions,
     ) {}
 
@@ -40,32 +39,10 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate($authentication);
 
-        $request->session()->regenerate();
-
-        if ($request->filled('station_id')) {
-            $request->session()->put('auth.station_id', $request->integer('station_id'));
-        } else {
-            $request->session()->forget('auth.station_id');
-        }
-
-        if ($request->user()->hasAnyRole([UserRole::Administrator->value, UserRole::Station->value, 'station_controller', UserRole::Aft->value, UserRole::DgmAft->value])) {
-            $request->session()->forget('pending_sdm_summary');
-        } else {
-            $request->session()->flash('pending_sdm_summary', $this->memos->pendingActionSummary($request->user()));
-        }
-
-        $request->session()->forget('new_feedback_count');
-        $newFeedbackCount = $this->feedback->newCount($request->user());
-
-        if ($newFeedbackCount > 0) {
-            $request->session()->flash('new_feedback_count', $newFeedbackCount);
-        }
-
-        $request->session()->forget('url.intended');
-
-        $destination = $request->user()->isStationController()
-            ? route('sdm-memos.create', absolute: false)
-            : route('dashboard', absolute: false);
+        $destination = $this->loginSessions->initialize(
+            $request,
+            $request->filled('station_id') ? $request->integer('station_id') : null,
+        );
 
         return redirect($destination);
     }
@@ -75,6 +52,7 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        $returnTo = $this->returnUrls->validated($request->session()->get('sso.return_to'));
         $this->sessions->end($request->user());
         Auth::guard('web')->logoutCurrentDevice();
 
@@ -82,6 +60,6 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        return redirect($returnTo ?? '/');
     }
 }

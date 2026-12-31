@@ -852,10 +852,16 @@ class AuthenticationTest extends TestCase
         $this->withSession([
             'sso.return_to' => 'https://ops.test/previous-user-register',
             'sso.pending_return_to' => 'https://ops.test/pending-register',
+            'sso.line_choice_name' => 'KASHMERE GATE',
+            'sso.state' => str_repeat('a', 64),
+            'sso.started_at' => now()->getTimestamp(),
         ])->post(route('login'), ['username' => $user->name, 'password' => 'password'])
             ->assertRedirect('/dashboard')
             ->assertSessionMissing('sso.return_to')
-            ->assertSessionMissing('sso.pending_return_to');
+            ->assertSessionMissing('sso.pending_return_to')
+            ->assertSessionMissing('sso.line_choice_name')
+            ->assertSessionMissing('sso.state')
+            ->assertSessionMissing('sso.started_at');
     }
 
     public function test_logout_ends_only_the_current_browser_session(): void

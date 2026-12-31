@@ -188,9 +188,11 @@ class SsoAuthenticationTest extends TestCase
     #[TestWith(['iss', 'another-issuer'])]
     #[TestWith(['aud', 'another-app'])]
     #[TestWith(['state', 'another-browser'])]
+    #[TestWith(['state', null])]
     #[TestWith(['jti', ''])]
     #[TestWith(['iat', 9999999999])]
     #[TestWith(['exp', 1])]
+    #[TestWith(['exp', null])]
     public function test_invalid_signed_claims_are_rejected(string $claim, mixed $value): void
     {
         User::factory()->create(['name' => 'sm02']);
@@ -241,7 +243,7 @@ class SsoAuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_direct_callback_without_browser_state_is_rejected(): void
+    public function test_direct_callback_with_signed_state_but_without_browser_state_is_rejected(): void
     {
         User::factory()->create(['name' => 'sm02']);
         $this->station();
@@ -253,10 +255,92 @@ class SsoAuthenticationTest extends TestCase
     public function test_old_browser_state_is_rejected(): void
     {
         $this->freezeTime();
+        User::factory()->create(['name' => 'sm02']);
+        $this->station();
 
         $this->withSession(['sso.state' => str_repeat('a', 64), 'sso.started_at' => now()->subMinutes(6)->getTimestamp()])
             ->get('/sso-login?'.http_build_query(['token' => $this->token()]))->assertUnauthorized();
         $this->assertGuest();
+    }
+
+    public function test_validly_formatted_state_for_a_different_browser_is_rejected(): void
+    {
+        User::factory()->create(['name' => 'sm02']);
+        $this->station();
+
+        $this->browser()->get('/sso-login?'.http_build_query([
+            'token' => $this->token(['state' => str_repeat('b', 64)]),
+        ]))->assertUnauthorized();
+
+        $this->assertGuest();
+        $this->assertSame('invalid_browser_state', AuditLog::query()->where('event', 'sso.failed')->sole()->after_values['reason']);
+    }
+
+    public function test_direct_ops_token_without_state_or_exp_is_accepted_once_using_the_signed_time(): void
+    {
+        $this->freezeTime();
+        $user = User::factory()->create(['name' => 'sm02']);
+        $station = $this->station();
+        $claims = $this->claims();
+        unset($claims['state'], $claims['exp']);
+        $token = $this->sign($claims);
+
+        $this->get('/sso-login?'.http_build_query(['token' => $token]))
+            ->assertRedirect('/dashboard')->assertSessionHas('auth.station_id', $station->id);
+        $this->assertAuthenticatedAs($user);
+        $this->post('/logout')->assertRedirect('/');
+        Auth::forgetGuards();
+
+        $this->get('/sso-login?'.http_build_query(['token' => $token]))->assertUnauthorized();
+        $this->assertGuest();
+    }
+
+    public function test_expired_direct_ops_token_without_exp_is_rejected(): void
+    {
+        $this->freezeTime();
+        User::factory()->create(['name' => 'sm02']);
+        $this->station();
+        $claims = $this->claims();
+        unset($claims['state'], $claims['exp']);
+        $claims['iat'] = now()->subMinutes(5)->getTimestamp();
+        $claims['time'] = now()->getTimestamp();
+
+        $this->get('/sso-login?'.http_build_query(['token' => $this->sign($claims)]))->assertUnauthorized();
+        $this->assertGuest();
+    }
+
+    #[TestWith(['http://ops.test/registers/daily.php', 'http://ops.test/registers/daily.php'])]
+    #[TestWith(['https://untrusted.test/registers', null])]
+    #[TestWith(['http://ops.test/d.php', null])]
+    public function test_direct_ops_logout_uses_only_a_validated_callback_referrer(string $referrer, ?string $returnTo): void
+    {
+        User::factory()->create(['name' => 'sm02']);
+        $this->station();
+        $claims = $this->claims();
+        unset($claims['state']);
+
+        $this->withSession(['sso.pending_return_to' => 'http://ops.test/stale'])
+            ->withHeader('Referer', $referrer)
+            ->get('/sso-login?'.http_build_query([
+                'token' => $this->sign($claims), 'return_to' => 'http://ops.test/override',
+            ]))->assertRedirect('/dashboard');
+        $this->post('/logout', ['return_to' => 'https://untrusted.test'])->assertRedirect($returnTo ?? '/');
+        $this->assertGuest();
+    }
+
+    public function test_ops_token_without_state_preserves_the_return_url_from_a_fresh_launch(): void
+    {
+        User::factory()->create(['name' => 'sm02']);
+        $this->station();
+        $returnTo = 'http://ops.test/registers/daily.php';
+        $this->get('/sso/start?'.http_build_query(['return_to' => $returnTo]))->assertRedirect();
+        $claims = $this->claims();
+        unset($claims['state']);
+
+        $this->withHeader('Referer', 'http://ops.test/d.php')
+            ->get('/sso-login?'.http_build_query(['token' => $this->sign($claims)]))
+            ->assertRedirect('/dashboard')->assertSessionHas('sso.return_to', $returnTo);
+        $this->post('/logout')->assertRedirect($returnTo);
     }
 
     public function test_wrong_signing_key_is_rejected(): void

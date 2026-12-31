@@ -248,13 +248,15 @@ with zero failures. Reimport validation reports 257 single targets, seven select
 mappings, zero pending reviews and zero changes. The worksheet retains all reviewer
 notes. The source station table was preserved.
 
-The pre-change SSO suite had 12 failing cases. After updating its fixtures to use
-explicit full-name mappings, 52 cases pass and six still fail around the pre-existing
-browser-state, optional `exp`, and logout-return contracts. This change does not
-modify token verification or restore that older SSO contract; the remaining failures
-need a separate decision about the token/flow actually supported by OPS.
+The six outstanding SSO failures were subsequently fixed in SDM. Tokens issued
+directly by OPS continue to work without `state` or `exp`. A signed state, when
+present, must match a fresh browser session. The signed `time` claim controls
+expiry, and a supplied `exp` must agree with it. Logout restores the validated OPS
+return page, and normal SDM login clears previous OPS session context.
 
-A full-suite run was attempted and interrupted after more than 12 minutes. Its
-partial output contains 425 case markers, including 14 failures, and no final
-JUnit report. Full-suite health is therefore unverified; the targeted results
-above were completed separately against the final mapping fixtures.
+The SSO, authentication, station mapping and simulator group passed 189 tests
+with 1,019 assertions. Live local checks passed for all seven selectable mappings
+and two fixed stations using signed tokens without state or exp. Replay,
+expired-token and unmatched-state requests were rejected. The state-bound
+simulator also passed, as did 46 frontend tests, the asset build and Pint.
+Production still requires its own dry run against its current station table.

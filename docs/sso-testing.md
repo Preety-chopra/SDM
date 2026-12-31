@@ -2,12 +2,13 @@
 
 ## Flow and payload contract
 
-The OPS homepage's SDM link must point to `https://<sdm-host>/sso/start`.
-SDM creates a random state in its own browser session and redirects to the configured
-`SSO_LAUNCH_URL` with a `state` query parameter. The authenticated OPS launch endpoint
-uses its server-side user and selected station to sign a token, including that exact
-state, and redirects the browser to SDM's `/sso-login?token=...` endpoint. SDM validates
-the token, consumes its identifier once, and starts its own session.
+OPS can initiate SSO directly by redirecting the signed token to
+`https://<sdm-host>/sso-login?token=...`, using the existing token format.
+The optional browser-start flow begins at `/sso/start`. SDM creates a random
+state in the browser session and redirects to the configured `SSO_LAUNCH_URL`
+with that state. If OPS includes the state in its signed token, SDM requires
+the matching, fresh browser session. Both flows verify the signature, claims,
+expiry and one-time token identifier before establishing the SDM session.
 
 The production OPS endpoint must require its normal authentication and must not take
 the user identity from arbitrary query parameters. The fixed user in `d.php` is only a
@@ -21,7 +22,8 @@ It also accepts a valid OPS `Referer` when no valid explicit return URL is suppl
 Browsers often omit the referrer's path, so the explicit parameter is needed to
 reliably preserve the exact register path and query string. SDM keeps this destination
 in the browser session through successful SSO, ignores callback/logout URL overrides,
-and clears it at logout or a normal login. No fixed `SSO_LOGOUT_URL` is needed.
+and clears it at logout or a normal login. For a direct OPS callback, SDM can
+remember a validated OPS referrer if it identifies an allowed register page.
 Without an originating OPS URL, logout returns to SDM's home page.
 
 Header: `{"typ":"JWT","alg":"RS256"}`.
@@ -36,9 +38,10 @@ Header: `{"typ":"JWT","alg":"RS256"}`.
 | `jti` | Required unique token ID, 16–128 ASCII letters, digits, `_` or `-`. Generate a fresh ID for every launch; the simulator uses 16 random bytes encoded as hex. |
 | `iss` | Exact configured `SSO_ISSUER`, default `ops-registers`. |
 | `aud` | Exact configured string `SSO_AUDIENCE`, default `sdm`. |
-| `state` | Exact 64-character lowercase hexadecimal value from `/sso/start`. It must match the same browser session and be less than `SSO_MAX_LIFETIME` seconds old. |
+| `state` | Optional for the existing OPS direct callback. When present, it must be the exact 64-character lowercase hexadecimal value from `/sso/start`, match the same browser session and be less than `SSO_MAX_LIFETIME` seconds old. |
 
-Callbacks without state, direct bookmarked token URLs, and repeated token IDs fail.
+Callbacks carrying a mismatched or stale state and repeated token IDs fail.
+Direct callbacks with no state retain compatibility with the existing OPS token.
 Only the already-configured OPS public key is used; token-supplied key URLs are ignored.
 SDM never creates users or grants roles from the token. Configure users, roles, permissions,
 and stations through the existing administration screens first.
@@ -131,7 +134,7 @@ Computer A uses Caddy for HTTPS on port 5252. The simulator on B uses HTTP on lo
    $env:SSO_TEST_SDM_URL = 'https://192.168.0.108:5252'
    $env:SSO_TEST_PRIVATE_KEY = 'C:\sso-test\keys\private_key.pem'
    $env:SSO_TEST_USERID = 'sm02'
-   $env:SSO_TEST_STATION = 'NBAA'
+   $env:SSO_TEST_STATION = 'SHAHEED STHAL (NEW BUS ADDA)'
    php -m | Select-String openssl
    php -S 127.0.0.1:8080 -t C:\sso-test\public
    ```
