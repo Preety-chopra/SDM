@@ -2,8 +2,14 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\DeficiencyType;
 use App\Enums\UserRole;
 use App\Models\AuditLog;
+use App\Models\Contractor;
+use App\Models\Line;
+use App\Models\OpsStationMapping;
+use App\Models\ServiceContract;
+use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -415,9 +421,156 @@ class SsoAuthenticationTest extends TestCase
         $this->get('/sso-session-check')->assertNotFound();
     }
 
+    public function test_full_ops_station_name_uses_the_local_mapping_without_extra_token_claims(): void
+    {
+        User::factory()->create(['name' => 'sm02']);
+        $station = $this->station();
+        $claims = $this->claims();
+        $claims['station'] = 'shaheed  sthal (new bus adda)';
+        unset($claims['state']);
+
+        $this->get('/sso-login?'.http_build_query(['token' => $this->sign($claims)]))
+            ->assertRedirect('/dashboard')->assertSessionHas('auth.station_id', $station->id);
+
+        $this->assertAuthenticated();
+        $this->assertDatabaseHas('audit_logs', ['event' => 'sso.login']);
+    }
+
+    public function test_an_ambiguous_full_station_name_is_rejected_and_audited(): void
+    {
+        User::factory()->create(['name' => 'sm02']);
+        $station = $this->station();
+        OpsStationMapping::query()->create([
+            'ops_id' => 262, 'ops_name' => 'Test Station', 'normalized_name' => 'TEST STATION',
+            'ops_line' => 'L-1/2', 'station_id' => $station->id, 'status' => 'review',
+            'reason' => 'Choose an operational line.',
+        ]);
+
+        $this->browser()->get('/sso-login?'.http_build_query(['token' => $this->token(['station' => 'Test Station'])]))
+            ->assertUnauthorized()->assertSessionMissing('auth.station_id');
+
+        $this->assertGuest();
+        $audit = AuditLog::query()->where('event', 'sso.failed')->sole();
+        $this->assertSame('station_mapping_review_required', $audit->after_values['reason']);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'sso.login']);
+    }
+
+    public function test_kashmere_gate_sso_requires_a_fresh_line_choice_for_each_new_memo(): void
+    {
+        [$red, $yellow, $violet] = $this->signInAtInterchange();
+
+        $form = $this->get(route('sdm-memos.create'))->assertOk()
+            ->assertSeeText('KASHMERE GATE')->assertSeeText('Select line');
+        $document = new \DOMDocument;
+        @$document->loadHTML($form->getContent());
+        $options = (new \DOMXPath($document))->query('//select[@name="station_id" and @required]/option');
+        $this->assertSame(['', (string) $red->id, (string) $yellow->id],
+            array_map(fn ($option) => $option->getAttribute('value'), iterator_to_array($options)));
+        $this->assertStringContainsString('Line 1', $options->item(1)->textContent);
+        $this->assertStringContainsString('Line 2', $options->item(2)->textContent);
+
+        $data = ['service_type' => 'customer_facilitation'];
+        $this->post(route('sdm-memos.store'), $data)->assertSessionHasErrors('station_id');
+        $this->post(route('sdm-memos.store'), $data + ['station_id' => $violet->id])->assertSessionHasErrors('station_id');
+        $this->post(route('sdm-memos.store-and-submit'), $data + ['station_id' => $violet->id])->assertSessionHasErrors('station_id');
+        $this->assertDatabaseCount('service_deficiency_memos', 0);
+
+        foreach ([$yellow, $red] as $station) {
+            $this->post(route('sdm-memos.store'), $data + ['station_id' => $station->id])
+                ->assertSessionHasNoErrors()->assertRedirect();
+            $memo = ServiceDeficiencyMemo::query()->latest('id')->firstOrFail();
+            $this->assertSame($station->id, $memo->station_id);
+            $this->assertSame($station->metroLine->code, $memo->line_code);
+            $this->assertSame($station->id, AuditLog::query()->where('event', 'memo.created')->latest('id')->firstOrFail()->after_values['station_id']);
+            $this->get(route('sdm-memos.edit', $memo))->assertOk()->assertDontSee('Select line</option>', false);
+        }
+    }
+
+    public function test_interchange_choice_is_rechecked_if_the_mapping_is_revoked_after_login(): void
+    {
+        [$red] = $this->signInAtInterchange();
+        OpsStationMapping::query()->where('ops_id', 262)->update(['status' => 'review']);
+
+        $this->post(route('sdm-memos.store'), ['station_id' => $red->id, 'service_type' => 'customer_facilitation'])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('service_deficiency_memos', 0);
+    }
+
+    public function test_interchange_contract_options_are_limited_to_the_approved_stations(): void
+    {
+        [$red, , $violet] = $this->signInAtInterchange();
+        $contractor = Contractor::query()->create(['name' => 'Metro Services', 'is_active' => true]);
+        foreach ([$red, $violet] as $station) {
+            ServiceContract::query()->create([
+                'contract_group' => 'group-'.$station->code, 'version' => 1, 'contract_number' => 'KG-'.$station->code,
+                'contractor_id' => $contractor->id, 'line_id' => $station->line_id, 'station_id' => $station->id,
+                'service_type' => 'customer_facilitation', 'title' => 'Kashmere Gate contract',
+                'effective_from' => '2026-01-01', 'effective_to' => '2026-12-31', 'status' => 'published',
+            ]);
+        }
+
+        $form = $this->get(route('sdm-memos.create'))->assertOk();
+
+        $this->assertSame([[$red->id]], $form->viewData('contractorContracts')->pluck('station_ids')->all());
+    }
+
+    public function test_kashmere_gate_submission_uses_the_chosen_line_for_the_serial_number(): void
+    {
+        config(['sdm.require_contract_workflow' => false]);
+        [, $yellow] = $this->signInAtInterchange();
+        $manager = User::factory()->create(['employee_number' => 'SM-KG']);
+        $manager->assignRole(UserRole::StationManager->value);
+        User::factory()->create()->assignRole(UserRole::ManagerOperations->value);
+        User::factory()->create()->assignRole(UserRole::DeputyGeneralManager->value);
+        $contractor = Contractor::query()->create(['name' => 'Metro Services', 'is_active' => true]);
+
+        $this->post(route('sdm-memos.store-and-submit'), [
+            'station_id' => $yellow->id, 'service_type' => 'customer_facilitation',
+            'contractor_id' => $contractor->id, 'incident_date' => '2026-08-18', 'incident_time' => '14:25',
+            'staff_name' => 'Test Staff', 'employee_number' => 'EMP-10',
+            'station_manager_employee_number' => $manager->employee_number,
+            'outsourced_staff_acknowledged' => '1', 'deficiencies' => [DeficiencyType::Other->value],
+            'station_record_brief_remarks' => 'Other service deficiency.',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('sdm-memos.index'));
+
+        $memo = ServiceDeficiencyMemo::query()->sole();
+        $this->assertSame($yellow->id, $memo->station_id);
+        $this->assertStringStartsWith('L-2/KGM/CFA/', $memo->serial_number);
+    }
+
+    private function signInAtInterchange(): array
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $stations = [];
+        foreach (['1' => 'KG', '2' => 'KGM', '6' => 'KG-6'] as $number => $code) {
+            $line = Line::query()->create(['code' => (string) $number, 'name' => 'Metro '.$number, 'is_active' => true]);
+            $stations[] = Station::factory()->create([
+                'name' => 'KASHMERE GATE ', 'code' => $code, 'line_id' => $line->id, 'line_code' => (string) $number,
+            ]);
+        }
+        $user = User::factory()->create(['name' => 'sm02', 'station_id' => $stations[2]->id]);
+        $user->assignRole(UserRole::Station->value);
+        $this->artisan('sso:stations-import')->assertSuccessful();
+        $token = $this->token(['station' => '  Kashmere   Gate ']);
+        $this->browser()->get('/sso-login?'.http_build_query(['token' => $token]))
+            ->assertRedirect('/sdm-memos/create')->assertSessionMissing('auth.station_id');
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(262, AuditLog::query()->where('event', 'sso.login')->sole()->after_values['ops_id']);
+
+        return $stations;
+    }
+
     private function station(bool $active = true): Station
     {
-        return Station::query()->create(['code' => 'NBAA', 'name' => 'Test Station', 'is_active' => $active]);
+        $station = Station::query()->create(['code' => 'NBAA', 'name' => 'Test Station', 'is_active' => $active]);
+        OpsStationMapping::query()->create([
+            'ops_id' => 248, 'ops_name' => 'SHAHEED STHAL (NEW BUS ADDA)',
+            'normalized_name' => 'SHAHEED STHAL (NEW BUS ADDA)', 'ops_line' => 'L-1',
+            'station_id' => $station->id, 'status' => 'mapped', 'reason' => 'Explicit local full-name mapping.',
+        ]);
+
+        return $station;
     }
 
     private function browser(): static
@@ -428,7 +581,7 @@ class SsoAuthenticationTest extends TestCase
     private function claims(): array
     {
         return [
-            'userid' => 'sm02', 'station' => 'NBAA',
+            'userid' => 'sm02', 'station' => 'SHAHEED STHAL (NEW BUS ADDA)',
             'time' => now()->addMinutes(5)->getTimestamp(),
             'iat' => now()->getTimestamp(), 'exp' => now()->addMinutes(5)->getTimestamp(),
             'jti' => bin2hex(random_bytes(16)), 'iss' => 'ops-registers', 'aud' => 'sdm',

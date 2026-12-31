@@ -35,9 +35,11 @@
             : ($issuanceStations->isNotEmpty()
                 ? ['label' => 'Line', 'name' => 'station_id', 'optionData' => 'line']
                 : ['label' => 'Line', 'value' => collect([$displayLineCode, $displayLineName])->filter()->join(' · ')]),
-        $issuanceStations->isNotEmpty()
-            ? ['label' => $selectIssuanceLine ? 'Station' : 'Inspected station', 'name' => 'station_id']
-            : ['label' => 'Station', 'value' => collect([$station?->code, $station?->name])->filter()->join(' · ')],
+        $interchangeName
+            ? ['label' => 'Station', 'value' => $interchangeName]
+            : ($issuanceStations->isNotEmpty()
+                ? ['label' => $selectIssuanceLine ? 'Station' : 'Inspected station', 'name' => 'station_id']
+                : ['label' => 'Station', 'value' => collect([$station?->code, $station?->name])->filter()->join(' · ')]),
         ['label' => 'SDM type', 'name' => 'service_type'],
         ['label' => 'Staff name', 'name' => 'staff_name', 'highlight' => true],
         ['label' => 'Staff employee number', 'name' => 'employee_number', 'highlight' => true],
@@ -109,7 +111,22 @@
                         @endif
                     </div>
                     <div class="mt-5 grid gap-5 md:grid-cols-2">
-                        @if($selectIssuanceLine)
+                        @if($interchangeName)
+                            <div>
+                                <x-input-label value="Station"/>
+                                <p class="mt-1 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">{{ $interchangeName }}</p>
+                            </div>
+                            <div>
+                                <x-input-label for="station_id" value="Line of incident" required/>
+                                <select id="station_id" name="station_id" x-model="stationId" @change="syncContractor()" class="{{ $inputClass }}" required>
+                                    <option value="">Select line</option>
+                                    @foreach($issuanceStations as $choice)
+                                        <option value="{{ $choice->id }}" data-station-name="{{ $interchangeName }}" data-line="Line {{ $choice->metroLine->code }} · {{ $choice->metroLine->name }}">Line {{ $choice->metroLine->code }} · {{ $choice->metroLine->name }}</option>
+                                    @endforeach
+                                </select>
+                                <x-input-error :messages="$errors->get('station_id')" class="mt-2"/>
+                            </div>
+                        @elseif($selectIssuanceLine)
                             <div>
                                 <x-input-label for="line_code" value="Line" required/>
                                 <select id="line_code" name="line_code" x-model="lineCode" @change="syncIssuanceStation()" class="{{ $inputClass }}" required>

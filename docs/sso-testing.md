@@ -29,7 +29,7 @@ Header: `{"typ":"JWT","alg":"RS256"}`.
 | Claim | Contract |
 | --- | --- |
 | `userid` | Nonempty string, maximum 255 bytes; SDM username, falling back to employee number, exactly as normal login does. Leading zeroes must be preserved. |
-| `station` | Nonempty string, maximum 50 bytes; an active SDM `stations.code`. The signed OPS station is the selection, matching the normal login form's active-station policy. It does not assign a role or expand SDM permissions. |
+| `station` | Nonempty string, maximum 50 bytes; the full OPS station name. SDM resolves it through the explicit local mapping described in [Local OPS station mappings](ops-station-mappings.md). It must map to an active SDM station; it does not assign roles or expand SDM permissions. |
 | `time` | Required integer Unix **expiry** in seconds. Rejected at or after this instant. |
 | `iat` | Required integer Unix issue time. Lifetime `time - iat` must be positive and at most `SSO_MAX_LIFETIME` (default 300 seconds). A future issue time has at most `SSO_CLOCK_SKEW` tolerance (default 30 seconds). Expiry has no grace period. |
 | `exp` | Optional; when present must be an integer identical to `time`. The simulator sends both. |

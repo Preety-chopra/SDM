@@ -141,15 +141,15 @@ final class ServiceContractRepository implements ServiceContractRepositoryInterf
             ->get();
     }
 
-    public function activeFor(?SdmType $type, ?int $contractorId = null, ?int $stationId = null): Collection
+    public function activeFor(?SdmType $type, ?int $contractorId = null, int|array|null $stationId = null): Collection
     {
         return ServiceContract::query()
             ->select(['id', 'contractor_id', 'line_id', 'station_id', 'service_type', 'contract_number', 'title', 'effective_from', 'effective_to'])
             ->where('status', 'published')
             ->when($type, fn (Builder $query): Builder => $query->where('service_type', $type->value))
             ->when($contractorId, fn ($query) => $query->where('contractor_id', $contractorId))
-            ->when($stationId,
-                fn (Builder $query): Builder => $query->coversStations([$stationId]),
+            ->when($stationId !== null,
+                fn (Builder $query): Builder => $query->coversStations((array) $stationId),
                 fn (Builder $query): Builder => $query->where('is_station_unassigned', false),
             )
             ->orderBy('contract_number')

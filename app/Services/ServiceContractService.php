@@ -38,7 +38,7 @@ final class ServiceContractService
             ->map(fn (Collection $contracts): Collection => $contracts->pluck('contractor_id'));
     }
 
-    public function memoContractorOptions(?int $stationId): Collection
+    public function memoContractorOptions(int|array|null $stationId): Collection
     {
         return $this->contracts->activeFor(null, stationId: $stationId)
             ->loadMissing(['contractor:id,is_active', 'stations:id'])
@@ -49,8 +49,8 @@ final class ServiceContractService
                 'service_type' => $contract->service_type->value,
                 'effective_from' => $contract->effective_from->toDateString(),
                 'effective_to' => $contract->effective_to->toDateString(),
-                ...($stationId === null ? ['station_ids' => $contract->stations->isNotEmpty()
-                    ? $contract->stations->modelKeys()
+                ...(! is_int($stationId) ? ['station_ids' => $contract->stations->isNotEmpty()
+                    ? (is_array($stationId) ? $contract->stations->only($stationId) : $contract->stations)->modelKeys()
                     : ($contract->station_id ? [$contract->station_id] : [])] : []),
             ])
             ->values();

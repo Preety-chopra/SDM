@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Contracts\Repositories\StationRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\Exceptions\SsoAuthenticationException;
 use Illuminate\Http\Request;
@@ -17,7 +16,7 @@ final class SsoService
     public function __construct(
         private SsoTokenService $tokens,
         private UserRepositoryInterface $users,
-        private StationRepositoryInterface $stations,
+        private OpsStationMappingService $stationMappings,
         private LoginSessionService $loginSessions,
         private AuditService $audit,
         private Request $request,
@@ -111,7 +110,6 @@ final class SsoService
     //     }
     // }
 
-    
     public function login(#[\SensitiveParameter] string $token): string
     {
         $this->requireSecureTransport();
@@ -120,40 +118,33 @@ final class SsoService
             // Verify RS256 signature and JWT claims.
             $claims = $this->tokens->verify($token);
             logger()->info('OPS SSO TOKEN RECEIVED', [
-    'userid' => $claims['userid'],
-    'station' => $claims['station'],
-]);
+                'userid' => $claims['userid'],
+                'station' => $claims['station'],
+            ]);
 
             // Find OPS employee.
             $user = $this->users->findByLoginIdentifier(
                 $claims['userid']
             );
 
-            if ($user === null || !$user->is_enabled) {
+            if ($user === null || ! $user->is_enabled) {
                 throw new SsoAuthenticationException('user_unavailable');
             }
 
-            // Find authorized active station.
-            $station = $this->stations->findActiveByName(
-    $claims['station']
-);
-
-            if ($station === null) {
-                throw new SsoAuthenticationException('station_unavailable');
-            }
+            $mapping = $this->stationMappings->forLogin($claims['station']);
 
             // Prevent JWT replay.
             $now = now()->getTimestamp();
 
-            $replayKey = 'sso:used:' .
-                hash('sha256', $claims['iss'] . "\0" . $claims['jti']);
+            $replayKey = 'sso:used:'.
+                hash('sha256', $claims['iss']."\0".$claims['jti']);
 
             $ttl = $claims['time'] - $now +
                 config('sso.clock_skew');
 
             if (
                 $ttl <= 0 ||
-                !Cache::add($replayKey, true, $ttl)
+                ! Cache::add($replayKey, true, $ttl)
             ) {
                 throw new SsoAuthenticationException('token_already_used');
             }
@@ -168,7 +159,7 @@ final class SsoService
 
         try {
 
-            return DB::transaction(function () use ($user, $station): string {
+            return DB::transaction(function () use ($user, $mapping): string {
 
                 if ($previous = Auth::guard('web')->user()) {
                     $this->audit->record(
@@ -189,14 +180,17 @@ final class SsoService
                 // Initialize employee station session.
                 $destination = $this->loginSessions->initialize(
                     $this->request,
-                    $station->id
+                    $mapping->station_id
                 );
+                if ($mapping->status === 'choose_line') {
+                    $this->request->session()->put('sso.line_choice_name', $mapping->normalized_name);
+                }
 
                 $this->audit->record(
                     $user,
                     $user,
                     'sso.login',
-                    after: ['station_id' => $station->id]
+                    after: ['ops_id' => $mapping->ops_id, 'station_id' => $mapping->station_id, 'selection' => $mapping->status]
                 );
 
                 return $destination;

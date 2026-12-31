@@ -31,6 +31,7 @@ use App\Services\LineTopologyService;
 use App\Services\MasterDataService;
 use App\Services\MemoAssessmentService;
 use App\Services\MemoTimelineService;
+use App\Services\OpsStationMappingService;
 use App\Services\ServiceContractService;
 use App\Services\ServiceDeficiencyMemoService;
 use App\Services\UserService;
@@ -52,6 +53,7 @@ class ServiceDeficiencyMemoController extends Controller
         private MemoTimelineService $timeline,
         private ServiceContractService $contracts,
         private LineTopologyService $lineTopology,
+        private OpsStationMappingService $stationMappings,
     ) {}
 
     public function index(ListMemosRequest $request): View
@@ -554,10 +556,12 @@ class ServiceDeficiencyMemoController extends Controller
             $stations = $stations->filter(fn ($station): bool => (bool) $station->metroLine?->is_active)->values();
         }
         abort_if($isAft && $stations->isEmpty(), 422, 'No active stations are available for inspection.');
-        $loginStationId = $isCmcStaff ? null : $request->session()->get('auth.station_id', $request->user()->station_id);
+        $interchangeName = $memo === null ? $request->session()->get('sso.line_choice_name') : null;
+        $lineChoices = $interchangeName !== null ? $this->stationMappings->memoChoices($interchangeName) : null;
+        $loginStationId = $isCmcStaff || $lineChoices !== null ? null : $request->session()->get('auth.station_id', $request->user()->station_id);
         $selectedStationId = $memo?->station_id ?? ($isCmcStaff ? $request->old('station_id') : $loginStationId);
         $station = $stations->firstWhere('id', (int) $selectedStationId);
-        abort_unless($isAft || $isCmcStaff || $station, 422, 'Select an active station when signing in.');
+        abort_unless($lineChoices !== null || $isAft || $isCmcStaff || $station, 422, 'Select an active station when signing in.');
 
         $forwardingRole = match (true) {
             $isAft || $isCmcStaff => null,
@@ -572,11 +576,12 @@ class ServiceDeficiencyMemoController extends Controller
             'station' => $station,
             'contractors' => $this->masterData->contractors(true),
             'contractorIdsByServiceType' => $this->contracts->memoContractorIdsByServiceType(),
-            'contractorContracts' => $this->contracts->memoContractorOptions($isAft || $isCmcStaff ? null : $station->id),
+            'contractorContracts' => $this->contracts->memoContractorOptions($lineChoices?->modelKeys() ?? ($isAft || $isCmcStaff ? null : $station->id)),
             'complaintStationOptions' => StationOptions::from($stations),
             'defaultComplaintStationId' => $loginStationId,
-            'issuanceStations' => $isAft || $isCmcStaff ? $stations : collect(),
-            'selectIssuanceLine' => $isCmcStaff,
+            'interchangeName' => $interchangeName,
+            'issuanceStations' => $lineChoices ?? ($isAft || $isCmcStaff ? $stations : collect()),
+            'selectIssuanceLine' => $isCmcStaff && $lineChoices === null,
             'issuanceLines' => $isCmcStaff ? $this->lineTopology->filterOptions($this->masterData->lines(true)) : collect(),
             'issuanceStationOptions' => $isCmcStaff ? $stations->map(fn ($station): array => [
                 'id' => $station->id,

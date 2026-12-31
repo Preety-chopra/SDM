@@ -12,6 +12,7 @@ use App\Models\Contractor;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
 use App\Models\User;
+use App\Services\OpsStationMappingService;
 use App\Support\DeficiencyCatalog;
 use App\Support\OutsourcedStaffIdentifier;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
@@ -54,7 +55,7 @@ abstract class MemoRequest extends FormRequest
             ? $memo->station_id
             : $this->session()->get('auth.station_id', $this->user()?->station_id);
 
-        if ($stationId !== null && ! $this->user()?->hasAnyRole([UserRole::Aft->value, UserRole::CmcStaff->value])) {
+        if (! $this->requiresLineChoice() && $stationId !== null && ! $this->user()?->hasAnyRole([UserRole::Aft->value, UserRole::CmcStaff->value])) {
             $this->merge(['station_id' => $stationId]);
         }
 
@@ -84,6 +85,11 @@ abstract class MemoRequest extends FormRequest
         if (SdmType::tryFrom($this->string('service_type')->toString()) !== SdmType::Ticketing || ! $cashCheckSelected) {
             $this->request->remove('cash_check');
         }
+    }
+
+    private function requiresLineChoice(): bool
+    {
+        return $this->route('sdm_memo') === null && $this->session()->has('sso.line_choice_name');
     }
 
     public function rules(): array
@@ -175,7 +181,11 @@ abstract class MemoRequest extends FormRequest
             $rules['cash_check'] = ['prohibited'];
         }
 
-        if ($this->user()?->hasRole(UserRole::CmcStaff->value)) {
+        if ($this->requiresLineChoice()) {
+            $choices = $this->container->make(OpsStationMappingService::class)
+                ->memoChoices($this->session()->get('sso.line_choice_name'));
+            $rules['station_id'] = ['bail', 'required', 'integer', Rule::in($choices->modelKeys())];
+        } elseif ($this->user()?->hasRole(UserRole::CmcStaff->value)) {
             $rules['line_code'] = ['required', 'string', 'max:255'];
         }
 
@@ -185,6 +195,10 @@ abstract class MemoRequest extends FormRequest
     public function messages(): array
     {
         return [
+            ...($this->requiresLineChoice() ? [
+                'station_id.required' => 'Select the line where the incident occurred.',
+                'station_id.in' => 'Select an approved line for your OPS station.',
+            ] : []),
             'outsourced_staff_acknowledged.accepted' => 'Confirm that you have received acknowledgement from outsourced staff.',
             'station_record_brief_remarks.required' => 'Enter remarks for Other Discrepancy.',
             'public_complaint.number.required' => 'Enter the Public Complaint No. for Clause No. 6.',
@@ -206,7 +220,7 @@ abstract class MemoRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
-            if ($this->user()?->hasRole(UserRole::CmcStaff->value)
+            if (! $this->requiresLineChoice() && $this->user()?->hasRole(UserRole::CmcStaff->value)
                 && ! $validator->errors()->hasAny(['station_id', 'line_code'])) {
                 $station = Station::query()->with(['metroLine', 'lineSection'])->find($this->integer('station_id'));
                 if (! $station?->metroLine?->is_active
