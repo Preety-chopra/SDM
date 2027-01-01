@@ -55,12 +55,13 @@
                 <table data-server-paginated class="min-w-full divide-y divide-gray-200 text-left text-sm dark:divide-gray-700">
                     <caption class="sr-only">Outsourced staff and their contractor agencies</caption>
                     <thead class="bg-gray-50 text-xs uppercase text-gray-600 dark:bg-gray-900 dark:text-gray-300"><tr><x-table-serial-heading />
-                        @foreach (['Employee', 'Contractor agency', 'Designation', 'Entry permit', 'Verification', 'Status', 'Action'] as $heading)<th scope="col" class="px-4 py-3">{{ $heading }}</th>@endforeach
+                        @foreach (['Employee', 'Aadhaar number', 'Contractor agency', 'Designation', 'Entry permit', 'Verification', 'Status', 'Action'] as $heading)<th scope="col" class="px-4 py-3">{{ $heading }}</th>@endforeach
                     </tr></thead>
                     <tbody class="divide-y divide-gray-100 text-gray-700 dark:divide-gray-700 dark:text-gray-200">
                         @forelse ($staff as $member)
                             <tr><x-table-serial-cell :number="$staff->firstItem() + $loop->index" />
                                 <td class="px-4 py-3"><span class="block font-semibold">{{ $member->name }}</span><span class="text-xs text-gray-500 dark:text-gray-400">{{ $member->employee_id }}</span></td>
+                                <td class="whitespace-nowrap px-4 py-3">{{ $member->aadhaar_number ?? '—' }}</td>
                                 <td class="px-4 py-3">{{ $member->contractor->name }}</td>
                                 <td class="px-4 py-3">{{ $member->designation ?? '—' }}</td>
                                 <td class="px-4 py-3">{{ $member->entry_permit_number ?? '—' }}</td>
@@ -69,7 +70,7 @@
                                 <td class="px-4 py-3"><a href="{{ route('outsourced-staff.edit', $member) }}" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-300" aria-label="Edit {{ $member->name }}">Edit</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="8" class="px-4 py-10 text-center text-gray-500 dark:text-gray-400">No outsourced staff found. Add a staff member or import your Excel list.</td></tr>
+                            <tr><td colspan="9" class="px-4 py-10 text-center text-gray-500 dark:text-gray-400">No outsourced staff found. Add a staff member or import your Excel list.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

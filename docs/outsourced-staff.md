@@ -6,7 +6,7 @@ Open **Administration → Outsourced staff** to search, filter, add, edit, or ma
 
 The `outsourced_staff` table stores the unique employee ID, employee name, father's name, one nullable `date_of_birth` date, Aadhaar number, category, gender, designation, entry permit card number, verification status, contractor foreign key, and active status. Employee IDs and permit numbers are text to preserve leading zeroes and suffixes. Contractors with staff cannot be deleted.
 
-Aadhaar numbers use Laravel's encrypted cast and are hidden from model serialization. The edit screen displays only the last four digits. Leave the replacement field blank to keep the saved number, or select **Clear saved Aadhaar**. Validation failures do not flash Aadhaar input into the session. Back up the application encryption key securely alongside the normal database backup process.
+Aadhaar numbers use Laravel's encrypted cast and are hidden from model serialization. The authorized outsourced staff list and edit screen display the full saved number. Leave the replacement field blank to keep the saved number, or select **Clear saved Aadhaar**. Validation failures do not flash Aadhaar input into the session. Back up the application encryption key securely alongside the normal database backup process.
 
 Staff writes and their audit records share a transaction. Audit records include operational fields and changed field names, excluding Aadhaar values, DOB, and other personal detail values.
 

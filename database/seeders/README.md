@@ -4,6 +4,49 @@ For outsourced staff, use the standalone `OutsourcedStaffSeeder` with its privat
 snapshot. See [outsourced staff deployment instructions](../../docs/outsourced-staff.md#seed-an-existing-server-from-localhost).
 Personal staff data is excluded from Git and from the default database seeder.
 
+## Contractor staff received 31 December 2026
+
+The standalone `ContractorOutsourcedStaffSeeder` reads all eight private workbooks
+from `storage/app/private/seed-data/contractor-staff/`:
+
+- `Outsourced AWPO Staff.xlsx`
+- `Outsourced Bimla Staff.xlsx`
+- `Outsourced Brady Staff.xlsx`
+- `Outsourced Cyclops CFA Staff.xlsx`
+- `Outsourced Good Year Staff.xlsx`
+- `Outsourced JMD Staff.xlsx`
+- `Outsourced KORE Staff.xlsx`
+- `OUTSOURCED NCES STAFF.xlsx`
+
+After the contractor master is available, run:
+
+```bash
+./vendor/bin/sail artisan db:seed --class=ContractorOutsourcedStaffSeeder
+```
+
+On the existing Docker Compose server:
+
+```bash
+sudo docker compose exec laravel.test php artisan db:seed --class=ContractorOutsourcedStaffSeeder --force
+```
+
+The 5,218 source rows are assigned to their existing contractor records. Employee
+numbers are compared case-insensitively and Aadhaar numbers are compared after
+removing spaces and hyphens, across all contractors. A match on either key skips
+the row and preserves existing staff and audit history. Repeated identity pairs
+within a contractor are imported once. Conflicting identity pairs are held for
+review, and the source file and row numbers are reported. Eight invalid Aadhaar
+values are left blank for new staff and reported. Aadhaar is encrypted by the
+model, and audit records contain operational fields only. KORE's competency card
+column has no corresponding staff field, so its verification status is blank.
+
+New staff are active. All writes and audits are committed in one transaction.
+An identical rerun creates no duplicate staff or audit records. Keep the source
+workbooks and the private `aadhaar-conflicts-review.csv` outside Git. The review
+file lists the four conflicting rows (two duplicate Aadhaar pairs) with full
+Aadhaar numbers and source references. Correct the source records after review and rerun
+the seeder to import any previously held staff.
+
 ## Update SKM outsourced staff
 
 Copy the supplied `outsourced-staff-import-sample.xlsx` workbook to

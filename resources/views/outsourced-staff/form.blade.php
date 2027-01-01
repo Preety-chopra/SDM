@@ -24,16 +24,16 @@
                     <x-outsourced-staff-field name="date_of_birth" label="Date of birth" type="date" :value="$staff->date_of_birth?->format('Y-m-d')" />
                     <div>
                         <x-input-label for="aadhaar_number" :value="$staff->exists ? 'Replace Aadhaar number (optional)' : 'Aadhaar number (optional)'" />
-                        <x-text-input id="aadhaar_number" name="aadhaar_number" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{12}" maxlength="12" aria-describedby="aadhaar_help" class="mt-1 block w-full" />
+                        <x-text-input id="aadhaar_number" name="aadhaar_number" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{12}" maxlength="12" aria-describedby="aadhaar_help" class="mt-1 block w-full" />
                         <p id="aadhaar_help" class="mt-1 text-xs text-gray-600 dark:text-gray-400">
-                            @if ($staff->masked_aadhaar)
-                                Saved: {{ $staff->masked_aadhaar }}. Leave blank to keep it.
+                            @if ($staff->aadhaar_number)
+                                Saved: {{ $staff->aadhaar_number }}. Leave blank to keep it.
                             @else
-                                Enter 12 digits. The saved number is shown masked.
+                                Enter 12 digits.
                             @endif
                         </p>
                         <x-input-error :messages="$errors->get('aadhaar_number')" class="mt-1" />
-                        @if ($staff->masked_aadhaar)
+                        @if ($staff->aadhaar_number)
                             <label class="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"><input type="checkbox" name="clear_aadhaar" value="1" @checked(old('clear_aadhaar')) class="rounded border-gray-300 text-emerald-700 focus:ring-emerald-500">Clear saved Aadhaar</label>
                         @endif
                     </div>

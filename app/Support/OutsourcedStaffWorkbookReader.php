@@ -10,7 +10,7 @@ final class OutsourcedStaffWorkbookReader
 {
     private const HEADERS = ['EMP ID', 'NAME OF EMPLOYEE', "FATHER'S NAME OF EMPLOYEE", 'DATE', 'MONTH', 'YEAR', 'ADHAR NUMBER OF EMPLOYEE', 'CATEGORY', 'GENDER OF EMPLOYEE', 'DESIGNATION OF EMPLOYEE', 'ENTRY PERMIT CARD NUMBER', 'VERIFICATION STATUS', 'CONTRACTOR AGENCY'];
 
-    public function read(string $path): array
+    public function read(string $path, array $headers = self::HEADERS): array
     {
         $zip = new ZipArchive;
         if ($zip->open($path) !== true) {
@@ -66,7 +66,7 @@ final class OutsourcedStaffWorkbookReader
                 }
             }
             $header = array_shift($result);
-            if ($header === null || array_map('mb_strtoupper', $header['values']) !== self::HEADERS) {
+            if ($header === null || array_map('mb_strtoupper', $header['values']) !== array_map('mb_strtoupper', $headers)) {
                 $this->fail('The first worksheet must use the 13 column headings from the outsourced staff list.');
             }
             if ($result === []) {

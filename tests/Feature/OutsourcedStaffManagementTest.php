@@ -49,12 +49,12 @@ class OutsourcedStaffManagementTest extends TestCase
         $this->assertArrayNotHasKey('date_of_birth', $audit->after_values);
     }
 
-    public function test_edit_masks_aadhaar_and_blank_input_preserves_it_while_other_details_can_change(): void
+    public function test_edit_shows_full_aadhaar_and_blank_input_preserves_it_while_other_details_can_change(): void
     {
         $staff = OutsourcedStaff::factory()->create(['aadhaar_number' => '012345678901']);
         $contractor = Contractor::factory()->create();
         $this->actingAs($this->administrator())->get(route('outsourced-staff.edit', $staff))
-            ->assertOk()->assertSee('XXXX XXXX 8901')->assertDontSee('012345678901', false);
+            ->assertOk()->assertSee('Saved: 012345678901')->assertDontSee('XXXX XXXX 8901');
 
         $this->put(route('outsourced-staff.update', $staff), [
             ...$this->payload($contractor), 'employee_id' => $staff->employee_id,
@@ -165,13 +165,13 @@ class OutsourcedStaffManagementTest extends TestCase
     #[TestWith([[], 10, 10])]
     #[TestWith([['per_page' => 25], 25, 25])]
     #[TestWith([['per_page' => 25, 'page' => 2], 25, 1])]
-    public function test_staff_list_is_paginated_and_does_not_expose_aadhaar(array $query, int $perPage, int $count): void
+    public function test_authorized_staff_list_is_paginated_and_shows_full_aadhaar(array $query, int $perPage, int $count): void
     {
         OutsourcedStaff::factory()->count(26)->create(['aadhaar_number' => '012345678901']);
 
         $response = $this->actingAs($this->administrator())->get(route('outsourced-staff.index', $query));
 
-        $response->assertOk()->assertDontSee('012345678901', false);
+        $response->assertOk()->assertSee('Aadhaar number')->assertSee('012345678901');
         $staff = $response->viewData('staff');
         $this->assertSame(26, $staff->total());
         $this->assertSame($perPage, $staff->perPage());
@@ -186,11 +186,11 @@ class OutsourcedStaffManagementTest extends TestCase
 
     public function test_unprivileged_users_cannot_read_write_or_import_staff(): void
     {
-        $staff = OutsourcedStaff::factory()->create();
+        $staff = OutsourcedStaff::factory()->create(['aadhaar_number' => '012345678901']);
         $user = User::factory()->create();
-        $this->actingAs($user)->get(route('outsourced-staff.index'))->assertForbidden();
+        $this->actingAs($user)->get(route('outsourced-staff.index'))->assertForbidden()->assertDontSee('012345678901');
         $this->get(route('outsourced-staff.create'))->assertForbidden();
-        $this->get(route('outsourced-staff.edit', $staff))->assertForbidden();
+        $this->get(route('outsourced-staff.edit', $staff))->assertForbidden()->assertDontSee('012345678901');
         $this->post(route('outsourced-staff.store'), $this->payload($staff->contractor))->assertForbidden();
         $this->put(route('outsourced-staff.update', $staff), $this->payload($staff->contractor))->assertForbidden();
         $this->post(route('outsourced-staff.import'), [])->assertForbidden();

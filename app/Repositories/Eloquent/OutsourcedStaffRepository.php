@@ -45,6 +45,11 @@ final class OutsourcedStaffRepository implements OutsourcedStaffRepositoryInterf
         return OutsourcedStaff::query()->pluck('employee_id')->all();
     }
 
+    public function identifiersForUpdate(): Collection
+    {
+        return OutsourcedStaff::query()->lockForUpdate()->get(['id', 'contractor_id', 'employee_id', 'aadhaar_number']);
+    }
+
     public function findByEmployeeIdsForUpdate(array $employeeIds): Collection
     {
         return OutsourcedStaff::query()
