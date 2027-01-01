@@ -14,6 +14,13 @@ use Illuminate\Validation\ValidationException;
 
 final class ContractorOutsourcedStaffSeedService
 {
+    public const KSJ_WORKBOOK = 'KSJ Outsources staff details.xlsx';
+
+    private const KSJ = [
+        'KSJ Dynamic Security Private Limited', 'KSJ',
+        ['Emp ID', 'Name', "Father's Name/ Husband's Name", 'DD', 'MM', 'YYYY', 'Adhaar Card No.', 'Category', 'Gender', 'Rank', 'Entry Permit Card No.', 'Police Verification Status', 'CONTRACTOR AGENCY'],
+    ];
+
     public const WORKBOOKS = [
         'Outsourced AWPO Staff.xlsx' => [
             'Army Welfare Placement Organisation', 'AWPO',
@@ -71,7 +78,7 @@ final class ContractorOutsourcedStaffSeedService
 
         return DB::transaction(function () use ($rows, $result, $employeeIdentities, $aadhaarIdentities): array {
             $contractors = $this->masterData->contractors()->keyBy(fn ($contractor): string => mb_strtolower(trim($contractor->name)));
-            $agencyNames = array_column(self::WORKBOOKS, 1, 0);
+            $agencyNames = array_column([...self::WORKBOOKS, self::KSJ_WORKBOOK => self::KSJ], 1, 0);
             $contractorIds = [];
             foreach (array_keys($result['by_contractor']) as $name) {
                 $agency = $agencyNames[$name];
@@ -133,25 +140,31 @@ final class ContractorOutsourcedStaffSeedService
     {
         $prepared = [];
         $rules = Arr::except(OutsourcedStaffRules::rules(), ['contractor_id']);
+        $workbooks = [...self::WORKBOOKS, self::KSJ_WORKBOOK => self::KSJ];
         foreach ($paths as $path) {
             $filename = basename($path);
-            if (! isset(self::WORKBOOKS[$filename])) {
+            if (! isset($workbooks[$filename])) {
                 $this->fail("Unsupported contractor staff workbook: {$filename}.");
             }
-            [$contractor, $expectedAgency, $headers] = self::WORKBOOKS[$filename];
+            [$contractor, $expectedAgency, $headers] = $workbooks[$filename];
             $result['by_contractor'][$contractor] = ['created' => 0, 'skipped' => 0, 'conflicts' => 0, 'invalid_aadhaar' => 0];
             try {
-                $rows = $this->reader->read($path, $headers);
+                $rows = $filename === self::KSJ_WORKBOOK ? $this->readKsjRows($path, $headers) : $this->reader->read($path, $headers);
             } catch (ValidationException $exception) {
                 $this->fail("{$filename}: ".$exception->getMessage());
             }
             foreach ($rows as $row) {
-                $location = $filename.' row '.$row['number'];
+                $location = $filename.(isset($row['worksheet']) ? ' / '.$row['worksheet'] : '').' row '.$row['number'];
                 [$employeeId, $name, $father, $day, $month, $year, $aadhaar, $category, $gender, $designation, $permit, $verification, $agency] = $row['values'];
                 if (mb_strtolower($agency) !== mb_strtolower($expectedAgency)) {
                     $this->fail("{$location}: unexpected contractor agency.");
                 }
-                if (! ctype_digit($day) || ! ctype_digit($month) || ! ctype_digit($year) || ! checkdate((int) $month, (int) $day, (int) $year)) {
+                $dateOfBirth = null;
+                if (ctype_digit($day) && ctype_digit($month) && ctype_digit($year) && checkdate((int) $month, (int) $day, (int) $year)) {
+                    $dateOfBirth = sprintf('%04d-%02d-%02d', $year, $month, $day);
+                } elseif ($filename === self::KSJ_WORKBOOK) {
+                    $result['warnings'][] = "{$location}: invalid date of birth; left blank for new staff.";
+                } else {
                     $this->fail("{$location}: invalid date of birth.");
                 }
                 $normalized = OutsourcedStaffIdentifier::aadhaar($aadhaar);
@@ -166,7 +179,7 @@ final class ContractorOutsourcedStaffSeedService
                 }
                 $attributes = array_map(fn ($value) => $value === '' ? null : $value, [
                     'employee_id' => $employeeId, 'name' => $name, 'father_name' => $father,
-                    'date_of_birth' => sprintf('%04d-%02d-%02d', $year, $month, $day),
+                    'date_of_birth' => $dateOfBirth,
                     'aadhaar_number' => $normalized, 'category' => $category, 'gender' => $gender,
                     'designation' => $designation, 'entry_permit_number' => $permit, 'verification_status' => $verification,
                     'is_active' => true,
@@ -186,6 +199,31 @@ final class ContractorOutsourcedStaffSeedService
         }
 
         return $prepared;
+    }
+
+    private function readKsjRows(string $path, array $headers): array
+    {
+        $latestSheet = 'Authorization (List-22)';
+        $olderSheet = 'Authorisation (List 15)';
+        $latest = $this->reader->read($path, $headers, worksheet: $latestSheet);
+        $older = $this->reader->read($path, [
+            'Sl No.', 'Emp ID', 'Designation', 'Name', "Father's Name/ Husband's Name", 'DD', 'MM', 'YY', 'Adhaar card no.', 'Mobile No.', 'Category', 'Gender', 'Entry Permit Card No.', 'Competency / Certificate Card No.',
+        ], worksheet: $olderSheet, headerRow: 2, endHeaders: [
+            'S.NO', 'Emp ID', 'Designation', 'Name', 'Mobile No.', 'Reporting Station', '', '', '', 'Controlling Area', '', '', '', 'Shift Timing',
+        ]);
+
+        // Read List 22 first so overlapping identities retain the newer authorization details.
+        $rows = array_map(fn (array $row): array => [...$row, 'worksheet' => $latestSheet], $latest);
+        foreach ($older as $row) {
+            [, $employeeId, $designation, $name, $father, $day, $month, $year, $aadhaar, , $category, $gender, $permit] = $row['values'];
+            $rows[] = [
+                'number' => $row['number'],
+                'worksheet' => $olderSheet,
+                'values' => [$employeeId, $name, $father, $day, $month, $year, $aadhaar, $category, $gender, $designation, $permit, '', 'KSJ'],
+            ];
+        }
+
+        return $rows;
     }
 
     private function fail(string $message): never

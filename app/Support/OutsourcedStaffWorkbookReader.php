@@ -10,7 +10,7 @@ final class OutsourcedStaffWorkbookReader
 {
     private const HEADERS = ['EMP ID', 'NAME OF EMPLOYEE', "FATHER'S NAME OF EMPLOYEE", 'DATE', 'MONTH', 'YEAR', 'ADHAR NUMBER OF EMPLOYEE', 'CATEGORY', 'GENDER OF EMPLOYEE', 'DESIGNATION OF EMPLOYEE', 'ENTRY PERMIT CARD NUMBER', 'VERIFICATION STATUS', 'CONTRACTOR AGENCY'];
 
-    public function read(string $path, array $headers = self::HEADERS): array
+    public function read(string $path, array $headers = self::HEADERS, ?string $worksheet = null, ?int $headerRow = null, ?array $endHeaders = null): array
     {
         $zip = new ZipArchive;
         if ($zip->open($path) !== true) {
@@ -29,10 +29,15 @@ final class OutsourcedStaffWorkbookReader
             if ($zip->locateName('xl/workbook.xml') !== false) {
                 $book = $this->xml($zip, 'xl/workbook.xml');
                 $sheets = $book->xpath('//*[local-name()="sheet"]');
-                if (empty($sheets)) {
-                    $this->fail('The workbook has no worksheets.');
+                foreach ($sheets ?: [] as $candidate) {
+                    if ($worksheet === null || (string) $candidate['name'] === $worksheet) {
+                        $id = (string) $candidate->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships')->id;
+                        break;
+                    }
                 }
-                $id = (string) $sheets[0]->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships')->id;
+                if (! isset($id)) {
+                    $this->fail($worksheet === null ? 'The workbook has no worksheets.' : "The workbook must contain worksheet {$worksheet}.");
+                }
                 $relationships = $this->xml($zip, 'xl/_rels/workbook.xml.rels');
                 $sheetPath = '';
                 foreach ($relationships->children() as $relationship) {
@@ -41,6 +46,8 @@ final class OutsourcedStaffWorkbookReader
                         $sheetPath = str_starts_with($target, '/') ? ltrim($target, '/') : 'xl/'.$target;
                     }
                 }
+            } elseif ($worksheet !== null) {
+                $this->fail("The workbook must contain worksheet {$worksheet}.");
             }
             $sheet = $this->xml($zip, $sheetPath);
             $rows = $sheet->xpath('//*[local-name()="sheetData"]/*[local-name()="row"]');
@@ -49,9 +56,16 @@ final class OutsourcedStaffWorkbookReader
             }
             $result = [];
             foreach ($rows as $row) {
-                $values = array_fill(0, 13, '');
+                if ($headerRow !== null && (int) $row['r'] < $headerRow) {
+                    continue;
+                }
+                $values = array_fill(0, count($headers), '');
                 foreach ($row->children() as $cell) {
-                    if (! preg_match('/^([A-M])[0-9]+$/', (string) $cell['r'], $matches)) {
+                    if (! preg_match('/^([A-Z])[0-9]+$/', (string) $cell['r'], $matches)) {
+                        continue;
+                    }
+                    $column = ord($matches[1]) - 65;
+                    if (! array_key_exists($column, $values)) {
                         continue;
                     }
                     $value = match ((string) $cell['t']) {
@@ -59,15 +73,19 @@ final class OutsourcedStaffWorkbookReader
                         'inlineStr' => $this->cellText($cell),
                         default => (string) $cell->v,
                     };
-                    $values[ord($matches[1]) - 65] = trim($value);
+                    $values[$column] = trim($value);
+                }
+                if ($endHeaders !== null && array_map('mb_strtoupper', $values) === array_map('mb_strtoupper', $endHeaders)) {
+                    break;
                 }
                 if (count(array_filter($values, fn (string $value): bool => $value !== '')) > 0) {
                     $result[] = ['number' => (int) $row['r'], 'values' => $values];
                 }
             }
             $header = array_shift($result);
-            if ($header === null || array_map('mb_strtoupper', $header['values']) !== array_map('mb_strtoupper', $headers)) {
-                $this->fail('The first worksheet must use the 13 column headings from the outsourced staff list.');
+            if ($header === null || ($headerRow !== null && $header['number'] !== $headerRow) || array_map('mb_strtoupper', $header['values']) !== array_map('mb_strtoupper', $headers)) {
+                $sheetLabel = $worksheet === null ? 'The first worksheet' : "Worksheet {$worksheet}";
+                $this->fail("{$sheetLabel} must use the ".count($headers).' column headings from the outsourced staff list.');
             }
             if ($result === []) {
                 $this->fail('The workbook contains no staff records.');

@@ -49,6 +49,37 @@ file lists the four conflicting rows (two duplicate Aadhaar pairs) with full
 Aadhaar numbers and source references. Correct the source records after review and rerun
 the seeder to import any previously held staff.
 
+## KSJ outsourced staff
+
+Upload the private `KSJ Outsources staff details.xlsx` workbook to
+`storage/app/private/seed-data/contractor-staff/` on the target server.
+Run the standalone seeder after the KSJ contractor master exists:
+
+```bash
+./vendor/bin/sail artisan db:seed --class=KsjOutsourcedStaffSeeder
+```
+
+On the existing Docker Compose server:
+
+```bash
+sudo docker compose exec laravel.test php artisan db:seed --class=KsjOutsourcedStaffSeeder --force
+```
+
+The workbook contains 676 staff rows in List 15 and 532 in List 22.
+List 22 takes precedence when both lists contain the same employee and
+Aadhaar identity. List 15's separate 13-row supervisor reporting section
+is excluded. Its competency card field does not supply police verification
+status, so that status is blank for staff found only in List 15.
+
+Verification in an empty test database created 717 staff, skipped 481 repeated
+identities and held 10 conflicting rows (five shared Aadhaar numbers with
+different employee IDs) for review. The invalid birth date in List 15 row 565
+is left blank and reported. The seeder reports conflicting worksheet and row
+references for correction. Existing staff are preserved when either identifier
+matches globally, so the number created on an existing server may be lower.
+An identical rerun creates no additional staff or audits. Keep the workbook
+outside Git.
+
 ## Update SKM outsourced staff
 
 Copy the supplied `outsourced-staff-import-sample.xlsx` workbook to
