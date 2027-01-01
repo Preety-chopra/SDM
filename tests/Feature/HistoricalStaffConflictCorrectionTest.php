@@ -7,6 +7,7 @@ use App\Models\Contractor;
 use App\Models\HistoricalSdm;
 use App\Models\HistoricalSdmImport;
 use App\Models\OutsourcedStaff;
+use App\Services\EmployeeHistoryService;
 use HistoricalStaffConflictCorrection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
@@ -112,6 +113,133 @@ class HistoricalStaffConflictCorrectionTest extends TestCase
         $this->assertNull($record->fresh()->outsourced_staff_id);
         $this->assertSame(['staff_identity_conflict'], $record->fresh()->import_issues);
         $this->assertSame(1, $import->fresh()->summary['staff_identity_conflict']);
+    }
+
+    public function test_identifies_blank_employee_numbers_from_agency_history_and_staff_by_aadhaar_or_name(): void
+    {
+        $agency = Contractor::factory()->create();
+        $import = $this->historicalImport($agency);
+        $known = $this->historicalRecord($import, 2, 'OLD001', []);
+        $known->update(['employee_name' => 'Amit Kumar', 'aadhaar_number' => '111122223333', 'incident_date' => '2025-01-01']);
+        $byAadhaar = $this->historicalRecord($import, 3, null);
+        $byAadhaar->update(['employee_name' => 'Amit', 'aadhaar_number' => '1111 2222 3333', 'incident_date' => '2025-01-02']);
+        $byName = $this->historicalRecord($import, 4, null, []);
+        $byName->update(['employee_name' => '  AMIT   KUMAR ', 'incident_date' => '2025-01-03']);
+        $staff = OutsourcedStaff::factory()->for($agency)->create(['employee_id' => 'STAFF01', 'name' => 'Sunita Devi', 'aadhaar_number' => '444455556666']);
+        $byStaff = $this->historicalRecord($import, 5, null);
+        $byStaff->update(['employee_name' => 'Sunita Devi', 'aadhaar_number' => '444455556666']);
+        $this->writeReport([$byAadhaar, $byName, $byStaff]);
+
+        $correction = new HistoricalStaffConflictCorrection;
+        $preview = $correction->run($this->report);
+        $this->assertSame(2, $preview['identified_by_aadhaar']);
+        $this->assertSame(1, $preview['identified_by_name']);
+        $this->assertNull($byAadhaar->fresh()->employee_number);
+
+        $result = $correction->run($this->report, true);
+        $this->assertSame(3, $result['updated']);
+        $this->assertSame('OLD001', $byAadhaar->fresh()->employee_number);
+        $this->assertSame('OLD001', $byName->fresh()->employee_number);
+        $this->assertNull($byAadhaar->fresh()->outsourced_staff_id);
+        $this->assertSame('STAFF01', $byStaff->fresh()->employee_number);
+        $this->assertSame($staff->id, $byStaff->fresh()->outsourced_staff_id);
+
+        $workingRecord = app(EmployeeHistoryService::class)->workingRecord($agency->id, 'OLD001');
+        $this->assertCount(3, $workingRecord->rows);
+        $this->assertSame(15.0, $workingRecord->rows->last()['cumulative']);
+        $history = app(EmployeeHistoryService::class)->search(['contractor_id' => $agency->id, 'employee_number' => 'OLD001']);
+        $this->assertSame(3, $history['historicalRecords']->total());
+        $this->assertSame(10.0, (float) $history['historicalRecords']->first()->cumulative_negative_points);
+
+        $rerun = $correction->run($this->report, true);
+        $this->assertSame(0, $rerun['updated']);
+        $this->assertSame(3, $rerun['already_identified']);
+        $this->assertDatabaseCount('audit_logs', 1);
+    }
+
+    public function test_leaves_blank_numbers_unidentified_when_aadhaar_conflicts_or_names_are_ambiguous_or_belong_to_another_agency(): void
+    {
+        $agency = Contractor::factory()->create();
+        $import = $this->historicalImport($agency);
+        $first = $this->historicalRecord($import, 2, 'EMP1', []);
+        $first->update(['employee_name' => 'Rahul Kumar', 'aadhaar_number' => '111122223333']);
+        $second = $this->historicalRecord($import, 3, 'EMP2', []);
+        $second->update(['employee_name' => 'Rahul Kumar', 'aadhaar_number' => '444455556666']);
+        $another = $this->historicalRecord($import, 4, 'EMP3', []);
+        $another->update(['employee_name' => 'Neha Singh', 'aadhaar_number' => '777788889999']);
+        OutsourcedStaff::factory()->for(Contractor::factory())->create(['employee_id' => 'OTHER', 'name' => 'Ravi Singh', 'aadhaar_number' => '999988887777']);
+        $ambiguous = $this->historicalRecord($import, 5, null);
+        $ambiguous->update(['employee_name' => 'Rahul Kumar']);
+        $conflict = $this->historicalRecord($import, 6, null);
+        $conflict->update(['employee_name' => 'Neha Singh', 'aadhaar_number' => '222233334444']);
+        $differentAgency = $this->historicalRecord($import, 7, null);
+        $differentAgency->update(['employee_name' => 'Ravi Singh', 'aadhaar_number' => '999988887777']);
+        $duplicateAadhaar = $this->historicalRecord($import, 8, 'EMP4', []);
+        $duplicateAadhaar->update(['employee_name' => 'Other Name', 'aadhaar_number' => '111122223333']);
+        $ambiguousAadhaar = $this->historicalRecord($import, 9, null);
+        $ambiguousAadhaar->update(['aadhaar_number' => '111122223333']);
+        $this->writeReport([$ambiguous, $conflict, $differentAgency, $ambiguousAadhaar]);
+
+        $result = (new HistoricalStaffConflictCorrection)->run($this->report, true);
+
+        $this->assertSame(4, $result['blank_unresolved']);
+        $this->assertSame(2, $result['ambiguous']);
+        $this->assertSame(1, $result['identity_conflicts']);
+        $this->assertNull($ambiguous->fresh()->employee_number);
+        $this->assertSame(['staff_ambiguous'], $ambiguous->fresh()->import_issues);
+        $this->assertNull($conflict->fresh()->employee_number);
+        $this->assertSame(['staff_identity_conflict'], $conflict->fresh()->import_issues);
+        $this->assertNull($differentAgency->fresh()->employee_number);
+        $this->assertNull($ambiguousAadhaar->fresh()->employee_number);
+        $this->assertSame(['staff_ambiguous'], $ambiguousAadhaar->fresh()->import_issues);
+    }
+
+    public function test_verification_exports_the_actual_cumulative_points_and_all_history_for_employees_outside_the_staff_master(): void
+    {
+        $agency = Contractor::factory()->create();
+        $import = $this->historicalImport($agency);
+        $prior = $this->historicalRecord($import, 2, 'EMP1', []);
+        $prior->update(['incident_date' => '2025-01-01', 'negative_points' => 3.5]);
+        $current = $this->historicalRecord($import, 3, 'EMP1');
+        $current->update(['incident_date' => '2025-01-02']);
+        $later = $this->historicalRecord($import, 4, 'EMP1', []);
+        $later->update(['incident_date' => '2025-01-03', 'negative_points' => 2]);
+        $blank = $this->historicalRecord($import, 5, null);
+        $blank->update(['incident_date' => '2025-01-04']);
+        $this->writeReport([$current, $blank]);
+
+        $correction = new HistoricalStaffConflictCorrection;
+        $before = fopen('php://memory', 'w+');
+        $summary = $correction->verify($this->report, $before);
+        $this->assertSame(2, $summary['verified_records']);
+        $this->assertSame(2, $summary['staff_unmatched_remaining']);
+        $this->assertSame(1, $summary['blank_employee_numbers']);
+        $this->assertSame(10.0, $summary['target_negative_points']);
+        $this->assertSame(['staff_unmatched'], $current->fresh()->import_issues);
+        $this->assertDatabaseCount('audit_logs', 0);
+        fclose($before);
+
+        $correction->run($this->report, true);
+        $after = fopen('php://memory', 'w+');
+        $summary = $correction->verify($this->report, $after);
+        $this->assertSame(0, $summary['staff_unmatched_remaining']);
+        $this->assertSame(1, $summary['identified_without_staff_master']);
+        $this->assertSame(10.0, $summary['target_negative_points']);
+        rewind($after);
+        $header = fgetcsv($after, escape: '');
+        $rows = [];
+        while (($row = fgetcsv($after, escape: '')) !== false) {
+            $row = array_combine($header, $row);
+            $rows[$row['record_id']] = $row;
+        }
+        fclose($after);
+
+        $this->assertSame('no', $rows[$current->id]['staff_master_available']);
+        $this->assertSame('3.50', $rows[$current->id]['prior_cumulative_negative_points']);
+        $this->assertSame('8.50', $rows[$current->id]['cumulative_through_record']);
+        $this->assertSame('3', $rows[$current->id]['historical_record_count']);
+        $this->assertSame('10.50', $rows[$current->id]['total_historical_negative_points']);
+        $this->assertSame('', $rows[$blank->id]['prior_cumulative_negative_points']);
     }
 
     private function historicalImport(Contractor $agency): HistoricalSdmImport
