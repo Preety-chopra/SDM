@@ -152,7 +152,7 @@ class CmcStaffSdmTableTest extends TestCase
         $this->importedRecord('OTHER-CONTRACTOR', ['contractor_id' => Contractor::factory()->create()->id, 'recommended_action' => 'Final Warning']);
         $this->importedRecord('SAME-DAY', ['incident_date' => '2026-09-10', 'recommended_action' => 'Final Warning']);
         $current = $this->memoForStaffAssessment();
-        $this->assessment($current, 1, 20, 'approved', $finalWarning);
+        $this->assessment($current, 1, 20, 'approved', [...$finalWarning, 'source_stage' => WorkflowStepType::LineReview->value]);
         $this->assessment($this->memo('LATER'), 1, 20, 'approved', $finalWarning);
 
         $this->assertActionHistory($current, '10.75', '2');
@@ -216,15 +216,17 @@ class CmcStaffSdmTableTest extends TestCase
         $this->assertActionHistory($current, $expected, $expected);
     }
 
-    public function test_cmc_staff_viewing_another_assignees_sdm_do_not_see_the_action_history(): void
+    public function test_cmc_staff_viewing_another_assignees_sdm_can_read_history_without_editing_the_review(): void
     {
         $current = $this->memoForStaffAssessment();
         $otherViewer = User::factory()->create();
         $otherViewer->assignRole(UserRole::CmcStaff->value);
 
         $this->actingAs($otherViewer)->get(route('sdm-memos.show', $current))->assertOk()
-            ->assertDontSeeText('Cumulative Negative Points')
-            ->assertDontSeeText('Previous Final Warnings');
+            ->assertSeeText('Cumulative Negative Points')
+            ->assertSeeText('Previous Final Warnings')
+            ->assertDontSee('name="negative_points"', false)
+            ->assertDontSee('name="staff_action"', false);
     }
 
     public function test_cmc_staff_list_displays_the_current_proposal_and_prior_awarded_points(): void
@@ -496,8 +498,7 @@ class CmcStaffSdmTableTest extends TestCase
     {
         $response = $this->get(route('sdm-memos.show', $memo))->assertOk();
         $xpath = $this->xpath($response);
-        $history = '//section[h3[contains(., "Action required:")]]'
-            .'//dl[@aria-label="Employee history before this SDM"]';
+        $history = '//dl[@aria-label="Employee history before this SDM"]';
 
         foreach (['Cumulative Negative Points' => $points, 'Previous Final Warnings' => $warnings] as $label => $value) {
             $this->assertSame($value, $xpath->evaluate("normalize-space($history//dt[normalize-space()='$label']/following-sibling::dd[1])"), $label);

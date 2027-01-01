@@ -218,6 +218,130 @@ class CmcStaffBulkVerificationTest extends TestCase
         $this->assertSame($warnings, $assessment->previous_final_warning_count);
     }
 
+    #[TestWith(['warning', 0])]
+    #[TestWith(['final_warning', 1])]
+    public function test_each_sdm_keeps_its_snapshot_while_new_sdms_show_new_dgm_approved_totals_for_all_cmc_roles(string $action, int $warnings): void
+    {
+        $this->travelTo('2026-12-18 09:00:00');
+        $first = $this->pendingMemo('HISTORY-FIRST');
+        $first->update(['contractor_id' => $this->contract->contractor_id, 'employee_number' => 'EMP-HISTORY']);
+        $actors = $this->historyReviewers($first);
+        $this->submitHistoryReview($first, 7, $action);
+        $this->travelTo('2026-12-18 10:00:00');
+        $second = $this->pendingMemo('HISTORY-SECOND');
+        $second->update(['contractor_id' => $this->contract->contractor_id, 'employee_number' => 'EMP-HISTORY']);
+        $this->historyReviewers($second, $actors);
+
+        foreach ($actors as $actor) {
+            $this->assertHistoryCards($first, $actor, '0', '0', true);
+            $this->assertHistoryCards($second, $actor, '0', '0', false);
+        }
+        $this->approveHistoryReview($first, $actors);
+
+        foreach ($actors as $actor) {
+            $this->assertHistoryCards($first, $actor, '0', '0', true);
+            $this->assertHistoryCards($second, $actor, '7', (string) $warnings, false);
+        }
+        $this->submitHistoryReview($second, 3, 'warning');
+        $this->approveHistoryReview($second, $actors);
+        $this->travelTo('2026-12-18 11:00:00');
+        $third = $this->pendingMemo('HISTORY-THIRD');
+        $third->update(['contractor_id' => $this->contract->contractor_id, 'employee_number' => 'EMP-HISTORY']);
+
+        foreach ($actors as $actor) {
+            $this->assertHistoryCards($first, $actor, '0', '0', true);
+            $this->assertHistoryCards($second, $actor, '7', (string) $warnings, true);
+            $this->assertHistoryCards($third, $actor, '10', (string) $warnings, false);
+        }
+        $this->assertSame('0.00', $first->latestAssessment()->sole()->cumulative_negative_points);
+        $this->assertSame('7.00', $second->latestAssessment()->sole()->cumulative_negative_points);
+        $this->assertSame($warnings, $second->latestAssessment()->sole()->previous_final_warning_count);
+    }
+
+    public function test_returning_and_resubmitting_the_same_sdm_retains_its_first_cmc_history_snapshot(): void
+    {
+        $memo = $this->memoWithApprovedHistory(101, 2);
+        $actors = $this->historyReviewers($memo);
+        $this->submitHistoryReview($memo, 7, 'warning');
+        $original = $memo->latestAssessment()->sole();
+        $prior = ServiceDeficiencyMemo::query()->where('serial_number', 'PRIOR-POINTS')->sole();
+        $prior->assessments()->where('status', 'approved')->update(['negative_points' => 106, 'staff_action' => 'final_warning_3']);
+
+        $this->actingAs($this->cmcSm)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'return', 'remarks' => 'Recheck the proposed penalty.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->submitHistoryReview($memo, 8, 'warning');
+
+        $latest = $memo->latestAssessment()->sole();
+        $this->assertSame('101.00', $original->fresh()->cumulative_negative_points);
+        $this->assertSame(2, $original->fresh()->previous_final_warning_count);
+        $this->assertSame('101.00', $latest->cumulative_negative_points);
+        $this->assertSame(2, $latest->previous_final_warning_count);
+        $this->assertSame(8, $latest->negative_points);
+        $this->assertSame('101.00', $memo->auditLogs()->where('event', 'memo.assessment.created')->reorder('id', 'desc')->first()->after_values['cumulative_negative_points']);
+        foreach ($actors as $actor) {
+            $this->assertHistoryCards($memo, $actor, '101', '2', true);
+        }
+    }
+
+    private function historyReviewers(ServiceDeficiencyMemo $memo, ?array $actors = null): array
+    {
+        $actors ??= [$this->cmcStaff, $this->cmcSm];
+        foreach ([WorkflowStepType::AmCmcToDgm, WorkflowStepType::DgmApproval] as $index => $stage) {
+            if (! isset($actors[$index + 2])) {
+                $actor = User::factory()->create();
+                $actor->assignRole($stage->role()->value);
+                $actors[] = $actor;
+            }
+            $actor = $actors[$index + 2];
+            $memo->workflowSteps()->create([
+                'round' => 1, 'sequence' => $index + 3, 'stage' => $stage,
+                'role' => $stage->role()->value, 'assigned_to' => $actor->id,
+                'assigned_name' => $actor->name, 'decision' => 'pending',
+            ]);
+        }
+
+        return $actors;
+    }
+
+    private function submitHistoryReview(ServiceDeficiencyMemo $memo, int $points, string $action): void
+    {
+        $this->actingAs($this->cmcStaff)->post(route('sdm-memos.workflow.store', $memo), [
+            'action' => 'forward',
+            'items' => [['contract_penalty_clause_id' => $this->clauseId, 'proposed_amount' => 100]],
+            'proposed_total' => 100, 'negative_points' => $points, 'staff_action' => $action,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+    }
+
+    private function approveHistoryReview(ServiceDeficiencyMemo $memo, array $actors): void
+    {
+        foreach (array_slice($actors, 1) as $index => $actor) {
+            $this->actingAs($actor)->post(route('sdm-memos.workflow.store', $memo), [
+                'action' => $index === 2 ? 'approve' : 'forward',
+            ])->assertRedirect()->assertSessionHasNoErrors();
+        }
+    }
+
+    private function assertHistoryCards(ServiceDeficiencyMemo $memo, User $viewer, string $points, string $warnings, bool $reviewed): void
+    {
+        $response = $this->actingAs($viewer)->get(route('sdm-memos.show', $memo))->assertOk();
+        if ($reviewed) {
+            $response->assertDontSee('aria-label="Employee history before this SDM"', false);
+        }
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $history = '//dl[@aria-label="'.($reviewed ? 'Employee history at CMC submission' : 'Employee history before this SDM').'"]';
+        foreach (['Cumulative Negative Points' => $points, 'Previous Final Warnings' => $warnings] as $label => $expected) {
+            $values = $xpath->query($history.'//dt[normalize-space(.)="'.$label.'"]/following-sibling::dd[1]');
+            $this->assertGreaterThan(0, $values->length, $label);
+            foreach ($values as $value) {
+                $this->assertSame($expected, trim($value->textContent), $viewer->name.' '.$label);
+            }
+        }
+        $this->assertSame(0, $xpath->query($history.'//input | '.$history.'//select | '.$history.'//textarea')->length);
+    }
+
     public function test_bulk_verification_rejects_other_assignees_and_unauthorised_users(): void
     {
         $own = $this->pendingMemo('SDM-BULK-OWN');

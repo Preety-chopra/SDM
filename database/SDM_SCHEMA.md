@@ -55,8 +55,12 @@ positive value for excess and a negative value for shortage.
 CMC reviews store `memo_assessments.cumulative_negative_points` and
 `previous_final_warning_count` when submitted, using the employee's prior awarded
 history. These read-only snapshots remain fixed through subsequent reviews and
-approval. Each new CMC assessment records its own snapshot; earlier assessments
-retain theirs. Legacy reviews and reviews without a contractor/employee identity
-keep these fields null and display "Unavailable" rather than current totals.
+approval. Before the first CMC review is submitted, all four CMC roles see live
+read-only totals from the employee's prior DGM-approved SDMs and imported history.
+A new SDM refreshes those totals, including earlier SDMs approved since it was
+raised. The first CMC review freezes that SDM's totals; returned or resubmitted
+reviews of the same SDM reuse its original snapshot. Legacy reviews and reviews
+without a contractor/employee identity keep these fields null and display
+"Unavailable" rather than current totals.
 Rolling back the snapshot migration removes these captured values while
 preserving the existing assessment records and proposals.

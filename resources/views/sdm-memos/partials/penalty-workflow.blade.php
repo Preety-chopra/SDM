@@ -63,6 +63,21 @@
     ];
 @endphp
 
+@if($staffAssessmentTotals !== null)
+    <section data-table-output-ignore data-table-pagination-ignore class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+        <dl aria-label="Employee history before this SDM" class="grid gap-3 sm:grid-cols-2">
+            <div class="rounded-xl border border-l-4 border-indigo-200 border-l-indigo-600 bg-white px-4 py-3 shadow-sm dark:border-indigo-900 dark:border-l-indigo-400 dark:bg-gray-900">
+                <dt class="text-sm font-semibold text-indigo-800 dark:text-indigo-200">Cumulative Negative Points</dt>
+                <dd class="mt-1 text-3xl font-bold tabular-nums text-indigo-950 dark:text-indigo-100">{{ $staffAssessmentTotals['points'] ?? 'Unavailable' }}</dd>
+            </div>
+            <div class="rounded-xl border border-l-4 border-amber-200 border-l-amber-500 bg-amber-50 px-4 py-3 shadow-sm dark:border-amber-900 dark:border-l-amber-400 dark:bg-amber-950">
+                <dt class="text-sm font-semibold text-amber-800 dark:text-amber-200">Previous Final Warnings</dt>
+                <dd class="mt-1 text-3xl font-bold tabular-nums text-amber-950 dark:text-amber-100">{{ $staffAssessmentTotals['final_warnings'] ?? 'Unavailable' }}</dd>
+            </div>
+        </dl>
+    </section>
+@endif
+
 @if($showContractAssessment)
 <section data-table-output-ignore data-table-pagination-ignore class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -401,18 +416,6 @@
                         <input type="hidden" name="negative_points" x-model="negativePoints" data-integer="true" data-min="0">
                         <input type="hidden" name="proposed_total" x-model="proposedTotal" data-whole-rupees="true" data-min="0">
 
-                    @endif
-                    @if($staffAssessmentTotals !== null)
-                        <dl aria-label="Employee history before this SDM" class="grid gap-3 sm:grid-cols-2">
-                            <div class="rounded-xl border border-l-4 border-indigo-200 border-l-indigo-600 bg-white px-4 py-3 shadow-sm dark:border-indigo-900 dark:border-l-indigo-400 dark:bg-gray-900">
-                                <dt class="text-sm font-semibold text-indigo-800 dark:text-indigo-200">Cumulative Negative Points</dt>
-                                <dd class="mt-1 text-3xl font-bold tabular-nums text-indigo-950 dark:text-indigo-100">{{ $staffAssessmentTotals['points'] ?? 'Unavailable' }}</dd>
-                            </div>
-                            <div class="rounded-xl border border-l-4 border-amber-200 border-l-amber-500 bg-amber-50 px-4 py-3 shadow-sm dark:border-amber-900 dark:border-l-amber-400 dark:bg-amber-950">
-                                <dt class="text-sm font-semibold text-amber-800 dark:text-amber-200">Previous Final Warnings</dt>
-                                <dd class="mt-1 text-3xl font-bold tabular-nums text-amber-950 dark:text-amber-100">{{ $staffAssessmentTotals['final_warnings'] ?? 'Unavailable' }}</dd>
-                            </div>
-                        </dl>
                     @endif
                 </div>
             @endif

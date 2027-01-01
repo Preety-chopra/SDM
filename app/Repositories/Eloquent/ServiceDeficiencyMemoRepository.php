@@ -952,6 +952,13 @@ final class ServiceDeficiencyMemoRepository implements ServiceDeficiencyMemoRepo
             ->first();
     }
 
+    public function firstCmcAssessment(ServiceDeficiencyMemo $memo): ?MemoAssessment
+    {
+        return $memo->assessments()
+            ->where('source_stage', WorkflowStepType::CmcAssessment->value)
+            ->first();
+    }
+
     public function updateAssessmentStaffAction(MemoAssessment $assessment, string $staffAction): MemoAssessment
     {
         $assessment->update(['staff_action' => $staffAction]);

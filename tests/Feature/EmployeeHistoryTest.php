@@ -100,6 +100,8 @@ class EmployeeHistoryTest extends TestCase
             ->get(route('sdm-memos.show', $memo))->assertOk()
             ->assertDontSee('View employee history')
             ->assertDontSee('Previous approved cases for this staff member')
+            ->assertDontSee('Cumulative Negative Points')
+            ->assertDontSee('Previous Final Warnings')
             ->assertDontSee('href="'.route('employee-history.index').'"', false);
     }
 

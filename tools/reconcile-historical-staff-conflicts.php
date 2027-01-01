@@ -330,17 +330,46 @@ final class HistoricalStaffConflictCorrection
 
     private function verifyRecord(?HistoricalSdm $record, HistoricalSdmImport $import, array $entry): void
     {
-        $previouslyIdentified = $record !== null && blank($entry['employee_number']) && filled($record->employee_number)
-            && ! in_array('staff_unmatched', $record->import_issues, true);
-        if ($record === null || $record->contractor_id !== $import->contractor_id
-            || $import->contractor?->name !== $entry['contractor']
-            || $import->source_file !== $entry['source_file'] || $import->source_sheet !== $entry['worksheet']
-            || (string) $record->source_row !== $entry['source_row']
-            || ((string) $record->employee_number !== $entry['employee_number'] && ! $previouslyIdentified)
-            || (string) $record->memo_number !== $entry['memo_number']
-            || (string) $record->source_station !== $entry['station']) {
-            throw new RuntimeException('Report does not match this database: historical record '.$entry['record_id'].' (import '.$entry['import_id'].'). Corrections aborted.');
+        $context = 'Report does not match this database: historical record '.$entry['record_id'].' (import '.$entry['import_id'].')';
+        if ($record === null) {
+            throw new RuntimeException($context.' is missing. Corrections aborted.');
         }
+
+        $previouslyIdentified = blank($entry['employee_number']) && filled($record->employee_number)
+            && ! in_array('staff_unmatched', $record->import_issues, true);
+        $checks = [
+            'contractor_id' => $record->contractor_id === $import->contractor_id,
+            'contractor' => $import->contractor?->name === $entry['contractor'],
+            'source_file' => $import->source_file === $entry['source_file'],
+            'worksheet' => $import->source_sheet === $entry['worksheet'],
+            'source_row' => (string) $record->source_row === $entry['source_row'],
+            'employee_number' => (string) $record->employee_number === $entry['employee_number'] || $previouslyIdentified,
+            'memo_number' => $this->memoNumberMatches((string) $record->memo_number, $entry['memo_number']),
+            'station' => (string) $record->source_station === $entry['station'],
+        ];
+        $mismatches = array_keys(array_filter($checks, fn (bool $matches): bool => ! $matches));
+        if ($mismatches !== []) {
+            throw new RuntimeException($context.' differs in '.implode(', ', $mismatches).'. Corrections aborted.');
+        }
+    }
+
+    private function memoNumberMatches(string $stored, string $reported): bool
+    {
+        if ($stored === $reported) {
+            return true;
+        }
+
+        // The exported KSJ report rounded some numeric memo references to five decimal places.
+        // Require the same integer part and exact decimal rounding, with no floating-point conversion.
+        if (! preg_match('/^(\d+)\.(\d{5})$/D', $reported, $reportParts)
+            || ! preg_match('/^(\d+)\.(\d{6,})$/D', $stored, $storedParts)
+            || $reportParts[1] !== $storedParts[1]) {
+            return false;
+        }
+
+        $fraction = (int) substr($storedParts[2], 0, 5) + ((int) $storedParts[2][5] >= 5 ? 1 : 0);
+
+        return str_pad((string) $fraction, 5, '0', STR_PAD_LEFT) === $reportParts[2];
     }
 
     private function readReport(string $path): array

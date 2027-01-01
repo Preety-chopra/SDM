@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Contracts\Repositories\EmployeeHistoryRepositoryInterface;
 use App\Enums\MemoStatus;
-use App\Enums\UserRole;
 use App\Enums\WorkflowStepType;
 use App\Models\HistoricalSdm;
 use App\Models\ServiceDeficiencyMemo;
@@ -25,9 +24,8 @@ final class EmployeeHistoryService
     /** @return array{points: float|null, final_warnings: int|null, final_warning_level: int|null}|null */
     public function staffAssessmentTotals(ServiceDeficiencyMemo $memo, User $viewer): ?array
     {
-        if ($memo->currentWorkflowStep?->stage !== WorkflowStepType::CmcAssessment
-            || ! $viewer->hasRole(UserRole::CmcStaff->value)
-            || ! $viewer->can('act', $memo)) {
+        if (! $viewer->can('viewEmployeeHistory', ServiceDeficiencyMemo::class)
+            || $memo->assessments->contains('source_stage', WorkflowStepType::CmcAssessment->value)) {
             return null;
         }
 

@@ -331,9 +331,13 @@ final class MemoAssessmentService
             $staffAction = $this->resolveStaffAction($memo, $staffAction);
         }
 
-        $history = $stage === WorkflowStepType::CmcAssessment && $memo->contractor_id && filled($memo->employee_number)
-            ? $this->history->priorTotalsForMemo($memo->id)
-            : null;
+        $history = null;
+        if ($stage === WorkflowStepType::CmcAssessment) {
+            $original = $this->memos->firstCmcAssessment($memo);
+            $history = $original !== null
+                ? ['points' => $original->cumulative_negative_points, 'final_warnings' => $original->previous_final_warning_count]
+                : ($memo->contractor_id && filled($memo->employee_number) ? $this->history->priorTotalsForMemo($memo->id) : null);
+        }
 
         return $this->memos->createAssessment($memo, [
             'round' => $round,

@@ -98,6 +98,37 @@ class HistoricalStaffConflictCorrectionTest extends TestCase
         $this->assertDatabaseCount('audit_logs', 0);
     }
 
+    public function test_accepts_csv_rounded_decimal_memo_numbers_without_changing_the_original_values(): void
+    {
+        $import = $this->historicalImport(Contractor::factory()->create());
+        $record = $this->historicalRecord($import, 2, '30388/KSJ');
+        $record->update(['memo_number' => '94455.66667']);
+        $this->writeReport([$record]);
+        $record->update(['memo_number' => '94455.666666666701']);
+
+        $correction = new HistoricalStaffConflictCorrection;
+        $this->assertSame(1, $correction->run($this->report)['updated']);
+        $this->assertSame(1, $correction->run($this->report, true)['updated']);
+        $this->assertSame('94455.666666666701', $record->fresh()->memo_number);
+        $this->assertSame([], $record->fresh()->import_issues);
+
+        $output = fopen('php://memory', 'w+');
+        $this->assertSame(1, $correction->verify($this->report, $output)['verified_records']);
+        fclose($output);
+    }
+
+    public function test_rejects_a_decimal_memo_number_that_does_not_round_to_the_report_value(): void
+    {
+        $import = $this->historicalImport(Contractor::factory()->create());
+        $record = $this->historicalRecord($import, 2, '30388/KSJ');
+        $record->update(['memo_number' => '94455.66667']);
+        $this->writeReport([$record]);
+        $record->update(['memo_number' => '94455.666654321']);
+
+        $this->expectExceptionMessage('Report does not match this database');
+        (new HistoricalStaffConflictCorrection)->run($this->report, true);
+    }
+
     public function test_preserves_identity_conflicts_when_a_staff_number_now_exists(): void
     {
         $agency = Contractor::factory()->create();
