@@ -94,6 +94,29 @@ class ContractorOutsourcedStaffSeederTest extends TestCase
         $this->assertDatabaseCount('audit_logs', 2);
     }
 
+    public function test_resolves_combined_awpo_name_without_using_it_for_cyclops_cfa_staff(): void
+    {
+        $awpo = Contractor::factory()->create([
+            'name' => 'AWPO/Cyclops', 'code' => 'Army Welfare Placement Organisation/Cyclops',
+        ]);
+        $cyclops = Contractor::factory()->create(['name' => 'Cyclops Security and Allied Services Pvt. Ltd.']);
+        Storage::fake('local');
+        $files = [
+            $this->awpo([$this->row('A1', '123456789012')]),
+            $this->workbook('Outsourced Cyclops CFA Staff.xlsx', ['Emp ID', 'Name', "Father's Name/Husband's Name", 'DD', 'MM', 'YYYY', 'AADHAR NO', 'CATEGORY', 'Gender', '', "Entry Permit\nCard No.", 'VERIFICATION STATUS', 'Police Verification Status'], [
+                $this->row('C1', '333344445555', 'Cyclops'),
+            ]),
+        ];
+
+        $result = app(ContractorOutsourcedStaffSeedService::class)->seed($files);
+
+        $this->assertSame(2, $result['created']);
+        $this->assertDatabaseHas('outsourced_staff', ['employee_id' => 'A1', 'contractor_id' => $awpo->id]);
+        $this->assertDatabaseHas('outsourced_staff', ['employee_id' => 'C1', 'contractor_id' => $cyclops->id]);
+        $this->assertDatabaseCount('contractors', 2);
+        $this->assertDatabaseCount('audit_logs', 2);
+    }
+
     public function test_holds_repeated_employee_numbers_with_different_aadhaar_and_ignores_kore_competency_numbers(): void
     {
         Contractor::factory()->create(['name' => 'Army Welfare Placement Organisation']);

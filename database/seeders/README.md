@@ -31,7 +31,8 @@ sudo docker compose exec laravel.test php artisan db:seed --class=ContractorOuts
 ```
 
 The 5,218 source rows are assigned to their existing contractor records by full
-contractor name or workbook agency name (for example, `AWPO`). Employee
+contractor name or workbook agency name (for example, `AWPO`). The AWPO workbook
+also accepts the existing `AWPO/Cyclops` contractor name. Employee
 numbers are compared case-insensitively and Aadhaar numbers are compared after
 removing spaces and hyphens, across all contractors. A match on either key skips
 the row and preserves existing staff and audit history. Repeated identity pairs

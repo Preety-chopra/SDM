@@ -76,6 +76,9 @@ final class ContractorOutsourcedStaffSeedService
             foreach (array_keys($result['by_contractor']) as $name) {
                 $agency = $agencyNames[$name];
                 $contractor = $contractors->get(mb_strtolower($name)) ?? $contractors->get(mb_strtolower($agency));
+                if ($contractor === null && $agency === 'AWPO') {
+                    $contractor = $contractors->get('awpo/cyclops');
+                }
                 if ($contractor === null) {
                     $this->fail("Contractor {$name} ({$agency}) must exist before importing its staff.");
                 }
