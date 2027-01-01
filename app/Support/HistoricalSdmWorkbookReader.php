@@ -56,6 +56,7 @@ final class HistoricalSdmWorkbookReader
             $compact = false;
             $swappedStationAndMemo = false;
             $missingPattern = false;
+            $ksjLayout = false;
             foreach ($rows as $row) {
                 $values = array_fill(0, 17, '');
                 foreach ($row->children() as $cell) {
@@ -77,9 +78,18 @@ final class HistoricalSdmWorkbookReader
                     $compact = mb_strtoupper($values[1]) === 'DATE';
                     $swappedStationAndMemo = $compact && mb_strtoupper($values[2]) === 'STATION';
                     $missingPattern = $compact && mb_strtoupper($values[13]) === 'NEG POINT';
+                    $ksjLayout = $compact && array_map('mb_strtoupper', array_slice($values, 11, 4)) === ['NO', 'S/N IN SDM', 'MEMO NO', 'NEGATIVE POINTS']
+                        && mb_strtoupper($values[6]) === 'EMP. NO.';
                 }
                 if ($compact) {
                     $values = array_slice($values, 0, 15);
+                    if ($ksjLayout) {
+                        // KSJ has a covering memo reference but no explicitly identified C&P number.
+                        $values[12] = $headerChecked ? '' : 'C&P No';
+                        if (! $headerChecked) {
+                            $values[6] = 'Emp. ID';
+                        }
+                    }
                     if ($swappedStationAndMemo && ! $headerChecked) {
                         // The SKM export labels its memo and station columns in reverse order.
                         [$values[2], $values[4]] = [$values[4], $values[2]];
@@ -104,7 +114,13 @@ final class HistoricalSdmWorkbookReader
 
                     continue;
                 }
-                $records[] = ['number' => (int) $row['r'], 'values' => $values];
+                $issues = [];
+                if ($ksjLayout && $values[15] === 's') {
+                    // The original marker remains in the source workbook; its numerical value is unknown.
+                    $values[15] = '';
+                    $issues[] = 'invalid_negative_points';
+                }
+                $records[] = ['number' => (int) $row['r'], 'values' => $values, 'issues' => $issues];
             }
             if ($records === []) {
                 $this->fail('The worksheet contains no historical SDMs.');

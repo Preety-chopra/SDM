@@ -129,6 +129,35 @@ class HistoricalSdmImportTest extends TestCase
         $this->assertSame('3.00', $record->negative_points);
     }
 
+    public function test_ksj_history_preserves_incidents_and_flags_the_non_numeric_points_marker(): void
+    {
+        $agency = Contractor::factory()->create();
+        $headers = ['S/n', 'Date', 'Memo. no.', 'Line', 'Station ', 'Employee Name', 'Emp. No.', 'Aadhar No.', 'Discrepancy Found', 'Recommended Action', 'Penalty in Rs./-', 'no', 'S/N in SDM', 'memo no', 'Negative points', '', 'Cumulative Point '];
+        $row = ['1', '01.01.2025', '1234', '7E', 'TEST', 'Source employee', 'KSJ001', '012345678901', 'Cash shortage', 'Warning', '500', '', '3', '30131', '5', '', '10'];
+        $uncertain = $row;
+        $uncertain[0] = '2';
+        $uncertain[14] = 's';
+        $path = $this->workbook([$row, $uncertain, ['3']], $headers, 'Consolidated');
+
+        $result = app(HistoricalSdmImportService::class)->import($path, $agency->id, null, sheet: 'Consolidated');
+
+        $this->assertSame(2, $result['created']);
+        $this->assertSame(1, $result['issues']['invalid_negative_points']);
+        $records = HistoricalSdm::query()->orderBy('source_row')->get();
+        $record = $records->first();
+        $this->assertSame('1', $record->source_usn);
+        $this->assertSame('2025-01-01', $record->incident_date->toDateString());
+        $this->assertSame('1234', $record->memo_number);
+        $this->assertSame('KSJ001', $record->employee_number);
+        $this->assertSame('500.00', $record->contractor_penalty);
+        $this->assertNull($record->cp_number);
+        $this->assertSame('5.00', $record->negative_points);
+        $this->assertNull($records->last()->negative_points);
+        $this->assertContains('invalid_negative_points', $records->last()->import_issues);
+        $this->assertDatabaseCount('service_deficiency_memos', 0);
+        $this->assertDatabaseCount('audit_logs', 1);
+    }
+
     public function test_reimport_skips_the_same_workbook_but_keeps_distinct_rows_with_repeated_memo_numbers(): void
     {
         $agency = Contractor::factory()->create();

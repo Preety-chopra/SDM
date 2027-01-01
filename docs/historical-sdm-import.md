@@ -25,6 +25,8 @@ The worksheet row number and USN are retained. Blank amounts and points stay nul
 
 NCES worksheet `RECORD(NCES.79)` uses the same historical fields. The importer uses the Aadhaar column beside File No (J), the C&P reference in O, and the negative points in Q. The additional C&P status in P and notes beyond Q remain in the original workbook.
 
+KSJ worksheet `Consolidated` uses `Emp. No.` as the employee ID, `Penalty in Rs./-` as the penalty, and negative points in O. The second memo reference in N, SDM serial number in M, and cumulative points in Q remain in the original workbook because the worksheet has no explicit C&P number. The non-numeric negative-points marker `s` is stored as null and flagged `invalid_negative_points`.
+
 Employee IDs are matched within the selected contractor, including inactive staff. A conflicting Aadhaar leaves the staff link unset. Aadhaar alone is used only when File No is blank and exactly one staff record matches. Stations are matched by station code and line. Direction suffixes such as `8 E` and `8W` normalize to line 8. Explicit interchange codes such as `LJPN-06` normalize only when their suffix matches the source line. Typos and ambiguous matches remain unlinked, with issue codes in `import_issues`.
 
 ## Running
@@ -38,7 +40,7 @@ Keep the source workbook in private storage, outside Git and the public web root
 
 On Windows PowerShell, use `docker compose exec laravel.test php artisan` in place of `./vendor/bin/sail artisan`.
 
-The default worksheet is `previous records of JMD`. For the NCES workbook, pass `--sheet='RECORD(NCES.79)'`. Malformed layouts or financial values abort the whole import. Records and the `historical_sdm.imported` audit event are committed together. The audit contains counts and provenance, without Aadhaar or employee names.
+The default worksheet is `previous records of JMD`. For the NCES workbook, pass `--sheet='RECORD(NCES.79)'`. Malformed layouts or financial values abort the whole import, except for the documented KSJ points marker. Records and the `historical_sdm.imported` audit event are committed together. The audit contains counts and provenance, without Aadhaar or employee names.
 
 The same file, contractor and worksheet can be rerun without duplicate records or duplicate audits. Repeated memo numbers and even identical source rows are retained as separate historical entries. A modified or resaved workbook has a different checksum and is treated as a new import. Review it before importing to avoid overlapping historical datasets.
 

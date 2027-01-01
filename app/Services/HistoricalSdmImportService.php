@@ -55,7 +55,7 @@ final class HistoricalSdmImportService
             }
             foreach ($rows as $row) {
                 $v = $row['values'];
-                $issues = [];
+                $issues = $row['issues'];
                 $date = $this->date($v[2]);
                 if ($date === null) {
                     $issues[] = 'invalid_date';

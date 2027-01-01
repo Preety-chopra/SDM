@@ -83,7 +83,7 @@ reruns skip an identical import without changing existing records or audits.
 
 ## Historical employee data received 31 December 2026
 
-The standalone `HistoricalEmployeeDataSeeder` imports the seven agency workbooks
+The standalone `HistoricalEmployeeDataSeeder` imports the eight agency workbooks
 into the existing historical SDM tables. Upload these private files from
 `storage/app/private/seed-data/` to the same directory on the destination:
 
@@ -95,6 +95,7 @@ into the existing historical SDM tables. Upload these private files from
 - `GYSS Data.xlsx`
 - `NCES Data.xlsx`
 - `JMD Data.xlsx`
+- `KSJ Data.xlsx`
 
 The manifest records the contractor, selected worksheet, source checksum and
 historical row count for each file. The consolidated NCES worksheet includes the
@@ -125,8 +126,8 @@ retains records with differing historical values. Repeated runs skip the same
 source import, and existing history and audit records are preserved.
 
 The manifest and workbooks contain private source data and are excluded from Git.
-The bundle contains 21,017 historical rows after excluding 93 serial-only rows.
-Verification against the earlier 16,490-row JMD/NCES imports created 4,537
+The bundle contains 21,720 historical rows after excluding 93 serial-only rows.
+Verification against the earlier 16,490-row JMD/NCES imports created 5,240
 additional rows and skipped 16,480 matches. An identical second run added no
 history or audits.
 
