@@ -88,7 +88,9 @@
                     ],
                     default => [],
                 };
-                $sdmSubmenus['reverted'] = 'Reverted SDMs';
+                if (! Auth::user()->hasRole(\App\Enums\UserRole::DeputyGeneralManager)) {
+                    $sdmSubmenus['reverted'] = 'Reverted SDMs';
+                }
                 $currentSdmCategory = request()->query('category') ?? '';
                 if (Auth::user()->hasRole(\App\Enums\UserRole::CmcTeamLead)
                     && ! Auth::user()->hasRole(\App\Enums\UserRole::ManagerOperations)

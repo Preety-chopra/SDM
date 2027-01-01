@@ -151,7 +151,9 @@ class ServiceDeficiencyMemoController extends Controller
             $memoCategoryTabs = [$memoCategoryTabs[0]];
         }
 
-        $memoCategoryTabs[] = ['category' => 'reverted', 'label' => 'Reverted SDMs'];
+        if (! $request->user()->hasRole(UserRole::DeputyGeneralManager->value)) {
+            $memoCategoryTabs[] = ['category' => 'reverted', 'label' => 'Reverted SDMs'];
+        }
 
         $cmcStaffAssignmentTab = $category === CmcTeamLeadMemoCategory::PendingStaffAssignment->value;
         $showSdmTypeTabs = $cmcStaffAssignmentTab || $category === CmcTeamLeadMemoCategory::AssignedToStaff->value;

@@ -45,7 +45,6 @@ class RevertedMemoTabTest extends TestCase
     #[TestWith([UserRole::ManagerOperations, WorkflowStepType::AmCmcToDgm])]
     #[TestWith([UserRole::CmcTeamLead, WorkflowStepType::CmcVerification])]
     #[TestWith([UserRole::CmcStaff, WorkflowStepType::CmcAssessment])]
-    #[TestWith([UserRole::DeputyGeneralManager, WorkflowStepType::DgmApproval])]
     #[TestWith([UserRole::Aft, WorkflowStepType::DgmCmcToReview])]
     public function test_users_can_list_active_reverted_sdms_with_tags(UserRole $role, WorkflowStepType $stage): void
     {
@@ -58,6 +57,26 @@ class RevertedMemoTabTest extends TestCase
             ->assertOk()->assertViewHas('category', 'reverted')
             ->assertViewHas('memos', fn ($memos): bool => $memos->getCollection()->modelKeys() === [$memo->id])
             ->assertSee('Reverted SDMs')->assertSee('(Reverted)')
+            ->assertSee('aria-label="Reverted SDM"', false)
+            ->assertSee('Check <evidence>.')->assertDontSee('Check <evidence>.', false);
+    }
+
+    public function test_dgm_cmc_has_no_reverted_sdm_tab_or_submenu(): void
+    {
+        $viewer = $this->user(UserRole::DeputyGeneralManager);
+        $memo = $this->returnedMemo($viewer, WorkflowStepType::DgmApproval);
+
+        $this->actingAs($viewer)->get(route('sdm-memos.index'))
+            ->assertOk()
+            ->assertSee('All SDMs')
+            ->assertSee('Pending SDMs')
+            ->assertDontSee('Reverted SDMs')
+            ->assertDontSee(route('sdm-memos.index', ['category' => 'reverted']), false);
+
+        $this->get(route('sdm-memos.index', ['category' => 'reverted']))
+            ->assertOk()->assertViewHas('category', 'reverted')
+            ->assertViewHas('memos', fn ($memos): bool => $memos->getCollection()->modelKeys() === [$memo->id])
+            ->assertSee('(Reverted)')
             ->assertSee('aria-label="Reverted SDM"', false)
             ->assertSee('Check <evidence>.')->assertDontSee('Check <evidence>.', false);
     }
