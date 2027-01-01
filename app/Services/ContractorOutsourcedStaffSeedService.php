@@ -70,11 +70,16 @@ final class ContractorOutsourcedStaffSeedService
         }
 
         return DB::transaction(function () use ($rows, $result, $employeeIdentities, $aadhaarIdentities): array {
-            $contractors = $this->masterData->contractors()->keyBy(fn ($contractor): string => mb_strtolower($contractor->name));
+            $contractors = $this->masterData->contractors()->keyBy(fn ($contractor): string => mb_strtolower(trim($contractor->name)));
+            $agencyNames = array_column(self::WORKBOOKS, 1, 0);
+            $contractorIds = [];
             foreach (array_keys($result['by_contractor']) as $name) {
-                if (! $contractors->has(mb_strtolower($name))) {
-                    $this->fail("Contractor {$name} must exist before importing its staff.");
+                $agency = $agencyNames[$name];
+                $contractor = $contractors->get(mb_strtolower($name)) ?? $contractors->get(mb_strtolower($agency));
+                if ($contractor === null) {
+                    $this->fail("Contractor {$name} ({$agency}) must exist before importing its staff.");
                 }
+                $contractorIds[$name] = $contractor->id;
             }
 
             $employees = [];
@@ -104,7 +109,7 @@ final class ContractorOutsourcedStaffSeedService
                     continue;
                 }
 
-                $attributes = [...$row['attributes'], 'contractor_id' => $contractors->get(mb_strtolower($contractor))->id];
+                $attributes = [...$row['attributes'], 'contractor_id' => $contractorIds[$contractor]];
                 $member = $this->staff->save(null, $attributes);
                 $this->audit->record($member, null, 'outsourced_staff.seeded', after: Arr::only($attributes, [
                     'employee_id', 'contractor_id', 'designation', 'verification_status', 'is_active',

@@ -73,6 +73,27 @@ class ContractorOutsourcedStaffSeederTest extends TestCase
         $this->assertDatabaseCount('audit_logs', 1);
     }
 
+    public function test_resolves_existing_contractors_by_the_workbook_agency_name(): void
+    {
+        $awpo = Contractor::factory()->create(['name' => 'AWPO']);
+        $kore = Contractor::factory()->create(['name' => 'KORE']);
+        Storage::fake('local');
+        $files = [
+            $this->awpo([$this->row('A1', '123456789012')]),
+            $this->workbook('Outsourced KORE Staff.xlsx', ['Employee ID', 'Name of Employee', 'Father’s Name', 'DD', 'MM', 'YYYY', 'Aadhar No.', 'Category', 'Gender', 'Designation', 'EPC Card No. (Validity Date)', 'Competency Card No. (Not Applicable For TOM)', 'CONTRACTOR AGENCY'], [
+                $this->row('K1', '333344445555', 'KORE'),
+            ]),
+        ];
+
+        $result = app(ContractorOutsourcedStaffSeedService::class)->seed($files);
+
+        $this->assertSame(2, $result['created']);
+        $this->assertDatabaseHas('outsourced_staff', ['employee_id' => 'A1', 'contractor_id' => $awpo->id]);
+        $this->assertDatabaseHas('outsourced_staff', ['employee_id' => 'K1', 'contractor_id' => $kore->id]);
+        $this->assertDatabaseCount('contractors', 2);
+        $this->assertDatabaseCount('audit_logs', 2);
+    }
+
     public function test_holds_repeated_employee_numbers_with_different_aadhaar_and_ignores_kore_competency_numbers(): void
     {
         Contractor::factory()->create(['name' => 'Army Welfare Placement Organisation']);
