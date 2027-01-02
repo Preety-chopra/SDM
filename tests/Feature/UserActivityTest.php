@@ -85,6 +85,32 @@ class UserActivityTest extends TestCase
             ->assertSee('search=FIND-USER', false);
     }
 
+    public function test_administrator_can_find_ops_sso_entries_by_the_incoming_user_id(): void
+    {
+        $admin = $this->user(UserRole::Administrator);
+        $actor = $this->user(UserRole::Station, ['name' => 'Station user']);
+        $success = $this->log($actor, 'sso.login', '2026-11-01 12:00:00', [
+            'after_values' => ['ops_user_id' => 'OPS-12345', 'ops_station' => 'Test Station'],
+        ]);
+        $failure = $this->log(null, 'sso.failed', '2026-11-01 12:01:00', [
+            'auditable_type' => null, 'auditable_id' => null,
+            'after_values' => ['ops_user_id' => 'OPS-12345<script>alert(1)</script>', 'reason' => 'user_unavailable'],
+        ]);
+        $this->log(null, 'sso.failed', '2026-11-01 12:02:00', [
+            'after_values' => ['ops_user_id' => 'OPS-98765', 'reason' => 'user_unavailable'],
+        ]);
+
+        $this->actingAs($admin)->get('/admin/user-activity?search=OPS-12345')
+            ->assertOk()
+            ->assertViewHas('activities', fn ($logs) => $logs->pluck('id')->all() === [$failure->id, $success->id])
+            ->assertSee('OPS user ID: OPS-12345')
+            ->assertSee('OPS user ID: OPS-12345<script>alert(1)</script>')
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSee('Unauthenticated')
+            ->assertSee('Test Station')
+            ->assertSee('user_unavailable');
+    }
+
     public function test_invalid_filters_are_rejected_and_empty_results_are_explained(): void
     {
         $admin = $this->user(UserRole::Administrator);

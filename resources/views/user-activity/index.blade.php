@@ -16,7 +16,7 @@
             <form method="GET" action="{{ route('user-activity.index') }}" class="grid gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:grid-cols-2 xl:grid-cols-4 dark:border-gray-700 dark:bg-gray-800">
                 <div>
                     <x-input-label for="search" value="Search activity" />
-                    <x-text-input id="search" name="search" :value="$filters['search'] ?? ''" class="mt-1 w-full" placeholder="Name, employee no., action, record ID" />
+                    <x-text-input id="search" name="search" :value="$filters['search'] ?? ''" class="mt-1 w-full" placeholder="Name, employee no., OPS user ID, action, record ID" />
                     <x-input-error :messages="$errors->get('search')" class="mt-1" />
                 </div>
                 <div>
@@ -61,7 +61,15 @@
                             @forelse ($activities as $activity)
                                 <tr class="align-top text-gray-700 dark:text-gray-300"><x-table-serial-cell :number="$activities->firstItem() + $loop->index" />
                                     <td class="whitespace-nowrap px-5 py-4"><time datetime="{{ $activity->created_at->toIso8601String() }}">{{ $activity->created_at->format('d M Y, H:i:s') }}</time><span class="mt-1 block text-xs text-gray-400">Entry #{{ $activity->id }}</span></td>
-                                    <td class="px-5 py-4"><span class="font-semibold text-gray-900 dark:text-gray-100">{{ $activity->actor?->name ?? 'System / deleted user' }}</span>@if ($activity->actor)<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ $activity->actor->employee_number ?: 'User #'.$activity->actor_id }}</span>@endif</td>
+                                    <td class="px-5 py-4">
+                                        <span class="font-semibold text-gray-900 dark:text-gray-100">{{ $activity->actor?->name ?? ($activity->event === 'sso.failed' ? 'Unauthenticated' : 'System / deleted user') }}</span>
+                                        @if ($activity->actor)
+                                            <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ $activity->actor->employee_number ?: 'User #'.$activity->actor_id }}</span>
+                                        @endif
+                                        @if (isset($activity->after_values['ops_user_id']))
+                                            <span class="mt-1 block break-all text-xs text-gray-500 dark:text-gray-400">OPS user ID: {{ $activity->after_values['ops_user_id'] }}</span>
+                                        @endif
+                                    </td>
                                     <td class="px-5 py-4">
                                         <span class="font-semibold">
                                             @if ($activity->event === 'activity.request')

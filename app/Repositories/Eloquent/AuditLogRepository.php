@@ -35,6 +35,7 @@ final class AuditLogRepository implements AuditLogRepositoryInterface
                         ->orWhere('auditable_type', 'like', '%'.$search.'%')
                         ->orWhere('auditable_id', $search)
                         ->orWhere('request_id', 'like', '%'.$search.'%')
+                        ->orWhere('after_values->ops_user_id', 'like', '%'.$search.'%')
                         ->orWhereHas('actor', fn (Builder $actor) => $actor
                             ->where('name', 'like', '%'.$search.'%')
                             ->orWhere('employee_number', 'like', '%'.$search.'%'));

@@ -133,9 +133,18 @@ class SsoAuthenticationTest extends TestCase
         $user = User::factory()->create([$identifier => 'sm02']);
         $user->assignRole(UserRole::Administrator->value);
         $station = $this->station();
-        $token = $this->token();
+        $claims = array_replace($this->claims(), [
+            'iat' => now()->subSeconds(30)->getTimestamp(),
+            'time' => now()->addMinutes(2)->getTimestamp(),
+            'exp' => now()->addMinutes(2)->getTimestamp(),
+            'password' => 'never-log-this-password',
+        ]);
+        $token = $this->sign($claims);
 
-        $response = $this->browser()->get('/sso-login?'.http_build_query(['token' => $token]));
+        $response = $this->browser()
+            ->withHeader('User-Agent', 'OpsRegister test browser')
+            ->withServerVariables(['REMOTE_ADDR' => '192.168.1.24'])
+            ->get('/sso-login?'.http_build_query(['token' => $token]));
 
         $response->assertRedirect('/dashboard')
             ->assertSessionHas('auth.station_id', $station->id)
@@ -146,8 +155,27 @@ class SsoAuthenticationTest extends TestCase
         Auth::forgetGuards();
         $this->get('/dashboard')->assertOk();
         $this->assertDatabaseHas('audit_logs', ['event' => 'auth.login', 'actor_id' => $user->id]);
-        $this->assertDatabaseHas('audit_logs', ['event' => 'sso.login', 'actor_id' => $user->id]);
+        $audit = AuditLog::query()->where('event', 'sso.login')->sole();
+        $this->assertSame($user->id, $audit->actor_id);
+        $this->assertSame($user->id, $audit->auditable_id);
+        $this->assertSame(now()->getTimestamp(), $audit->created_at->getTimestamp());
+        $this->assertSame('192.168.1.24', $audit->ip_address);
+        $this->assertSame('OpsRegister test browser', $audit->user_agent);
+        $this->assertSame([
+            'ops_user_id' => 'sm02',
+            'ops_station' => 'SHAHEED STHAL (NEW BUS ADDA)',
+            'issuer' => 'ops-registers',
+            'audience' => 'sdm',
+            'token_issued_at' => now()->subSeconds(30)->utc()->toIso8601String(),
+            'token_expires_at' => now()->addMinutes(2)->utc()->toIso8601String(),
+            'ops_id' => 248,
+            'station_id' => $station->id,
+            'selection' => 'mapped',
+        ], $audit->after_values);
         $this->assertStringNotContainsString($token, AuditLog::all()->toJson());
+        $this->assertStringNotContainsString($claims['jti'], $audit->toJson());
+        $this->assertStringNotContainsString($claims['state'], $audit->toJson());
+        $this->assertStringNotContainsString($claims['password'], $audit->toJson());
     }
 
     public function test_station_controller_lands_on_memo_creation_and_can_reenter_sso(): void
@@ -346,10 +374,13 @@ class SsoAuthenticationTest extends TestCase
     public function test_wrong_signing_key_is_rejected(): void
     {
         $otherKey = openssl_pkey_new(['private_key_bits' => 2048]);
-        $token = $this->sign($this->claims(), $otherKey);
+        $token = $this->sign(array_replace($this->claims(), ['userid' => 'unverified-identity']), $otherKey);
 
         $this->browser()->get('/sso-login?'.http_build_query(['token' => $token]))->assertUnauthorized();
         $this->assertGuest();
+        $audit = AuditLog::query()->where('event', 'sso.failed')->sole();
+        $this->assertSame(['reason' => 'invalid_signature'], $audit->after_values);
+        $this->assertStringNotContainsString('unverified-identity', $audit->toJson());
     }
 
     public function test_unapproved_algorithm_is_rejected_even_with_a_valid_rsa_signature(): void
@@ -366,6 +397,7 @@ class SsoAuthenticationTest extends TestCase
     #[TestWith(['unknown_station', 'SSO authentication failed.', 'station_mapping_required'])]
     public function test_ineligible_user_or_station_does_not_create_a_session(string $case, string $message, string $reason): void
     {
+        $this->freezeTime();
         if ($case !== 'unknown') {
             User::factory()->create(['name' => 'sm02', 'is_enabled' => $case !== 'disabled']);
         }
@@ -382,7 +414,18 @@ class SsoAuthenticationTest extends TestCase
             ->assertHeader('Referrer-Policy', 'no-referrer');
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         $this->assertGuest();
-        $this->assertSame($reason, AuditLog::query()->where('event', 'sso.failed')->sole()->after_values['reason']);
+        $audit = AuditLog::query()->where('event', 'sso.failed')->sole();
+        $this->assertNull($audit->actor_id);
+        $this->assertSame(now()->getTimestamp(), $audit->created_at->getTimestamp());
+        $this->assertSame([
+            'reason' => $reason,
+            'ops_user_id' => 'sm02',
+            'ops_station' => 'SHAHEED STHAL (NEW BUS ADDA)',
+            'issuer' => 'ops-registers',
+            'audience' => 'sdm',
+            'token_issued_at' => now()->utc()->toIso8601String(),
+            'token_expires_at' => now()->addMinutes(5)->utc()->toIso8601String(),
+        ], $audit->after_values);
         $this->assertDatabaseMissing('audit_logs', ['event' => 'auth.login']);
         $this->assertDatabaseMissing('audit_logs', ['event' => 'sso.login']);
     }

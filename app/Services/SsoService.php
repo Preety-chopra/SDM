@@ -50,8 +50,10 @@ final class SsoService
     {
         $this->requireSecureTransport();
 
+        $auditContext = [];
         try {
             $claims = $this->tokens->verify($token);
+            $auditContext = $this->auditContext($claims);
             $returnTo = $this->verifiedReturnUrl($claims);
 
             $user = $this->users->findByLoginIdentifier($claims['userid']);
@@ -67,11 +69,11 @@ final class SsoService
                 throw new SsoAuthenticationException('token_already_used');
             }
         } catch (SsoAuthenticationException $exception) {
-            $this->reject($exception->reason, $exception->status);
+            $this->reject($exception->reason, $exception->status, $auditContext);
         }
 
         try {
-            return DB::transaction(function () use ($user, $mapping, $returnTo): string {
+            return DB::transaction(function () use ($user, $mapping, $returnTo, $auditContext): string {
                 if ($previous = Auth::guard('web')->user()) {
                     $this->audit->record($previous, $previous, 'auth.logout', after: ['reason' => 'sso_sign_in']);
                 }
@@ -89,6 +91,7 @@ final class SsoService
                 }
 
                 $this->audit->record($user, $user, 'sso.login', after: [
+                    ...$auditContext,
                     'ops_id' => $mapping->ops_id,
                     'station_id' => $mapping->station_id,
                     'selection' => $mapping->status,
@@ -103,6 +106,19 @@ final class SsoService
 
             throw $exception;
         }
+    }
+
+    private function auditContext(array $claims): array
+    {
+        // Retain only the verified identity and timing fields needed for the audit.
+        return [
+            'ops_user_id' => $claims['userid'],
+            'ops_station' => $claims['station'],
+            'issuer' => $claims['iss'],
+            'audience' => $claims['aud'],
+            'token_issued_at' => gmdate(DATE_ATOM, $claims['iat']),
+            'token_expires_at' => gmdate(DATE_ATOM, $claims['time']),
+        ];
     }
 
     private function verifiedReturnUrl(array $claims): ?string
@@ -135,9 +151,9 @@ final class SsoService
         }
     }
 
-    private function reject(string $reason, int $status = 401): never
+    private function reject(string $reason, int $status = 401, array $auditContext = []): never
     {
-        $this->audit->record(null, null, 'sso.failed', after: ['reason' => $reason]);
+        $this->audit->record(null, null, 'sso.failed', after: ['reason' => $reason, ...$auditContext]);
 
         throw new SsoAuthenticationException($reason, $status);
     }
