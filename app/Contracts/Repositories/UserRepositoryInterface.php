@@ -13,7 +13,13 @@ interface UserRepositoryInterface
     /** @return Collection<int, User> */
     public function importIdentifiers(): Collection;
 
-    public function paginateByRole(string $role, ?string $search, ?bool $enabled): LengthAwarePaginator;
+    public function paginateByRole(?string $role, ?string $search, ?bool $enabled): LengthAwarePaginator;
+
+    /**
+     * @param  list<int>|null  $userIds
+     * @return Collection<int, User>
+     */
+    public function bulkDisableCandidates(?string $role, ?array $userIds, ?string $search, ?bool $enabled): Collection;
 
     /** @param list<string> $roles */
     /** @return array<string, array{total: int, enabled: int, disabled: int}> */

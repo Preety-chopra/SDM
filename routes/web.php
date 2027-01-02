@@ -117,6 +117,8 @@ Route::middleware(['auth', 'enabled'])->group(function () {
     Route::put('/sdm-hierarchy', [StationHierarchyController::class, 'update'])->name('hierarchies.update');
 
     Route::get('/users/create', [UserController::class, 'createAny'])->name('users.create_any');
+    Route::get('/user-management/accounts', [UserController::class, 'index'])->name('users.all');
+    Route::patch('/user-management/disable/{role?}', [UserController::class, 'bulkDisable'])->name('users.bulk_disable');
     Route::get('/users/{role}/create', [UserController::class, 'create'])->name('users.create');
     Route::get('/users/{role}', [UserController::class, 'index'])->name('users.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');

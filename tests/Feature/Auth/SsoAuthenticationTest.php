@@ -360,11 +360,11 @@ class SsoAuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
-    #[TestWith(['unknown'])]
-    #[TestWith(['disabled'])]
-    #[TestWith(['inactive_station'])]
-    #[TestWith(['unknown_station'])]
-    public function test_ineligible_user_or_station_does_not_create_a_session(string $case): void
+    #[TestWith(['unknown', 'User is not authorized. Kindly contact with system administrator.', 'user_unavailable'])]
+    #[TestWith(['disabled', 'User is not authorized. Kindly contact with system administrator.', 'user_unavailable'])]
+    #[TestWith(['inactive_station', 'SSO authentication failed.', 'station_unavailable'])]
+    #[TestWith(['unknown_station', 'SSO authentication failed.', 'station_mapping_required'])]
+    public function test_ineligible_user_or_station_does_not_create_a_session(string $case, string $message, string $reason): void
     {
         if ($case !== 'unknown') {
             User::factory()->create(['name' => 'sm02', 'is_enabled' => $case !== 'disabled']);
@@ -373,11 +373,18 @@ class SsoAuthenticationTest extends TestCase
             $this->station($case !== 'inactive_station');
         }
 
-        $this->browser()->get('/sso-login?'.http_build_query(['token' => $this->token()]))->assertUnauthorized();
+        $token = $this->token();
+        $response = $this->browser()->get('/sso-login?'.http_build_query(['token' => $token]));
 
+        $response->assertUnauthorized()
+            ->assertSeeText($message)
+            ->assertDontSee($token)
+            ->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         $this->assertGuest();
-        $this->assertDatabaseHas('audit_logs', ['event' => 'sso.failed']);
+        $this->assertSame($reason, AuditLog::query()->where('event', 'sso.failed')->sole()->after_values['reason']);
         $this->assertDatabaseMissing('audit_logs', ['event' => 'auth.login']);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'sso.login']);
     }
 
     public function test_a_consumed_token_cannot_be_used_again_even_with_the_original_state(): void

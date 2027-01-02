@@ -3,6 +3,7 @@
 namespace App\Repositories\Eloquent;
 
 use App\Contracts\Repositories\UserRepositoryInterface;
+use App\Enums\UserRole;
 use App\Models\User;
 use App\Support\TablePagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -24,12 +25,31 @@ final class UserRepository implements UserRepositoryInterface
         return User::query()->get(['name', 'employee_number']);
     }
 
-    public function paginateByRole(string $role, ?string $search, ?bool $enabled): LengthAwarePaginator
+    public function paginateByRole(?string $role, ?string $search, ?bool $enabled): LengthAwarePaginator
+    {
+        return $this->managedUsers($role, $search, $enabled)
+            ->select(['id', 'name', 'email', 'employee_number', 'phone', 'designation', 'station_id', 'is_enabled', 'created_at'])
+            ->with(['station:id,line_id,code,name', 'station.metroLine:id,code,name', 'roles'])
+            ->latest()
+            ->orderByDesc('id')
+            ->paginate($this->pagination->perPage)
+            ->withQueryString();
+    }
+
+    public function bulkDisableCandidates(?string $role, ?array $userIds, ?string $search, ?bool $enabled): Collection
+    {
+        return $this->managedUsers($role, $search, $enabled)
+            ->when($userIds !== null, fn (Builder $query) => $query->whereKey($userIds))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+    }
+
+    private function managedUsers(?string $role, ?string $search, ?bool $enabled): Builder
     {
         return User::query()
-            ->select(['id', 'name', 'email', 'employee_number', 'phone', 'designation', 'station_id', 'is_enabled', 'created_at'])
-            ->with(['station:id,line_id,code,name', 'station.metroLine:id,code,name'])
-            ->role($role)
+            ->withoutRole(UserRole::Administrator->value)
+            ->when($role !== null, fn (Builder $query) => $query->role($role))
             ->when($search, function (Builder $query, string $search): void {
                 $query->where(function (Builder $query) use ($search): void {
                     $query->where('name', 'like', "%{$search}%")
@@ -38,10 +58,7 @@ final class UserRepository implements UserRepositoryInterface
                         ->orWhere('phone', 'like', "%{$search}%");
                 });
             })
-            ->when($enabled !== null, fn (Builder $query) => $query->where('is_enabled', $enabled))
-            ->latest()
-            ->paginate($this->pagination->perPage)
-            ->withQueryString();
+            ->when($enabled !== null, fn (Builder $query) => $query->where('is_enabled', $enabled));
     }
 
     public function managedRoleCounts(array $roles): array

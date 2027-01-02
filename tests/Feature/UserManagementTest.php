@@ -7,6 +7,7 @@ use App\Enums\SdmType;
 use App\Enums\UserPermission;
 use App\Enums\UserRole;
 use App\Enums\WorkflowStage;
+use App\Models\AuditLog;
 use App\Models\Line;
 use App\Models\ServiceDeficiencyMemo;
 use App\Models\Station;
@@ -916,6 +917,136 @@ class UserManagementTest extends TestCase
         $this->actingAs($administrator)
             ->patch(route('users.status', $otherAdministrator), ['is_enabled' => false])
             ->assertForbidden();
+    }
+
+    public function test_administrator_can_bulk_disable_selected_users_across_roles(): void
+    {
+        $administrator = $this->userWithRole(UserRole::Administrator);
+        $first = $this->userWithRole(UserRole::Station);
+        $second = $this->userWithRole(UserRole::AssistantManager);
+        $unselected = $this->userWithRole(UserRole::Station);
+
+        $this->actingAs($administrator)->get(route('users.all'))
+            ->assertOk()->assertSee('All users')->assertSee('Disable selected')->assertSee('Disable all')
+            ->assertSee($first->name)->assertSee($second->name);
+
+        $this->from(route('users.all'))->patch(route('users.bulk_disable'), [
+            'scope' => 'selected', 'user_ids' => [$first->id, $second->id],
+        ])->assertSessionHasNoErrors()->assertRedirect(route('users.all'));
+
+        foreach ([$first, $second] as $user) {
+            $this->assertFalse($user->fresh()->is_enabled);
+            $this->assertDatabaseHas('audit_logs', [
+                'actor_id' => $administrator->id, 'event' => 'user.disabled',
+                'auditable_type' => User::class, 'auditable_id' => $user->id,
+            ]);
+        }
+        $this->assertTrue($unselected->fresh()->is_enabled);
+        $this->assertTrue($administrator->fresh()->is_enabled);
+    }
+
+    public function test_administrator_can_bulk_disable_all_users_across_pages_and_roles(): void
+    {
+        $administrator = $this->userWithRole(UserRole::Administrator);
+        $otherAdministrator = $this->userWithRole(UserRole::Administrator);
+        $alreadyDisabled = $this->userWithRole(UserRole::Station, ['is_enabled' => false]);
+        $users = User::factory()->count(11)->create()->each(fn (User $user) => $user->assignRole(UserRole::Station->value));
+        $users->push($this->userWithRole(UserRole::AssistantManager), User::factory()->create());
+        $customRole = Role::create(['name' => 'custom_reviewer', 'guard_name' => 'web']);
+        $users->push(User::factory()->create()->assignRole($customRole));
+
+        $this->actingAs($administrator)->patch(route('users.bulk_disable'), ['scope' => 'all'])
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        foreach ($users as $user) {
+            $this->assertFalse($user->fresh()->is_enabled);
+        }
+        $this->assertTrue($administrator->fresh()->is_enabled);
+        $this->assertTrue($otherAdministrator->fresh()->is_enabled);
+        $this->assertFalse($alreadyDisabled->fresh()->is_enabled);
+        $this->assertSame(14, AuditLog::query()->where('event', 'user.disabled')->count());
+        $audit = AuditLog::query()->where('event', 'user.disabled')->where('auditable_id', $users->first()->id)->sole();
+        $this->assertSame(['is_enabled' => true], $audit->before_values);
+        $this->assertSame(['is_enabled' => false], $audit->after_values);
+
+        $this->patch(route('users.bulk_disable'), ['scope' => 'all'])->assertSessionHasNoErrors();
+        $this->assertSame(14, AuditLog::query()->where('event', 'user.disabled')->count());
+    }
+
+    public function test_bulk_disable_all_respects_the_role_and_search_filter(): void
+    {
+        $administrator = $this->userWithRole(UserRole::Administrator);
+        $matching = $this->userWithRole(UserRole::Station, ['name' => 'Matching Station']);
+        $differentName = $this->userWithRole(UserRole::Station, ['name' => 'Other Station']);
+        $differentRole = $this->userWithRole(UserRole::AssistantManager, ['name' => 'Matching Manager']);
+
+        $this->actingAs($administrator)->patch(route('users.bulk_disable', UserRole::Station->value), [
+            'scope' => 'all', 'search' => 'Matching',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertFalse($matching->fresh()->is_enabled);
+        $this->assertTrue($differentName->fresh()->is_enabled);
+        $this->assertTrue($differentRole->fresh()->is_enabled);
+
+        $this->patch(route('users.bulk_disable', UserRole::Station->value), [
+            'scope' => 'all', 'status' => 'disabled',
+        ])->assertSessionHasNoErrors();
+        $this->assertTrue($differentName->fresh()->is_enabled);
+    }
+
+    public function test_bulk_disable_rejects_protected_or_out_of_scope_accounts_without_changes(): void
+    {
+        $administrator = $this->userWithRole(UserRole::Administrator);
+        $station = $this->userWithRole(UserRole::Station);
+        $manager = $this->userWithRole(UserRole::AssistantManager);
+
+        $this->actingAs($administrator)->patch(route('users.bulk_disable'), [
+            'scope' => 'selected', 'user_ids' => [$station->id, $administrator->id],
+        ])->assertSessionHasErrors('user_ids');
+        $this->patch(route('users.bulk_disable', UserRole::Station->value), [
+            'scope' => 'selected', 'user_ids' => [$station->id, $manager->id],
+        ])->assertSessionHasErrors('user_ids');
+        $this->patch(route('users.bulk_disable'), ['scope' => 'selected'])->assertSessionHasErrors('user_ids');
+        $this->patch(route('users.bulk_disable'), ['scope' => 'invalid'])->assertSessionHasErrors('scope');
+
+        $this->assertTrue($administrator->fresh()->is_enabled);
+        $this->assertTrue($station->fresh()->is_enabled);
+        $this->assertTrue($manager->fresh()->is_enabled);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'user.disabled']);
+    }
+
+    #[TestWith(['selected'])]
+    #[TestWith(['all'])]
+    public function test_bulk_disable_rolls_back_if_an_affected_user_has_pending_work(string $scope): void
+    {
+        $administrator = $this->userWithRole(UserRole::Administrator);
+        $station = $this->userWithRole(UserRole::Station);
+        $staff = $this->userWithRole(UserRole::CmcStaff);
+        ServiceDeficiencyMemo::factory()->create(['cmc_staff_id' => $staff->id]);
+
+        $this->actingAs($administrator)->patch(route('users.bulk_disable'), [
+            'scope' => $scope, 'user_ids' => [$station->id, $staff->id],
+        ])->assertSessionHasErrors(['user' => $staff->name.': This user has a pending SDM approval and cannot be disabled or assigned another role.']);
+
+        $this->assertTrue($station->fresh()->is_enabled);
+        $this->assertTrue($staff->fresh()->is_enabled);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'user.disabled']);
+    }
+
+    public function test_bulk_disable_requires_the_status_change_permission(): void
+    {
+        $station = $this->userWithRole(UserRole::Station);
+        $viewerRole = Role::create(['name' => 'user_viewer', 'guard_name' => 'web']);
+        $viewerRole->givePermissionTo(UserPermission::ViewUsers->value);
+        $viewer = User::factory()->create()->assignRole($viewerRole);
+
+        $this->get(route('users.all'))->assertRedirect(route('login'));
+        $this->patch(route('users.bulk_disable'), ['scope' => 'all'])->assertRedirect(route('login'));
+        $this->actingAs($station)->get(route('users.all'))->assertForbidden();
+        $this->patch(route('users.bulk_disable'), ['scope' => 'all'])->assertForbidden();
+        $this->actingAs($viewer)->get(route('users.all'))->assertOk()->assertDontSee('Disable selected');
+        $this->patch(route('users.bulk_disable'), ['scope' => 'all'])->assertForbidden();
+        $this->assertTrue($station->fresh()->is_enabled);
     }
 
     private function userWithRole(UserRole $role, array $attributes = []): User

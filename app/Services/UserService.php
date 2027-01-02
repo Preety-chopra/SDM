@@ -9,6 +9,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class UserService
 {
@@ -19,7 +20,7 @@ final class UserService
         private AuditService $audit,
     ) {}
 
-    public function paginate(string $role, ?string $search, ?string $status): LengthAwarePaginator
+    public function paginate(?string $role, ?string $search, ?string $status): LengthAwarePaginator
     {
         $enabled = match ($status) {
             'enabled' => true,
@@ -102,12 +103,43 @@ final class UserService
                 $this->hierarchies->ensureUserCanBeChanged($user);
             }
 
-            $before = ['is_enabled' => $user->is_enabled];
-            $user = $this->users->setEnabled($user, $enabled);
-            $this->audit->record($user, $actor, $enabled ? 'user.enabled' : 'user.disabled', $before, ['is_enabled' => $enabled]);
-
-            return $user;
+            return $this->persistStatusChange($user, $enabled, $actor);
         });
+    }
+
+    /** @param list<int>|null $userIds */
+    public function bulkDisable(?string $role, ?array $userIds, ?string $search, ?string $status, User $actor): int
+    {
+        return DB::transaction(function () use ($role, $userIds, $search, $status, $actor): int {
+            $users = $this->users->bulkDisableCandidates(
+                $role,
+                $userIds,
+                $userIds === null ? $search : null,
+                $userIds === null ? $status !== 'disabled' : null,
+            );
+
+            if ($userIds !== null && $users->count() !== count($userIds)) {
+                throw ValidationException::withMessages(['user_ids' => 'One or more selected users cannot be managed in this list.']);
+            }
+
+            $enabledUsers = $users->filter(fn (User $user): bool => $user->is_enabled);
+            $this->hierarchies->ensureUsersCanBeChanged($enabledUsers->pluck('id')->all());
+
+            foreach ($enabledUsers as $user) {
+                $this->persistStatusChange($user, false, $actor);
+            }
+
+            return $enabledUsers->count();
+        });
+    }
+
+    private function persistStatusChange(User $user, bool $enabled, ?User $actor): User
+    {
+        $before = ['is_enabled' => $user->is_enabled];
+        $user = $this->users->setEnabled($user, $enabled);
+        $this->audit->record($user, $actor, $enabled ? 'user.enabled' : 'user.disabled', $before, ['is_enabled' => $enabled]);
+
+        return $user;
     }
 
     private function auditValues(User $user): array

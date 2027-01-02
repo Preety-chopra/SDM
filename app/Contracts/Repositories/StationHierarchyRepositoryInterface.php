@@ -17,4 +17,7 @@ interface StationHierarchyRepositoryInterface
     public function updateReportingRelationship(User $subordinate, User $supervisor): void;
 
     public function userHasPendingApproval(User $user): bool;
+
+    /** @param list<int> $userIds */
+    public function firstUserWithPendingApproval(array $userIds): ?User;
 }

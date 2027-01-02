@@ -26,7 +26,8 @@
         ? 'SM employee number'
         : 'Manager/Assistant Manager (O)-Line employee number';
     $confirmationPreview = [];
-    $isStationManagerConfirmation = request()->user()->hasRole(\App\Enums\UserRole::StationManager->value);
+    $useStationConfirmationLayout = request()->user()->isStationController()
+        || request()->user()->hasRole(\App\Enums\UserRole::StationManager->value);
     $displayLineCode = \App\Support\LineCode::display($memo?->line_code ?? $station?->operationalLineCode());
     $displayLineName = $memo?->line_name ?? $station?->operationalLineName();
     $sameLineChoices = $interchangeName && $issuanceStations->pluck('metroLine.code')->duplicates()->isNotEmpty();
@@ -47,13 +48,13 @@
         ['label' => 'Staff name', 'name' => 'staff_name', 'highlight' => true],
         ['label' => 'Staff employee number', 'name' => 'employee_number', 'highlight' => true],
         ['label' => 'Deficiencies', 'name' => 'deficiencies[]'],
-        ...($isStationManagerConfirmation ? [] : [
+        ...($useStationConfirmationLayout ? [] : [
             ['label' => 'Number of days', 'name' => 'number_of_days'],
             ['label' => 'Staff short by', 'name' => 'shortfall_count'],
         ]),
         ['label' => 'Incident date', 'name' => 'incident_date'],
-        ...($isStationManagerConfirmation ? [] : [['label' => 'Incident time', 'name' => 'incident_time']]),
-        ...($showUrgentOption && ! $isStationManagerConfirmation ? [['label' => 'Priority', 'name' => 'is_urgent', 'emptyValue' => 'Normal']] : []),
+        ...($useStationConfirmationLayout ? [] : [['label' => 'Incident time', 'name' => 'incident_time']]),
+        ...($showUrgentOption && ! $useStationConfirmationLayout ? [['label' => 'Priority', 'name' => 'is_urgent', 'emptyValue' => 'Normal']] : []),
         ...($requiresForwarding ? [['label' => 'Forward to', 'name' => $forwardingField]] : []),
         ...(! $requiresForwarding && $automaticSubmissionRecipient ? [[
             'label' => 'Forward to',
@@ -79,7 +80,7 @@
     <div class="py-10">
         <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
             <form method="POST" enctype="multipart/form-data" action="{{ $memo ? route('sdm-memos.update', $memo) : route('sdm-memos.store') }}" class="flex flex-col gap-6" x-data="memoForm" @submit="submitMemo($event)" data-selected-deficiencies='@json($selected)' data-service-type="{{ $serviceType }}" data-deficiency-options='@json($deficiencyOptionsByType)' data-booked-shift-from="{{ $lateTime('booked_shift_from') }}" data-booked-shift-to="{{ $lateTime('booked_shift_to') }}" data-actual-reporting-time="{{ $lateTime('actual_reporting_time') }}" data-confirmation-show-action="false" data-confirmation-preview="{{ json_encode($confirmationPreview) }}" data-confirmation-fields="{{ json_encode($confirmationFields) }}"
-                data-confirmation-layout="{{ $isStationManagerConfirmation ? 'station-manager' : 'default' }}"
+                data-confirmation-layout="{{ $useStationConfirmationLayout ? 'station-manager' : 'default' }}"
                 data-sdm-requires-deficiencies="true"
                 data-sdm-draft-optional-fields="{{ json_encode(['contractor_id', 'incident_date', 'incident_time', 'staff_name', 'employee_number', 'station_record_brief_remarks', 'deficiency_remarks[other]', 'station_manager_employee_number', 'line_manager_employee_number', 'outsourced_staff_acknowledged', 'number_of_days', 'shortfall_count', 'late_reporting[booked_shift_from]', 'late_reporting[booked_shift_to]', 'late_reporting[actual_reporting_time]', 'cash_check[amount]']) }}"
                 data-contractor-id="{{ old('contractor_id', $memo?->contractor_id) }}"

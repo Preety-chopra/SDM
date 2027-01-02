@@ -10,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 
 final class StationHierarchyService
 {
+    private const PENDING_APPROVAL_MESSAGE = 'This user has a pending SDM approval and cannot be disabled or assigned another role.';
+
     public function __construct(private StationHierarchyRepositoryInterface $hierarchies) {}
 
     /** @return array<int, array{subordinateRole: UserRole, supervisorRole: UserRole, subordinates: Collection, supervisors: Collection}> */
@@ -52,7 +54,17 @@ final class StationHierarchyService
     public function ensureUserCanBeChanged(User $user): void
     {
         if ($this->hierarchies->userHasPendingApproval($user)) {
-            throw ValidationException::withMessages(['user' => 'This user has a pending SDM approval and cannot be disabled or assigned another role.']);
+            throw ValidationException::withMessages(['user' => self::PENDING_APPROVAL_MESSAGE]);
+        }
+    }
+
+    /** @param list<int> $userIds */
+    public function ensureUsersCanBeChanged(array $userIds): void
+    {
+        $user = $this->hierarchies->firstUserWithPendingApproval($userIds);
+
+        if ($user !== null) {
+            throw ValidationException::withMessages(['user' => $user->name.': '.self::PENDING_APPROVAL_MESSAGE]);
         }
     }
 

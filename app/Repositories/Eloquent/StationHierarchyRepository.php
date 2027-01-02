@@ -6,11 +6,9 @@ use App\Contracts\Repositories\StationHierarchyRepositoryInterface;
 use App\Enums\MemoStatus;
 use App\Enums\UserRole;
 use App\Models\AftCashCheckReportStep;
-use App\Models\MemoApproval;
-use App\Models\MemoWorkflowStep;
 use App\Models\ReportingRelationship;
-use App\Models\ServiceDeficiencyMemo;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 final class StationHierarchyRepository implements StationHierarchyRepositoryInterface
@@ -47,18 +45,22 @@ final class StationHierarchyRepository implements StationHierarchyRepositoryInte
 
     public function userHasPendingApproval(User $user): bool
     {
-        return MemoApproval::query()->whereBelongsTo($user, 'assignee')->where('decision', 'pending')
-            ->whereHas('memo', fn ($query) => $query->whereIn('status', ['submitted', 'under_review']))
-            ->exists()
-            || MemoWorkflowStep::query()->whereBelongsTo($user, 'assignee')->where('decision', 'pending')
-                ->whereHas('memo', fn ($query) => $query->whereColumn('memo_workflow_steps.id', 'service_deficiency_memos.current_workflow_step_id'))
-                ->exists()
-              || AftCashCheckReportStep::query()->whereBelongsTo($user, 'assignee')->where('decision', 'pending')
-                  ->whereHas('report', fn ($query) => $query->whereIn('status', ['submitted', 'under_review']))
-                  ->exists()
-              || ServiceDeficiencyMemo::query()
-                  ->whereBelongsTo($user, 'cmcStaff')
-                  ->whereNotIn('status', [MemoStatus::Closed->value, MemoStatus::Cancelled->value])
-                  ->exists();
+        return $this->firstUserWithPendingApproval([$user->id]) !== null;
+    }
+
+    public function firstUserWithPendingApproval(array $userIds): ?User
+    {
+        return User::query()->whereIntegerInRaw('id', $userIds)
+            ->where(function (Builder $query): void {
+                $query->whereHas('assignedMemoApprovals', fn (Builder $approvals) => $approvals->where('decision', 'pending')
+                    ->whereHas('memo', fn (Builder $memo) => $memo->whereIn('status', ['submitted', 'under_review'])))
+                    ->orWhereHas('assignedWorkflowSteps', fn (Builder $steps) => $steps->where('decision', 'pending')
+                        ->whereHas('memo', fn (Builder $memo) => $memo->whereColumn('memo_workflow_steps.id', 'service_deficiency_memos.current_workflow_step_id')))
+                    ->orWhereIn('id', AftCashCheckReportStep::query()->select('assigned_to')->where('decision', 'pending')
+                        ->whereHas('report', fn (Builder $report) => $report->whereIn('status', ['submitted', 'under_review'])))
+                    ->orWhereHas('assignedMemosAsCmcStaff', fn (Builder $memos) => $memos->whereNotIn('status', [MemoStatus::Closed->value, MemoStatus::Cancelled->value]));
+            })
+            ->orderBy('id')
+            ->first(['id', 'name']);
     }
 }

@@ -202,6 +202,10 @@
 
         @can(\App\Enums\UserPermission::ViewUsers->value)
             <p x-show="! collapsed || mobileOpen" class="px-3 pb-1 pt-5 text-xs font-bold uppercase tracking-wider text-gray-400">User management</p>
+            <a href="{{ route('users.all') }}" title="All users" class="{{ $baseClasses }} {{ request()->routeIs('users.all') ? $activeClasses : $idleClasses }}">
+                <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-4A4.5 4.5 0 0 0 3 18.5V20M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM17 11a3 3 0 1 0 0-6M17 15a4 4 0 0 1 4 4v1" /></svg>
+                <span x-show="! collapsed || mobileOpen">All users</span>
+            </a>
             @can(\App\Enums\UserPermission::CreateUsers->value)
                 <a href="{{ route('users.create_any') }}" title="Add user" class="{{ $baseClasses }} {{ request()->routeIs('users.create_any') ? $activeClasses : $idleClasses }}">
                     <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 19a6 6 0 0 0-12 0M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6M16 11h6" /></svg>

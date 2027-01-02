@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Contracts\Repositories\StationRepositoryInterface;
 use App\Enums\UserRole;
+use App\Http\Requests\BulkDisableUsersRequest;
 use App\Http\Requests\ListUsersRequest;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
@@ -27,14 +28,14 @@ class UserController extends Controller
         private DesignationService $designations,
     ) {}
 
-    public function index(ListUsersRequest $request, string $role): View
+    public function index(ListUsersRequest $request, ?string $role = null): View
     {
-        $userRole = $this->roles->findManagedByNameOrFail($role);
+        $userRole = $role === null ? null : $this->roles->findManagedByNameOrFail($role);
 
         return view('users.index', [
             'role' => $userRole,
             'users' => $this->users->paginate(
-                $userRole->name,
+                $userRole?->name,
                 $request->string('search')->trim()->toString() ?: null,
                 $request->validated('status'),
             ),
@@ -124,5 +125,19 @@ class UserController extends Controller
         $state = $updatedUser->is_enabled ? 'enabled' : 'disabled';
 
         return back()->with('status', "{$updatedUser->name} was {$state}.");
+    }
+
+    public function bulkDisable(BulkDisableUsersRequest $request, ?string $role = null): RedirectResponse
+    {
+        $userRole = $role === null ? null : $this->roles->findManagedByNameOrFail($role);
+        $count = $this->users->bulkDisable(
+            $userRole?->name,
+            $request->validated('user_ids'),
+            $request->string('search')->trim()->toString() ?: null,
+            $request->validated('status'),
+            $request->user(),
+        );
+
+        return back()->with('status', trans_choice(':count user was disabled.|:count users were disabled.', $count));
     }
 }

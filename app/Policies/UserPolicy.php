@@ -26,7 +26,12 @@ class UserPolicy
 
     public function changeStatus(User $user, User $managedUser): bool
     {
-        return $user->can(UserPermission::ChangeUserStatus->value)
+        return $this->changeAnyStatus($user)
             && ! $managedUser->hasRole(UserRole::Administrator->value);
+    }
+
+    public function changeAnyStatus(User $user): bool
+    {
+        return $user->can(UserPermission::ChangeUserStatus->value);
     }
 }

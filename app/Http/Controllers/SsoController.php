@@ -27,6 +27,10 @@ class SsoController extends Controller
         try {
             return redirect()->to($destination());
         } catch (SsoAuthenticationException $exception) {
+            if ($exception->reason === 'user_unavailable') {
+                return response()->view('errors.sso-unauthorized', [], $exception->status);
+            }
+
             return response($exception->status === 503 ? 'SSO sign-in is unavailable.' : 'SSO authentication failed.', $exception->status);
         }
     }

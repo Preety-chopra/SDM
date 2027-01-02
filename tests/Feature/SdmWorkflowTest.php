@@ -39,15 +39,30 @@ class SdmWorkflowTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 
-    public function test_submission_confirmation_includes_staff_name_and_employee_number_highlighted_in_red(): void
+    #[TestWith(['station'])]
+    #[TestWith(['station_controller'])]
+    public function test_station_controller_submission_confirmation_uses_the_station_manager_layout(string $role): void
     {
         [$stationUser] = $this->workflowUsers();
+        if ($role === 'station_controller') {
+            $legacyRole = Role::findOrCreate($role);
+            $legacyRole->syncPermissions(Role::findByName(UserRole::Station->value)->permissions);
+            $stationUser->syncRoles([$legacyRole]);
+        }
 
-        $this->actingAs($stationUser)->get(route('sdm-memos.create'))
+        $response = $this->actingAs($stationUser)->get(route('sdm-memos.create'))
             ->assertOk()
             ->assertSee(json_encode(['label' => 'Staff name', 'name' => 'staff_name', 'highlight' => true]))
             ->assertSee(json_encode(['label' => 'Staff employee number', 'name' => 'employee_number', 'highlight' => true]))
             ->assertSee("item.highlight ? 'text-red-600 dark:text-red-400'", false);
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $form = (new \DOMXPath($document))->query('//form[@data-confirmation-fields]')->item(0);
+        $fields = json_decode($form->getAttribute('data-confirmation-fields'), true);
+
+        $this->assertSame('station-manager', $form->getAttribute('data-confirmation-layout'));
+        $this->assertSame(['Line', 'Station', 'SDM type', 'Staff name', 'Staff employee number', 'Deficiencies', 'Incident date', 'Forward to'], array_column($fields, 'label'));
     }
 
     public function test_submission_routes_without_reporting_relationships_and_the_station_manager_selects_any_enabled_am_line(): void
